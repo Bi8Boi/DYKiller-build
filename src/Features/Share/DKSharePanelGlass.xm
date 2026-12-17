@@ -215,8 +215,6 @@ static BOOL DKShareGlassNeedsUpdate(UIVisualEffectView *glass, BOOL clear, UIUse
     return !((current.tintColor == want) || [current.tintColor isEqual:want]);
 }
 
-
-
 static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAILABLE(ios(26.0)) {
     if (style == UIUserInterfaceStyleUnspecified) return;
     gGlassStyle = style;
@@ -1643,7 +1641,6 @@ static void DKShareRefreshVisible(void) {
 %end
 
 %end
-
 
 #pragma mark - 设置
 
