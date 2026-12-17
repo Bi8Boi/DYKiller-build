@@ -105,5 +105,4 @@ jobs:
         with:
           name: DYKiller-${{ steps.package.outputs.version }}-${{ github.run_number }}
           path: |
-            packages/*.deb
             packages/*.dylib
