@@ -1698,13 +1698,13 @@ static void DKShareRefreshVisible(void) {
 
 // 分享评论面板实为评论长按面板：名字 cell 与功能 cell 每次 layout 改白字/白图标。
 %hook AWEIMShareImpl_ShareContactListTargetCell
-- (void)layoutSubviews { %orig; if (DKShareEnabled()) DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
+- (void)layoutSubviews { %orig; DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
 %end
 %hook AWEIMShareImpl_ShareContactListCustomCell
-- (void)layoutSubviews { %orig; if (DKShareEnabled()) DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
+- (void)layoutSubviews { %orig; DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
 %end
 %hook AWECommentLongPressPanelSwiftImpl_CommentLongPressPanelNormalCell
-- (void)layoutSubviews { %orig; if (DKShareEnabled()) DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
+- (void)layoutSubviews { %orig; DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
 %end
 %end
 
