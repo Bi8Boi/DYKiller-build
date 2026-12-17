@@ -4013,8 +4013,9 @@ static UIImage *DKInsMenuIconForTitle(NSString *title) {
 }
 
 static NSInteger DKInsMenuOrderForTitle(NSString *title) {
-    NSArray<NSString *> *order = @[@"举报", @"拉黑", @"不让", @"分享名片", @"联系客服",
-                                   @"发私信", @"设置备注", @"加朋友", @"关注"];
+    NSArray<NSString *> *order = @[@"举报", @"拉黑", @"不让", @"不看", @"分享名片", @"联系客服",
+                                   @"发私信", @"设置备注", @"特别关注", @"设置分组",
+                                   @"加朋友", @"关注", @"移除粉丝", @"取消关注"];
     for (NSInteger i = 0; i < (NSInteger)order.count; i++)
         if ([title hasPrefix:order[i]]) return i;
     return 50;
@@ -4045,7 +4046,7 @@ static NSArray<NSDictionary *> *DKInsCollectMenuItems(UIView *root, NSString **o
                 if ([cls isEqualToString:@"AWEProfileMenuHorizontalCollectionViewCell"] ||
                     [cls isEqualToString:@"AWEProfileMenuCollectionViewCell"]) { cell = v; break; }
             }
-            if (cell && title.length > 0 && title.length <= 6 &&
+            if (cell && title.length > 0 && title.length <= 8 &&
                 ![seenCells containsObject:cell]) {
                 [seenCells addObject:cell];
                 // 禁用态：cell 子树任一容器 alpha<0.6（探针实测加朋友为 0.34）
@@ -4058,10 +4059,20 @@ static NSArray<NSDictionary *> *DKInsCollectMenuItems(UIView *root, NSString **o
                         [((UILabel *)s).text containsString:@"无法添加"]) disabled = YES;
                     [sub addObjectsFromArray:s.subviews];
                 }
-                [items addObject:@{ @"title": title, @"cell": cell,
+                NSNumber *switchOn = nil;
+                NSMutableArray<UIView *> *sub2 = [NSMutableArray arrayWithObject:cell];
+                while (sub2.count > 0 && !switchOn) {
+                    UIView *s2 = sub2.firstObject; [sub2 removeObjectAtIndex:0];
+                    if ([s2 isKindOfClass:UISwitch.class])
+                        switchOn = @(((UISwitch *)s2).isOn);
+                    [sub2 addObjectsFromArray:s2.subviews];
+                }
+                NSMutableDictionary *entry = [@{ @"title": title, @"cell": cell,
                                     @"disabled": @(disabled),
                                     @"order": @(DKInsMenuOrderForTitle(title)),
-                                    @"seq": @(seq++) }];
+                                    @"seq": @(seq++) } mutableCopy];
+                if (switchOn) entry[@"switchOn"] = switchOn;
+                [items addObject:entry];
             }
         }
         if (queue.count < 900) [queue addObjectsFromArray:cur.subviews];
@@ -4191,6 +4202,14 @@ static BOOL DKInsTakeoverMoreMenu(UIViewController *menuVC) {
         label.textColor = ink;
         label.userInteractionEnabled = NO;
         [row addSubview:label];
+        if (d[@"switchOn"]) {
+            UISwitch *sw = [[UISwitch alloc] initWithFrame:CGRectZero];
+            sw.on = [d[@"switchOn"] boolValue];
+            sw.userInteractionEnabled = NO;
+            sw.transform = CGAffineTransformMakeScale(0.8, 0.8);
+            sw.frame = CGRectMake(cardW - 58.0, (rowH - 28.0) * 0.5, 50.0, 28.0);
+            [row addSubview:sw];
+        }
         row.enabled = !disabled;
         objc_setAssociatedObject(row, @selector(dk_rowTapped:), @(i),
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
