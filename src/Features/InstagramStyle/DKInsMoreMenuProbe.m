@@ -204,7 +204,7 @@ BOOL DKInsMoreMenuProbeScan(UIView *root, NSString *entry,
     fmt.dateFormat = @"yyyy-MM-dd HH:mm:ss";
     NSMutableString *out = [NSMutableString string];
     if (!gDKProbeLog) {
-        [out appendFormat:@"[DYKiller 更多菜单探针] 版本=0.7.7-ins12 时间=%@\n",
+        [out appendFormat:@"[DYKiller 更多菜单探针] 版本=0.7.7-ins13 时间=%@\n",
              [fmt stringFromDate:[NSDate date]]];
     }
     [out appendFormat:@"\n=== 入口 %@ 时间=%@ ===\n", entry, [fmt stringFromDate:[NSDate date]]];

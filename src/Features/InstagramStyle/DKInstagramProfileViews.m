@@ -1254,7 +1254,9 @@ UIImage *DKInstagramProfileTabIconForTitle(NSString *title, BOOL selected, BOOL 
         NSData *data = [[NSData alloc] initWithBase64EncodedString:b64 options:0];
         UIImage *asset = data ? [UIImage imageWithData:data scale:3.0] : nil;
         if (asset) {
-            asset = [asset imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysTemplate];
+            // INS 主页为深色底，图标恒白（darkTheme 检测在强制深色下会误判为浅色导致黑图标）
+            UIColor *assetInk = [UIColor colorWithWhite:1.0 alpha:(selected ? 1.0 : 0.55)];
+            asset = [asset imageWithTintColor:assetInk renderingMode:UIImageRenderingModeAlwaysTemplate];
             UIGraphicsImageRendererFormat *afmt = UIGraphicsImageRendererFormat.preferredFormat;
             afmt.opaque = NO;
             UIImage *rendered = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24.0, 24.0) format:afmt]
