@@ -1082,8 +1082,10 @@ static void DKGlassLayoutGlass(AWENormalModeTabBar *douyinBar, NSUInteger refere
     // 找到 platter 就顺手把它的玻璃换成 Clear。放在所有提前 return 之前：
     // 拍摄按钮被移除时下面会早退，但胶囊材质照样要生效。
     DKGlassApplyPlatterGlass(platterView, gGlassStyle);
+    if (platterView) platterView.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
     UIView *collapsePlatter = DKGlassFindCollapsePlatter();
     DKGlassApplyPlatterGlass(collapsePlatter, gGlassStyle);
+    if (collapsePlatter) collapsePlatter.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
     // 实测量都在 UITabBar 自身坐标里，不受它的缩放影响。
     CGRect platter = platterView ? [platterView convertRect:platterView.bounds toView:gBar] : CGRectZero;
     BOOL measured = CGRectGetWidth(platter) > 0.0;
@@ -1120,7 +1122,7 @@ static void DKGlassLayoutGlass(AWENormalModeTabBar *douyinBar, NSUInteger refere
     DKGlassPadElementsLayout(douyinBar, groupFrame);
     if (!available) return;
 
-    CGFloat plusAlpha = gCollapsed ? 0.0 : 1.0;
+    CGFloat plusAlpha = gCollapsed ? 0.0 : DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
     if (gPlusKey.alpha != plusAlpha) gPlusKey.alpha = plusAlpha;
 
     CGFloat keyDiameter = diameter * shrink;
@@ -1570,6 +1572,10 @@ UIView *DKGlassTabBarCollapsedHitView(void) {
         return DKSettingsWithInfo(item,
             @"悬浮底栏、清屏按钮与长按倍速提示共用此材质；清屏按钮按原生分组悬浮，长视频的后退、暂停与前进共用胶囊。"
             @"模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
+    });
+    DKSettingsRegister(DKKeyGlassTabBarOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyGlassTabBarOpacity, @"悬浮玻璃底栏透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { AWENormalModeTabBar *bar = gDouyinBar; if (@available(iOS 26.0, *)) { if (bar) { gGlassStyle = UIUserInterfaceStyleUnspecified; DKGlassUpdate(bar); } } });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     DKSettingsRegister(DKKeyGlassTabBarCollapseHideDot, ^AWESettingItemModel *{

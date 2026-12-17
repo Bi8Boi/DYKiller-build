@@ -352,11 +352,13 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                                                          sections:@[
         DKSection(@"顶栏", @[
             DKRow(DKKeyTopBarGlass, @"ic_module_outlined_20"),
+            DKRow(DKKeyTopBarGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyTopBarGlassHeight, @"ic_zoomout_outlined_20"),
             DKRow(DKKeyTopBarGlassLength, @"ic_zoomoutrectangle_outlined"),
         ]),
         DKSection(@"底栏", @[
             DKRow(DKKeyGlassTabBar, @"ic_module_outlined_20"),
+            DKRow(DKKeyGlassTabBarOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyGlassTabBarMergedShrink, @"ic_squaresplit_outlined_20"),
             DKRow(DKKeyTabBarIconStyle, @"ic_star_outlined_20"),
             DKRow(DKKeyGlassTabBarCapsuleHeight, @"ic_zoomout_outlined_20"),
@@ -372,12 +374,15 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"评论区", @[
             DKRow(DKKeyCommentGlass, @"ic_comment_outlined_20"),
+            DKRow(DKKeyCommentGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"分享面板", @[
             DKRow(DKKeySharePanelGlass, @"ic_share_outlined"),
+            DKRow(DKKeySharePanelGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"聊天页", @[
             DKRow(DKKeyChatInputGlass, @"ic_msg_outlined_20"),
+            DKRow(DKKeyChatInputGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKNotedPage(@"聊天页顶栏自定义", @"ic_rectangleportraitmagic_outlined_20", DKKeyChatTopCustomPage,
                         @"调整聊天页顶栏的模糊效果与头像信息排列，需先开启「聊天页液态玻璃」。", @[
                 DKSection(@"模糊", @[
@@ -392,18 +397,24 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"图文详情页", @[
             DKRow(DKKeyNoteDetailGlass, @"ic_image_outlined_20"),
+            DKRow(DKKeyNoteDetailGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"听抖音", @[
             DKRow(DKKeyListenFeedGlass, @"ic_playbackquaver_outlined"),
+            DKRow(DKKeyListenFeedGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"长按菜单", @[
             DKRow(DKKeyFeedMenuGlass, @"ic_squaresplit_outlined_20"),
+            DKRow(DKKeyFeedMenuGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"应用内通知", @[
             DKRow(DKKeyInnerNotiGlass, @"ic_msg_outlined_20"),
+            DKRow(DKKeyInnerNotiGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyInnerNotiCorner, @"ic_circletop_outlined"),
             DKRow(DKKeyTipsGlass, @"ic_msg_outlined_20"),
+            DKRow(DKKeyTipsGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyMediaSaveGlass, @"ic_boxarrowdown_outlined"),
+            DKRow(DKKeyMediaSaveGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
     ]];
 
@@ -562,9 +573,11 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyInsProfileHideOtherAddFriendBtn, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsProfileFollowBtnColor, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsMoreMenuStyle, @"ic_rectangleportraitmagic_outlined_20"),
+                    DKRow(DKKeyInsMoreMenuOpacity, @"ic_eyeslash_outlined_20"),
                     DKRow(DKKeyInsMoreMenuDebug, @"ic_magic_outlined_20"),
                     DKRow(DKKeyInsMoreMenuProbeCopy, @"ic_magic_outlined_20"),
                     DKRow(DKKeyInsProfileInfoPopoverStyle, @"ic_rectangleportraitmagic_outlined_20"),
+                    DKRow(DKKeyInsProfileInfoPopoverOpacity, @"ic_eyeslash_outlined_20"),
                 ]),
             ]);
 
@@ -683,6 +696,17 @@ NSArray<NSString *> *DKSettingsLayoutRequires(NSString *key) {
             DKKeyGlassTabBarCollapseHideDot: @[ DKKeyGlassTabBarCollapse ],
             DKKeyAudioVizStyle:          @[ DKKeyAudioVizPosition ],
             DKKeyInnerNotiCorner:        @[ DKKeyInnerNotiGlass ],
+            DKKeyTopBarGlassOpacity: @[ DKKeyTopBarGlass ],
+            DKKeyGlassTabBarOpacity: @[ DKKeyGlassTabBar ],
+            DKKeyCommentGlassOpacity: @[ DKKeyCommentGlass ],
+            DKKeySharePanelGlassOpacity: @[ DKKeySharePanelGlass ],
+            DKKeyChatInputGlassOpacity: @[ DKKeyChatInputGlass ],
+            DKKeyNoteDetailGlassOpacity: @[ DKKeyNoteDetailGlass ],
+            DKKeyListenFeedGlassOpacity: @[ DKKeyListenFeedGlass ],
+            DKKeyFeedMenuGlassOpacity: @[ DKKeyFeedMenuGlass ],
+            DKKeyInnerNotiGlassOpacity: @[ DKKeyInnerNotiGlass ],
+            DKKeyTipsGlassOpacity: @[ DKKeyTipsGlass ],
+            DKKeyMediaSaveGlassOpacity: @[ DKKeyMediaSaveGlass ],
             DKKeyChatTopCustomPage:      @[ DKKeyChatInputGlass ],
             DKKeyChatTopBlur:            @[ DKKeyChatInputGlass ],
             DKKeyChatTopCenter:          @[ DKKeyChatInputGlass ],

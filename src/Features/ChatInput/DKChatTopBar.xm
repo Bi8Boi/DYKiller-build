@@ -459,6 +459,7 @@ void DKChatTopBarSync(UIView *view) {
         __block CGFloat bottom = 0.0;
         UIView *previousDot = layout.onlineDot;
         UIView *carrier = bar.contentView;
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         // 同步可能发生在标题视图的布局回调里，内层栈此时尚未排版；先排完导航内待定的布局再读几何。
         // 不放进 performWithoutAnimation：宿主在动画块里排版时，这些变化随宿主动画。
@@ -573,6 +574,7 @@ static void DKChatGroupBarSync(UIView *bar, UICollectionViewCell *pendingCell) {
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:bar create:YES];
         if (store.syncing) return;
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [UIView performWithoutAnimation:^{
             [store clearBackingOfView:bar];

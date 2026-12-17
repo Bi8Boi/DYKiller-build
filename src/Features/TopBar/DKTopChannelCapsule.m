@@ -3,6 +3,7 @@
 #import "DKTopChannelCapsule.h"
 
 #import "DKGlassFlexView.h"
+#import "DKKeys.h"
 #import "DKUtils.h"
 #import "DKViewAdjust.h"
 #import "DouyinHeaders.h"
@@ -48,6 +49,7 @@ static UIGlassEffect *DKTopBarGlassMakeEffect(DKTopBarGlassMaterial material, UI
 
 void DKTopBarGlassApplyMaterial(UIVisualEffectView *glass, DKTopBarGlassMaterial material, UIColor *tint,
                                 BOOL interactive) {
+    glass.alpha = DKPrefFraction(DKKeyTopBarGlassOpacity, 100);
     NSInteger signature = (material.clear ? 1 : 0) | (material.lightContent ? 2 : 0);
     NSNumber *installed = objc_getAssociatedObject(glass, &kDKGlassMaterialKey);
     if (installed && installed.integerValue == signature) return;

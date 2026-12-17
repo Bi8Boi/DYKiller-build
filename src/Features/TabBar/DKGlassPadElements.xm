@@ -314,6 +314,7 @@ static void DKPadSyncGlass(UIView *bar, NSArray<DKPadSegment *> *segments, DKPad
         if (glass.superview != bar || glassIndex == NSNotFound || glassIndex > anchorIndex) {
             [bar insertSubview:glass belowSubview:anchor];
         }
+        glass.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
         CGRect frame = CGRectMake(segment.x, band.top, segment.width, band.height);
         if (DKPadRectChanged(glass.frame, frame)) glass.frame = frame;
 

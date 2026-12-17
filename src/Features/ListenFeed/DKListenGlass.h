@@ -16,7 +16,8 @@ static inline BOOL DKListenGlassOn(void) {
 // 听抖音页的文字恒为白色，玻璃固定按深色配置。
 API_AVAILABLE(ios(26.0))
 static inline void DKListenGlassBegin(DKChatGlassStore *store) {
-    [store beginWithClear:DKPrefBool(DKKeyListenFeedGlassClear) style:UIUserInterfaceStyleDark];
+    store.opacityKey = DKKeyListenFeedGlassOpacity;
+        [store beginWithClear:DKPrefBool(DKKeyListenFeedGlassClear) style:UIUserInterfaceStyleDark];
 }
 
 #ifdef __cplusplus

@@ -191,6 +191,7 @@ static void DKNoteSync(UIView *renderView) {
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:bar create:YES];
         if (store.syncing) return;
+        store.opacityKey = DKKeyNoteDetailGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyNoteDetailGlassClear) style:DKPluginInterfaceStyle(bar)];
         [store clearBackingOfView:bar];
         DKNoteSyncBottomBar(store, bar, renderView, touchView);
@@ -224,6 +225,10 @@ void DKNoteRefresh(void) {
         });
         return DKSettingsWithInfo(item,
             @"点开图文文案后的详情页：返回、头像、用户名、关注、搜索和底部输入框、互动按钮换成悬浮玻璃，顶栏和底栏透明，内容从栏下方滚过。关闭时保持抖音原生样式。");
+    });
+    DKSettingsRegister(DKKeyNoteDetailGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyNoteDetailGlassOpacity, @"图文详情玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKNoteRefresh(); });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     gDKNoteBottomBarClass = objc_getClass("AWEUGCKMPImpl.FullPageFeedKMPBottomBarView");

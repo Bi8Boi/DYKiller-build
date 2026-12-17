@@ -220,6 +220,7 @@ static void DKFeedApplyGlass(UIVisualEffectView *shell, UIView *anchor, BOOL fol
     DKFeedContentBackground(anchor, YES);
     DKFeedRefreshCards(anchor);
 
+    glass.alpha = DKPrefFraction(DKKeyFeedMenuGlassOpacity, 100);
     UIUserInterfaceStyle override = style;
     if (glass.overrideUserInterfaceStyle != override) glass.overrideUserInterfaceStyle = override;
     UIGlassEffect *current = [glass.effect isKindOfClass:UIGlassEffect.class] ? (UIGlassEffect *)glass.effect : nil;
@@ -378,6 +379,10 @@ NSString *DKFeedMenuGlassStatus(void) {
             @"视频与图文长按菜单及弹幕设置的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。"
             @"开启后菜单文字与图标跟随抖音的深浅色：浅色模式为黑色，深色模式为白色。"
             @"下次打开长按菜单时生效。评论的长按菜单跟随「分享面板液态玻璃」。");
+    });
+    DKSettingsRegister(DKKeyFeedMenuGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyFeedMenuGlassOpacity, @"长按菜单玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, nil);
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
     if (!DKGlassOSAvailable()) return;
     %init(DKFeedMenuGlassHooks);

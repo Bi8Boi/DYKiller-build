@@ -13,4 +13,8 @@
             }),
             @"所有使用通用提示面板的业务共用此材质。关闭仅关闭玻璃效果，面板仍使用系统模糊；模糊玻璃使用 iOS 26 Regular；清透玻璃显示更多背后画面细节。");
     });
+    DKSettingsRegister(DKKeyMediaSaveGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyMediaSaveGlassOpacity, @"提示面板透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { [[DKPromptCoordinator shared] refreshAppearance]; });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
+    });
 }

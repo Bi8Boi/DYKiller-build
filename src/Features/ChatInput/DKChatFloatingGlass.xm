@@ -51,6 +51,7 @@ static void DKChatChipSync(UIView *cell) {
         UIView *blur = DKChatInputObjectIvar(cell, "_blurView");
         UIView *carrier = blur.superview ?: ((UICollectionViewCell *)cell).contentView;
         CGRect frame = [cell convertRect:cell.bounds toView:carrier];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [store clearBackingOfView:blur];
         [store clearBackingOfView:DKChatInputObjectIvar(cell, "_backgroundAboveView")];
@@ -117,6 +118,7 @@ static void DKChatPhotoAssetCellSync(UICollectionViewCell *cell) {
         DKChatSaveViewClipState(cell);
         DKChatSaveViewClipState(content);
 
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [store clearBackingOfView:cell];
         [store clearBackingOfView:content];
@@ -162,6 +164,7 @@ static void DKChatPhotoAddCellSync(UICollectionViewCell *cell) {
 
         DKChatSaveViewClipState(cell);
         UIView *content = cell.contentView;
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [store clearBackingOfView:cell];
         [store clearBackingOfView:content];
@@ -187,6 +190,7 @@ static void DKChatPhotoStripSync(UIView *picker) {
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:picker create:YES];
         if (store.syncing) return;
         UICollectionView *collectionView = DKChatInputObjectIvar(picker, "_collectionView");
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [store clearBackingOfView:picker];
         [store clearBackingOfView:collectionView];
@@ -212,6 +216,7 @@ static void DKChatBottomTipsSync(UIView *tips) {
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:tips create:YES];
         if (store.syncing) return;
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [store clearBackingOfView:tips];
         [store clearShadowOfView:tips];
@@ -243,6 +248,7 @@ static void DKChatAnchorBubbleSync(AWEIMAnchorBubbleView *bubble) {
         if (store.syncing) return;
         CGRect frame = bubble.bounds;
         frame.size.width -= [objc_getAssociatedObject(bubble, &kDKChatAnchorInsetKey) doubleValue];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [store clearFillOfShapeLayer:bubble.shapeLayer];
         [store clearShadowOfView:bubble];

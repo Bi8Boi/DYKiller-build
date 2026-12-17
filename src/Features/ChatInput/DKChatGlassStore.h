@@ -20,6 +20,9 @@ API_AVAILABLE(ios(26.0))
 /// 还原并移除宿主上的仓库。
 + (void)removeStoreForOwner:(id)owner;
 
+/// 透明度偏好 key（0–100，未写入按 100）；begin 前设置，玻璃 alpha 随之。
+@property (nonatomic, copy) NSString *opacityKey;
+
 /// 处于 begin / end 之间；本模块写视图引发的宿主回调据此跳过重入。
 @property (nonatomic, readonly) BOOL syncing;
 

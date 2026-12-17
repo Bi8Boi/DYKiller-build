@@ -288,6 +288,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 
 - (void)dk_configureMaterial {
     BOOL blur = self.materialKind == DKPromptMaterialBlur;
+    self.material.alpha = DKPrefFraction(DKKeyMediaSaveGlassOpacity, 100);
     self.material.overrideUserInterfaceStyle = self.materialKind == DKPromptMaterialClear ? UIUserInterfaceStyleUnspecified : self.style;
     self.material.layer.cornerRadius = blur ? 21.0 : 0.0;
     self.material.layer.cornerCurve = kCACornerCurveContinuous;

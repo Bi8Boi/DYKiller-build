@@ -4233,7 +4233,7 @@ static BOOL DKInsTakeoverMoreMenu(UIViewController *menuVC) {
     NSNumber *styleNum = [[NSUserDefaults standardUserDefaults] objectForKey:DKKeyInsMoreMenuStyle];
     NSInteger menuStyle = styleNum ? styleNum.integerValue : 2;
     if (menuStyle == 0) {
-        card.backgroundColor = [UIColor colorWithWhite:0.13 alpha:1.0];
+        card.backgroundColor = [UIColor colorWithWhite:0.13 alpha:DKPrefFraction(DKKeyInsMoreMenuOpacity, 100)];
     } else {
         UIVisualEffect *effect = nil;
         if (@available(iOS 26.0, *)) {
@@ -4255,6 +4255,7 @@ static BOOL DKInsTakeoverMoreMenu(UIViewController *menuVC) {
         blur.frame = card.bounds;
         blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         blur.userInteractionEnabled = NO;
+        blur.alpha = DKPrefFraction(DKKeyInsMoreMenuOpacity, 100);
         [card addSubview:blur];
     }
 

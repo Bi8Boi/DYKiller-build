@@ -25,6 +25,10 @@ static AWESettingItemModel *DKTopBarGlassSizeItem(NSString *key, NSString *title
             @"按住选中的频道可拖动选择，松手切换；按住其它频道仍打开抖音的频道排序。"
             @"胶囊始终在屏幕居中：移除频道后随之变短，移除左侧栏或搜索入口只让对应按钮不再显示，胶囊位置不变。");
     });
+    DKSettingsRegister(DKKeyTopBarGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyTopBarGlassOpacity, @"顶栏玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKTopBarGlassRefresh(); });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
+    });
     DKSettingsRegister(DKKeyTopBarGlassHeight, ^AWESettingItemModel *{
         return DKTopBarGlassSizeItem(DKKeyTopBarGlassHeight, @"按钮高度", @"100% 为默认高度。",
             @"同时调整两个圆形按钮与频道胶囊的高度，按钮图标随之缩放。放大后超出顶栏的部分不接收点击。"

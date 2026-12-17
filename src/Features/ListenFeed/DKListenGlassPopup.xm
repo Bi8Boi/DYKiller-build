@@ -1,6 +1,7 @@
 // DKListenGlassPopup.xm — 听抖音倍速与定时弹层的内容区玻璃卡片，材质固定为模糊玻璃。
 
 #import "DKListenGlass.h"
+#import "DKKeys.h"
 #import "DouyinHeaders.h"
 
 static const CGFloat kDKListenPopupRadius = 28.0;
@@ -19,6 +20,7 @@ static const CGFloat kDKListenPopupEdge = 8.0;
         if (!content) return;
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:self create:YES];
         if (store.syncing) return;
+        store.opacityKey = DKKeyListenFeedGlassOpacity;
         [store beginWithClear:NO style:UIUserInterfaceStyleDark];
         [store clearBackingOfView:content];
         // 原生用形状遮罩裁出顶部圆角，玻璃卡片不需要，而且上沿要越出内容区留出边距。

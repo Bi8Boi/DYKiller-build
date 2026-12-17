@@ -78,6 +78,7 @@ static void DKChatEmojiTabSync(UICollectionViewCell *cell) {
         UIView *content = cell.contentView;
         CGRect frame = CGRectInset(content.bounds, kDKChatEmojiTabGap * 0.5, 0.0);
         BOOL selected = ((AWEIMEmoticonTabCollectionViewCell *)cell).userSelected;
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:style];
         [store clearBackingOfView:content];
         [store placeGlassFor:cell in:content frame:frame shape:DKChatGlassShapeRounded
@@ -117,6 +118,7 @@ static void DKChatEmojiSearchSync(UIView *box) {
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:box create:YES];
         if (store.syncing) return;
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         for (UIView *entry in entries) {
             CGFloat diameter = DKChatEmojiButtonDiameter(box, entry);

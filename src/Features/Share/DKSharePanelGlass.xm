@@ -195,6 +195,7 @@ static void DKShareRunAnimation(UIViewController *controller, BOOL animated, voi
 static void DKShareInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = DKShareMakeEffect(glass, clear, style);
+    glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
     objc_setAssociatedObject(glass, &kGlassClearKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -221,6 +222,7 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
     for (UIButton *button in gCloseButtons.allObjects) DKShareApplyCloseStyle(button, clear, style);
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
+        glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
         if (DKShareGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -1669,6 +1671,10 @@ static void DKShareRefreshVisible(void) {
         });
         return DKSettingsWithInfo(item,
             @"分享面板、分享评论面板与分享成功提示的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
+    });
+    DKSettingsRegister(DKKeySharePanelGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeySharePanelGlassOpacity, @"分享面板玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { if (@available(iOS 26.0, *)) { DKShareApplyStyle(gGlassStyle == UIUserInterfaceStyleUnspecified ? DKPluginInterfaceStyle(nil) : gGlassStyle, YES); DKShareRefreshVisible(); } });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     if (DKGlassOSAvailable()) {

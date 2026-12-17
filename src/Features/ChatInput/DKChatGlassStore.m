@@ -425,6 +425,7 @@ static BOOL DKChatGlassSitsAtBack(UIView *glass, UIView *carrier) {
             [UIView performWithoutAnimation:^{ [glass applyEffect:effect]; }];
         }
     }
+    glass.alpha = _opacityKey ? DKPrefFraction(_opacityKey, 100) : 1.0;
     slot.configured = YES;
 }
 

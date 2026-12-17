@@ -107,6 +107,7 @@ static void DKNotiRunAnimation(BOOL animated, void (^changes)(void)) {
 static void DKNotiInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = DKNotiMakeEffect(clear, style);
+    glass.alpha = DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100);
     objc_setAssociatedObject(glass, &kGlassClearKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -144,6 +145,7 @@ static void DKNotiApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAI
 
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
+        glass.alpha = DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100);
         if (DKNotiGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -173,7 +175,7 @@ static void DKNotiObserveStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
 static UIVisualEffectView *DKNotiMakeShell(void) API_AVAILABLE(ios(26.0)) {
     DKGlassFlexView *glass = [[DKGlassFlexView alloc] initWithEffect:nil];
     glass.userInteractionEnabled = NO;
-    glass.alpha = 1.0;
+    glass.alpha = DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100);
     glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     return glass;
 }
@@ -827,6 +829,10 @@ static void DKNotiRefreshVisible(void) {
         });
         return DKSettingsWithInfo(item,
             @"应用内通知横幅的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
+    });
+    DKSettingsRegister(DKKeyInnerNotiGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyInnerNotiGlassOpacity, @"消息通知玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { if (@available(iOS 26.0, *)) { DKNotiApplyStyle(DKPluginInterfaceStyle(nil), YES); DKNotiRefreshVisible(); } });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     DKSettingsRegister(DKKeyInnerNotiCorner, ^AWESettingItemModel *{

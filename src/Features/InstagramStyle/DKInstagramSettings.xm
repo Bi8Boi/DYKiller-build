@@ -106,6 +106,10 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
             @"自定义主页点击顶部名字弹出的「公开资料」卡片外观：「原生」为实色圆角气泡卡片；"
             @"「液态玻璃」为 iOS 26+ 清透折射液态玻璃；「模糊玻璃」为柔和磨砂毛玻璃，无需重启点击即生效。");
     });
+    DKSettingsRegister(DKKeyInsProfileInfoPopoverOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyInsProfileInfoPopoverOpacity, @"资料弹窗透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKInstagramProfileRefresh(); });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
+    });
 
     DKSettingsRegister(DKKeyInsMoreMenuStyle, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeyInsMoreMenuStyle, @"更多菜单样式",
@@ -113,6 +117,10 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
         return DKSettingsWithInfo(item,
             @"自定义主页「···」更多菜单卡片外观：「原生」为实色深色卡片；"
             @"「液态玻璃」为 iOS 26+ 清透折射液态玻璃；「模糊玻璃」为柔和磨砂毛玻璃（默认），下次打开菜单生效。");
+    });
+    DKSettingsRegister(DKKeyInsMoreMenuOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyInsMoreMenuOpacity, @"更多菜单透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, nil);
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     DKSettingsRegister(DKKeyInsMoreMenuDebug, ^AWESettingItemModel *{

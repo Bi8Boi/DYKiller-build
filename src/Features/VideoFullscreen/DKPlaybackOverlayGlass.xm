@@ -63,6 +63,7 @@ static void DKPlaybackGlassSync(UIView *host, CGRect frame, BOOL enabled, BOOL i
     if (state.glass.superview != host) [host insertSubview:state.glass atIndex:0];
     host.clipsToBounds = NO;
     if (!CGRectEqualToRect(state.glass.frame, frame)) state.glass.frame = frame;
+    state.glass.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
     if (fresh || state.clear != clear || state.style != style) {
         state.clear = clear;
         state.style = style;

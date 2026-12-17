@@ -204,6 +204,7 @@ static void DKChatMenuSync(AWEIMEmojiReplyMenuView *menu) {
 
         UIUserInterfaceStyle style = DKChatMenuIsLightTheme(menu)
             ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:style];
         [store clearBackingOfView:bgView];
         [store clearShadowOfView:bgView];

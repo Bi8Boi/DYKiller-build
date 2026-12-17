@@ -47,12 +47,16 @@ static NSString *const DKKeyCommentMediaCleanBottomBar = @"DYKillerCommentMediaC
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyCommentGlass         = @"DYKillerCommentGlass";
 static NSString *const DKKeyCommentGlassClear    = @"DYKillerCommentGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyCommentGlassOpacity = @"DYKillerCommentGlassOpacity";
 
 #pragma mark - 功能组：分享
 
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeySharePanelGlass      = @"DYKillerSharePanelGlass";
 static NSString *const DKKeySharePanelGlassClear = @"DYKillerSharePanelGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeySharePanelGlassOpacity = @"DYKillerSharePanelGlassOpacity";
 // 分享面板精简：入口、累计功能目录、前缀 + shareType 的独立移除开关。
 static NSString *const DKKeyShareMenu            = @"DYKillerShareMenu";
 static NSString *const DKKeyShareMenuCatalog     = @"DYKillerShareMenuCatalog";
@@ -73,16 +77,22 @@ static NSString *const DKKeySearchCameraMode = @"DYKillerSearchCameraMode";
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyInnerNotiGlass      = @"DYKillerInnerNotiGlass";
 static NSString *const DKKeyInnerNotiGlassClear = @"DYKillerInnerNotiGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyInnerNotiGlassOpacity = @"DYKillerInnerNotiGlassOpacity";
 // 0–100：0 为抖音原圆角，100 为胶囊。未写入时按 100。
 static NSString *const DKKeyInnerNotiCorner     = @"DYKillerInnerNotiCorner";
 static NSString *const DKKeyTipsGlass          = @"DYKillerTipsGlass";
 static NSString *const DKKeyTipsGlassClear     = @"DYKillerTipsGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyTipsGlassOpacity = @"DYKillerTipsGlassOpacity";
 
 #pragma mark - 功能组：底栏
 
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统默认磨砂。
 static NSString *const DKKeyGlassTabBar      = @"DYKillerGlassTabBar";
 static NSString *const DKKeyGlassTabBarClear = @"DYKillerGlassTabBarClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyGlassTabBarOpacity = @"DYKillerGlassTabBarOpacity";
 // iPad 玻璃底栏位置（单选）：0 默认居中 / 1 左端 / 2 右端；仅 iPad 生效。
 static NSString *const DKKeyGlassTabBarPadPosition = @"DYKillerGlassTabBarPadPosition";
 // 底栏动态收缩（单选）：0 关闭 / 1 左侧 / 2 右侧；仅 iPhone 生效。
@@ -351,6 +361,8 @@ static NSString *const DKKeyTopBarAlpha       = @"DYKillerTopBarAlpha";
 // 顶栏液态玻璃的材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyTopBarGlass        = @"DYKillerTopBarGlass";
 static NSString *const DKKeyTopBarGlassClear   = @"DYKillerTopBarGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyTopBarGlassOpacity = @"DYKillerTopBarGlassOpacity";
 // 顶栏液态玻璃尺寸：圆钮与胶囊的统一高度（百分比）、胶囊长度（百分比）。
 static NSString *const DKKeyTopBarGlassHeight  = @"DYKillerTopBarGlassHeight";
 static NSString *const DKKeyTopBarGlassLength  = @"DYKillerTopBarGlassLength";
@@ -399,12 +411,18 @@ static NSString *const DKKeyChatPlayEntryMode           = @"DYKillerChatPlayEntr
 static NSString *const DKKeyChatRemovePlusPhotos        = @"DYKillerChatRemovePlusPhotos";
 static NSString *const DKKeyChatInputGlass              = @"DYKillerChatInputGlass";
 static NSString *const DKKeyChatInputGlassClear         = @"DYKillerChatInputGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyChatInputGlassOpacity = @"DYKillerChatInputGlassOpacity";
 // 图文详情页液态玻璃的材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyNoteDetailGlass      = @"DYKillerNoteDetailGlass";
 static NSString *const DKKeyNoteDetailGlassClear = @"DYKillerNoteDetailGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyNoteDetailGlassOpacity = @"DYKillerNoteDetailGlassOpacity";
 // 听抖音页液态玻璃
 static NSString *const DKKeyListenFeedGlass      = @"DYKillerListenFeedGlass";
 static NSString *const DKKeyListenFeedGlassClear = @"DYKillerListenFeedGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyListenFeedGlassOpacity = @"DYKillerListenFeedGlassOpacity";
 static NSString *const DKKeyChatRemoveBack              = @"DYKillerChatRemoveBack";
 static NSString *const DKKeyChatRemoveUnread            = @"DYKillerChatRemoveUnread";
 static NSString *const DKKeyChatRemoveOnline            = @"DYKillerChatRemoveOnline";
@@ -438,6 +456,8 @@ static NSString *const DKKeyCommentMenu           = @"DYKillerCommentMenu";
 // 作品长按菜单的材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyFeedMenuGlass         = @"DYKillerFeedMenuGlass";
 static NSString *const DKKeyFeedMenuGlassClear    = @"DYKillerFeedMenuGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyFeedMenuGlassOpacity = @"DYKillerFeedMenuGlassOpacity";
 // 复制评论时去掉开头的「@用户名: 」，只复制评论内容。
 static NSString *const DKKeyCommentCopyWithoutName = @"DYKillerCommentCopyWithoutName";
 
@@ -491,6 +511,8 @@ static NSString *const DKKeyMediaSaveHaptic        = @"DYKillerMediaSaveHaptic";
 // 通用提示面板的材质单选：总开关关时为系统模糊，开时按清透档取 Regular / Clear。
 static NSString *const DKKeyMediaSaveGlass         = @"DYKillerMediaSaveGlass";
 static NSString *const DKKeyMediaSaveGlassClear    = @"DYKillerMediaSaveGlassClear";
+// 玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyMediaSaveGlassOpacity = @"DYKillerMediaSaveGlassOpacity";
 
 #pragma mark - 功能组：备份工具
 
@@ -564,6 +586,8 @@ static NSString *const DKKeyInsMoreMenuDebug = @"DYKillerInsMoreMenuDebug";
 static NSString *const DKKeyInsMoreMenuProbeCopy = @"DYKillerInsMoreMenuProbeCopy";
 static NSString *const DKKeyInsProfileInfoPopoverStyle = @"DYKillerInsProfileInfoPopoverStyle";
 static NSString *const DKKeyInsMoreMenuStyle = @"DYKillerInsMoreMenuStyle";
+static NSString *const DKKeyInsMoreMenuOpacity = @"DYKillerInsMoreMenuOpacity";
+static NSString *const DKKeyInsProfileInfoPopoverOpacity = @"DYKillerInsProfileInfoPopoverOpacity";
 static NSString *const DKKeyInsProfileUI = @"DYKillerInsDisableProfileUI";
 static NSString *const DKKeyInsRightCleanAvatarMusic = @"DYKillerInsDisableRightCleanAvatarMusic";
 static NSString *const DKKeyInsRightIcons = @"DYKillerInsDisableRightIcons";

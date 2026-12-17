@@ -163,6 +163,7 @@ static void DKRunGlassAnimation(UIViewController *controller, BOOL animated, voi
 static void DKInstallGlassEffect(UIVisualEffectView *glass, UIGlassEffect *effect, BOOL clear)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = effect;
+    glass.alpha = DKPrefFraction(DKKeyCommentGlassOpacity, 100);
     objc_setAssociatedObject(glass, &kGlassClearModeKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -189,6 +190,7 @@ static void DKApplyGlassStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
 
     NSMutableArray<UIVisualEffectView *> *restyle = [NSMutableArray array];
     for (UIVisualEffectView *glass in carriers) {
+        glass.alpha = DKPrefFraction(DKKeyCommentGlassOpacity, 100);
         if (glass.overrideUserInterfaceStyle != override) {
             glass.overrideUserInterfaceStyle = override;
         }
@@ -849,6 +851,10 @@ static void DKTrackEmoticonBar(UIView *bar) API_AVAILABLE(ios(26.0)) {
         });
         return DKSettingsWithInfo(item,
             @"评论面板与输入框的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
+    });
+    DKSettingsRegister(DKKeyCommentGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyCommentGlassOpacity, @"评论区玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKCommentPadBackdropRefresh(); if (@available(iOS 26.0, *)) DKApplyGlassStyle(gGlassStyle == UIUserInterfaceStyleUnspecified ? DKPluginInterfaceStyle(nil) : gGlassStyle, YES); });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     if (DKGlassOSAvailable()) {
