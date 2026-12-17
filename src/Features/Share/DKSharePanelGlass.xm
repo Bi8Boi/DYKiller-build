@@ -132,6 +132,8 @@ static BOOL DKShareCGColorIsPlate(CGColorRef color) {
 }
 
 static UIUserInterfaceStyle DKShareStyleForView(UIView *view) {
+    // 分享面板压在视频上，玻璃恒深色 + 白字，不跟抖音浅色主题走（黑字压深玻璃看不清）。
+    return UIUserInterfaceStyleDark;
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
