@@ -4123,9 +4123,36 @@ static NSArray<NSDictionary *> *DKInsCollectMenuItems(UIView *root, NSString **o
     UIViewController *vc = self.nativeVC;
     [self removeFromSuperview];
     if ([title isEqualToString:@"复制抖音号"]) {
-        if (self.douyinID.length > 0)
-            UIPasteboard.generalPasteboard.string = self.douyinID;
-        [vc dismissViewControllerAnimated:NO completion:^{ [self dk_restoreNative]; }];
+        BOOL ok = self.douyinID.length > 0;
+        if (ok) UIPasteboard.generalPasteboard.string = self.douyinID;
+        UIView *host = vc.presentingViewController.view ?: vc.view;
+        [vc dismissViewControllerAnimated:NO completion:^{
+            [self dk_restoreNative];
+            // 复制反馈 toast（之前无反馈，用户以为没反应）
+            UILabel *toast = [[UILabel alloc] initWithFrame:CGRectZero];
+            toast.text = ok ? @"已复制抖音号" : @"未取到抖音号";
+            toast.font = [UIFont systemFontOfSize:14.0 weight:UIFontWeightMedium];
+            toast.textColor = UIColor.whiteColor;
+            toast.textAlignment = NSTextAlignmentCenter;
+            toast.backgroundColor = [UIColor colorWithWhite:0.12 alpha:0.92];
+            toast.layer.cornerRadius = 10.0;
+            toast.clipsToBounds = YES;
+            [toast sizeToFit];
+            CGRect tf = toast.frame;
+            tf.size.width += 28.0; tf.size.height = 38.0;
+            tf.origin.x = (CGRectGetWidth(host.bounds) - tf.size.width) * 0.5;
+            tf.origin.y = CGRectGetHeight(host.bounds) - 140.0;
+            toast.frame = tf;
+            toast.alpha = 0.0;
+            [host addSubview:toast];
+            [UIView animateWithDuration:0.2 animations:^{ toast.alpha = 1.0; } completion:^(__unused BOOL f) {
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.2 * NSEC_PER_SEC)),
+                               dispatch_get_main_queue(), ^{
+                    [UIView animateWithDuration:0.25 animations:^{ toast.alpha = 0.0; }
+                                     completion:^(__unused BOOL f2) { [toast removeFromSuperview]; }];
+                });
+            }];
+        }];
         return;
     }
     // 转发到探针证明的路径：内层 collectionView 的 delegate（容器 cell）

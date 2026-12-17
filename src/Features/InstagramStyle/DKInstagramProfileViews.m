@@ -779,7 +779,7 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
         [stack.topAnchor constraintEqualToAnchor:details.view.topAnchor constant:14.0],
         [stack.bottomAnchor constraintEqualToAnchor:details.view.bottomAnchor constant:-12.0],
     ]];
-    CGFloat width = MIN(258.0, CGRectGetWidth(anchor.window.bounds) - 28.0);
+    CGFloat width = MIN(212.0, CGRectGetWidth(anchor.window.bounds) - 28.0);
     CGSize content = [stack systemLayoutSizeFittingSize:CGSizeMake(width - 24.0, UILayoutFittingCompressedSize.height)
                            withHorizontalFittingPriority:UILayoutPriorityRequired
                                  verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
@@ -1235,7 +1235,7 @@ UIImage *DKInstagramProfileTabIconForTitle(NSString *title, BOOL selected, BOOL 
     if (cached) return cached;
 
     UIColor *ink = darkTheme
-        ? [UIColor colorWithWhite:1.0 alpha:(selected ? 1.0 : 0.5)]
+        ? [UIColor colorWithWhite:1.0 alpha:(selected ? 1.0 : 0.8)]
         : [UIColor colorWithWhite:0.06 alpha:(selected ? 1.0 : 0.45)];
 
     // ins11：分页图标用用户截图提取素材（base64 内嵌），不再用 SF Symbols。
@@ -1261,7 +1261,7 @@ UIImage *DKInstagramProfileTabIconForTitle(NSString *title, BOOL selected, BOOL 
                 imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
                     CGSize sz = asset.size;
                     if (sz.width <= 0.0 || sz.height <= 0.0) return;
-                    CGFloat box = 22.0;
+                    CGFloat box = 24.0;
                     CGFloat scale = MIN(box / sz.width, box / sz.height);
                     CGSize drawSize = CGSizeMake(sz.width * scale, sz.height * scale);
                     CGRect drawRect = CGRectMake((24.0 - drawSize.width) * 0.5,
