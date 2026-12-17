@@ -1696,15 +1696,15 @@ static void DKShareRefreshVisible(void) {
 
 %end
 
-// 分享评论面板实为评论长按面板：名字 cell 与功能 cell 每次 layout 改白字/白图标。
-%hook AWEIMShareImpl_ShareContactListTargetCell
-- (void)layoutSubviews { %orig; DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
-%end
-%hook AWEIMShareImpl_ShareContactListCustomCell
-- (void)layoutSubviews { %orig; DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
-%end
-%hook AWECommentLongPressPanelSwiftImpl_CommentLongPressPanelNormalCell
-- (void)layoutSubviews { %orig; DKShareRecolorText(self, UIUserInterfaceStyleDark, 0); }
+// 分享评论面板实为评论长按面板：名字 cell 每次 layout 改白字/白图标。
+%hook UICollectionViewCell
+- (void)layoutSubviews {
+    %orig;
+    NSString *name = NSStringFromClass(self.class);
+    if ([name containsString:@"ShareContactList"] || [name containsString:@"CommentLongPressPanelNormalCell"]) {
+        DKShareRecolorText(self, UIUserInterfaceStyleDark, 0);
+    }
+}
 %end
 %end
 
@@ -1745,9 +1745,6 @@ static void DKShareRefreshVisible(void) {
     });
 
     if (DKGlassOSAvailable()) {
-        %init(DKSharePanelGlassHooks,
-              AWEIMShareImpl_ShareContactListTargetCell = objc_getClass("AWEIMShareImpl.ShareContactListTargetCell"),
-              AWEIMShareImpl_ShareContactListCustomCell = objc_getClass("AWEIMShareImpl.ShareContactListCustomCell"),
-              AWECommentLongPressPanelSwiftImpl_CommentLongPressPanelNormalCell = objc_getClass("AWECommentLongPressPanelSwiftImpl.CommentLongPressPanelNormalCell"));
+        %init(DKSharePanelGlassHooks);
     }
 }
