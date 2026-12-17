@@ -4115,16 +4115,6 @@ static NSArray<NSDictionary *> *DKInsCollectMenuItems(UIView *root, NSString **o
 }
 - (void)dk_dismissAll {
     UIViewController *vc = self.nativeVC;
-    if (item[@"nativeSwitch"]) {
-        UISwitch *ns = item[@"nativeSwitch"];
-        [ns setOn:!ns.isOn animated:NO];
-        [ns sendActionsForControlEvents:UIControlEventValueChanged];
-        // 同步自绘开关，保持菜单打开
-        for (UIView *sub in sender.subviews)
-            if ([sub isKindOfClass:UISwitch.class])
-                [(UISwitch *)sub setOn:ns.isOn animated:YES];
-        return;
-    }
     [self removeFromSuperview];
     [vc dismissViewControllerAnimated:NO completion:^{ [self dk_restoreNative]; }];
     if (!vc) [self dk_restoreNative];
