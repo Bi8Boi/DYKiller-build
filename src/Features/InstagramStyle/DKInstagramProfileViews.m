@@ -259,7 +259,6 @@ static UIImage *DKInsProfAddPersonIcon(void) {
         [self.layer addSublayer:_glassRimLayer];
     }
     _glassEffectView.hidden = NO;
-    _glassEffectView.alpha = DKPrefFraction(@"DYKillerInsProfileInfoPopoverOpacity", 100);
     _glassRimLayer.hidden = NO;
     _glassEffectView.frame = frame;
 
