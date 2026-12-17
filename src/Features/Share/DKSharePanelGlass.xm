@@ -247,6 +247,9 @@ static void DKShareRecolorText(UIView *view, UIUserInterfaceStyle style, NSInteg
         if (button.titleLabel.text.length) [button setTitleColor:ink forState:UIControlStateNormal];
         button.tintColor = ink;
     }
+    if (![view isKindOfClass:UILabel.class] && [view respondsToSelector:@selector(setTextColor:)]) {
+        @try { [view performSelector:@selector(setTextColor:) withObject:ink]; } @catch (__unused NSException *e) {}
+    }
     for (UIView *sub in view.subviews) DKShareRecolorText(sub, style, depth + 1);
 }
 
@@ -1321,7 +1324,7 @@ static void DKShareCommentSync(UIViewController *sheet) API_AVAILABLE(ios(26.0))
     [CATransaction commit];
 
     if (panel) DKShareApplyStyle(style, YES);
-    DKShareRecolorText(sheet.view, UIUserInterfaceStyleDark, 0);
+    DKShareRecolorText(sheet.view.window ?: sheet.view, UIUserInterfaceStyleDark, 0);
 }
 
 static UIViewController *DKShareCommentSheetForView(UIView *view) {
