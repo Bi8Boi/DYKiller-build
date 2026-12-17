@@ -229,12 +229,17 @@ static void DKShareRecolorText(UIView *view, UIUserInterfaceStyle style, NSInteg
         UILabel *label = (UILabel *)view;
         if (!objc_getAssociatedObject(label, kShareOriginalTextColorKey) && label.textColor)
             objc_setAssociatedObject(label, kShareOriginalTextColorKey, label.textColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        // 只改近黑/近白的中性字色，彩色字（火苗数等）不动。
-        CGFloat r = 0, g = 0, b = 0, a = 0;
-        UIColor *cur = objc_getAssociatedObject(label, kShareOriginalTextColorKey) ?: label.textColor;
-        if ([cur getRed:&r green:&g blue:&b alpha:&a]
-            && fabs(r - g) < 0.08 && fabs(g - b) < 0.08) {
+        NSString *text = label.text ?: @"";
+        NSCharacterSet *digits = [NSCharacterSet characterSetWithCharactersInString:@"0123456789"];
+        BOOL numericOnly = text.length && [text stringByTrimmingCharactersInSet:digits].length == 0;
+        if (!numericOnly) {
             label.textColor = ink;
+            if (label.attributedText.length) {
+                NSMutableAttributedString *attr = [label.attributedText mutableCopy];
+                [attr addAttribute:NSForegroundColorAttributeName value:ink
+                             range:NSMakeRange(0, attr.length)];
+                label.attributedText = attr;
+            }
         }
     }
     if ([view isKindOfClass:UIButton.class]) {
@@ -1316,6 +1321,7 @@ static void DKShareCommentSync(UIViewController *sheet) API_AVAILABLE(ios(26.0))
     [CATransaction commit];
 
     if (panel) DKShareApplyStyle(style, YES);
+    DKShareRecolorText(sheet.view, UIUserInterfaceStyleDark, 0);
 }
 
 static UIViewController *DKShareCommentSheetForView(UIView *view) {
