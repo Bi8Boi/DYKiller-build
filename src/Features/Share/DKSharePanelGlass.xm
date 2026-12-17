@@ -223,6 +223,8 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
         glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
+        // 面板文字跟玻璃同深浅：只改玻璃 override 时原生黑字压在深色玻璃上看不清。
+        if (glass.superview) glass.superview.overrideUserInterfaceStyle = style;
         if (DKShareGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
