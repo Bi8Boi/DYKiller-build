@@ -1254,7 +1254,7 @@ UIImage *DKInstagramProfileTabIconForTitle(NSString *title, BOOL selected, BOOL 
         NSData *data = [[NSData alloc] initWithBase64EncodedString:b64 options:0];
         UIImage *asset = data ? [UIImage imageWithData:data scale:3.0] : nil;
         if (asset) {
-            asset = [asset imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysOriginal];
+            asset = [asset imageWithTintColor:ink renderingMode:UIImageRenderingModeAlwaysTemplate];
             UIGraphicsImageRendererFormat *afmt = UIGraphicsImageRendererFormat.preferredFormat;
             afmt.opaque = NO;
             UIImage *rendered = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24.0, 24.0) format:afmt]
