@@ -227,18 +227,18 @@ void DKNotifyPluginAppearanceDidChange(void) {
 BOOL DKForceGlobalDarkModeEnabled(void) {
     return [[NSUserDefaults standardUserDefaults] boolForKey:@"DYKillerForceGlobalDarkMode"];
 }
+static BOOL gDKBypassThemeOverride;
 UIUserInterfaceStyle DKPluginInterfaceStyle(UIView *refView) {
     if (DKForceGlobalDarkModeEnabled()) return UIUserInterfaceStyleDark;
-    // 跟随抖音主题（AWEUIThemeManager），不是系统黑浅：抖音可独立于系统切深浅。
+    // 跟随抖音主题（AWEUIThemeManager +isLightTheme 类方法），不是系统黑浅。
+    // INS 主题同步 hook 会把 isLightTheme 改判系统，读取时置 bypass 标志拿抖音原值。
     Class mgrCls = NSClassFromString(@"AWEUIThemeManager");
-    SEL sharedSel = NSSelectorFromString(@"sharedInstance");
     SEL lightSel = NSSelectorFromString(@"isLightTheme");
-    if (mgrCls && [mgrCls respondsToSelector:sharedSel]) {
-        id mgr = ((id (*)(id, SEL))objc_msgSend)(mgrCls, sharedSel);
-        if (mgr && [mgr respondsToSelector:lightSel]) {
-            BOOL isLight = ((BOOL (*)(id, SEL))objc_msgSend)(mgr, lightSel);
-            return isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
-        }
+    if (mgrCls && [mgrCls respondsToSelector:lightSel]) {
+        gDKBypassThemeOverride = YES;
+        BOOL isLight = ((BOOL (*)(id, SEL))objc_msgSend)(mgrCls, lightSel);
+        gDKBypassThemeOverride = NO;
+        return isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
     }
     if (refView) return refView.traitCollection.userInterfaceStyle;
     return UITraitCollection.currentTraitCollection.userInterfaceStyle;
@@ -296,7 +296,7 @@ BOOL DKAppearanceFollowsDouyin(void) {
     // DKKeyAppearanceFollowMode: 0 跟随系统 / 1 跟随抖音（与 DYe 一致）。
     return [[NSUserDefaults standardUserDefaults] integerForKey:@"DYKillerAppearanceFollowMode"] == 1;
 }
-BOOL DKBypassDouyinThemeOverride(void) { return NO; }
+BOOL DKBypassDouyinThemeOverride(void) { return gDKBypassThemeOverride; }
 typedef BOOL (^DKFeedMenuRawGroupsInterceptor)(id tableVC, NSArray *rawGroups);
 void DKLongPressMenuRegisterRawGroupsInterceptor(DKFeedMenuRawGroupsInterceptor interceptor) {}
 
