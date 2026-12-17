@@ -4007,7 +4007,7 @@ static UIImage *DKInsMenuIconForTitle(NSString *title) {
     for (NSString *key in DKInsMenuIconB64()) {
         if ([title hasPrefix:key]) { b64 = DKInsMenuIconB64()[key]; break; }
     }
-    if (!b64) b64 = DKInsMenuIconB64()[@"设置备注"];
+    if (!b64) return nil;   // 未知项走原生图标
     NSData *data = [[NSData alloc] initWithBase64EncodedString:b64 options:0];
     return data ? [UIImage imageWithData:data scale:3.0] : nil;
 }
@@ -4072,6 +4072,18 @@ static NSArray<NSDictionary *> *DKInsCollectMenuItems(UIView *root, NSString **o
                                     @"order": @(DKInsMenuOrderForTitle(title)),
                                     @"seq": @(seq++) } mutableCopy];
                 if (switchOn) entry[@"switchOn"] = switchOn;
+                // 原生 cell 里的图标（未知项用它，不拿 ⓘ 糊弄）
+                UIImage *nativeIcon = nil; CGFloat bestArea = 0;
+                NSMutableArray<UIView *> *sub3 = [NSMutableArray arrayWithObject:cell];
+                while (sub3.count > 0) {
+                    UIView *s3 = sub3.firstObject; [sub3 removeObjectAtIndex:0];
+                    if ([s3 isKindOfClass:UIImageView.class] && ((UIImageView *)s3).image) {
+                        CGFloat area = CGRectGetWidth(s3.bounds) * CGRectGetHeight(s3.bounds);
+                        if (area > bestArea) { bestArea = area; nativeIcon = ((UIImageView *)s3).image; }
+                    }
+                    [sub3 addObjectsFromArray:s3.subviews];
+                }
+                if (nativeIcon) entry[@"nativeIcon"] = nativeIcon;
                 [items addObject:entry];
             }
         }
@@ -4190,7 +4202,11 @@ static BOOL DKInsTakeoverMoreMenu(UIViewController *menuVC) {
         if (disabled) ink = [ink colorWithAlphaComponent:0.35];
         UIButton *row = [UIButton buttonWithType:UIButtonTypeCustom];
         row.frame = CGRectMake(0, y, cardW, rowH);
-        UIImageView *iconView = [[UIImageView alloc] initWithImage:DKInsMenuIconForTitle(title)];
+        UIImage *iconImg = DKInsMenuIconForTitle(title);
+        if (!iconImg && d[@"nativeIcon"])
+            iconImg = [d[@"nativeIcon"] imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+        UIImageView *iconView = [[UIImageView alloc] initWithImage:iconImg];
+        iconView.tintColor = ink;
         iconView.contentMode = UIViewContentModeScaleAspectFit;
         iconView.frame = CGRectMake(23.0, (rowH - 19.0) * 0.5, 19.0, 19.0);
         iconView.alpha = disabled ? 0.35 : 1.0;
