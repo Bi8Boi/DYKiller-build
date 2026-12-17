@@ -254,7 +254,10 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
         // 面板文字跟玻璃同深浅：只改玻璃 override 时原生黑字压在深色玻璃上看不清。
         if (glass.superview) {
             glass.superview.overrideUserInterfaceStyle = style;
-            DKShareRecolorText(glass.superview, style, 0);
+            // 标签不在玻璃槽的子树里（同级分支），从面板根视图递归才覆盖得到。
+            UIView *root = glass.superview;
+            while (root.superview && root.superview != glass.window) root = root.superview;
+            DKShareRecolorText(root, style, 0);
         }
         if (DKShareGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
