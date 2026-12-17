@@ -215,6 +215,34 @@ static BOOL DKShareGlassNeedsUpdate(UIVisualEffectView *glass, BOOL clear, UIUse
     return !((current.tintColor == want) || [current.tintColor isEqual:want]);
 }
 
+
+// 面板文字色是抖音写死的（不随 override 变），玻璃深浅切换时递归改标签/按钮字色。
+static const void *kShareOriginalTextColorKey = &kShareOriginalTextColorKey;
+static void DKShareRecolorText(UIView *view, UIUserInterfaceStyle style, NSInteger depth) {
+    if (!view || depth > 14) return;
+    UIColor *ink = style == UIUserInterfaceStyleDark
+        ? [UIColor colorWithWhite:1.0 alpha:0.92]
+        : [UIColor colorWithWhite:0.0 alpha:0.88];
+    if ([view isKindOfClass:UILabel.class]) {
+        UILabel *label = (UILabel *)view;
+        if (!objc_getAssociatedObject(label, kShareOriginalTextColorKey) && label.textColor)
+            objc_setAssociatedObject(label, kShareOriginalTextColorKey, label.textColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // 只改近黑/近白的中性字色，彩色字（火苗数等）不动。
+        CGFloat r = 0, g = 0, b = 0, a = 0;
+        UIColor *cur = objc_getAssociatedObject(label, kShareOriginalTextColorKey) ?: label.textColor;
+        if ([cur getRed:&r green:&g blue:&b alpha:&a]
+            && fabs(r - g) < 0.08 && fabs(g - b) < 0.08) {
+            label.textColor = ink;
+        }
+    }
+    if ([view isKindOfClass:UIButton.class]) {
+        UIButton *button = (UIButton *)view;
+        if (button.titleLabel.text.length) [button setTitleColor:ink forState:UIControlStateNormal];
+        button.tintColor = ink;
+    }
+    for (UIView *sub in view.subviews) DKShareRecolorText(sub, style, depth + 1);
+}
+
 static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAILABLE(ios(26.0)) {
     if (style == UIUserInterfaceStyleUnspecified) return;
     gGlassStyle = style;
@@ -224,7 +252,10 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
         glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
         // 面板文字跟玻璃同深浅：只改玻璃 override 时原生黑字压在深色玻璃上看不清。
-        if (glass.superview) glass.superview.overrideUserInterfaceStyle = style;
+        if (glass.superview) {
+            glass.superview.overrideUserInterfaceStyle = style;
+            DKShareRecolorText(glass.superview, style, 0);
+        }
         if (DKShareGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
