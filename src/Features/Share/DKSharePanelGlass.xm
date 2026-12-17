@@ -242,6 +242,15 @@ static void DKShareRecolorText(UIView *view, UIUserInterfaceStyle style, NSInteg
             }
         }
     }
+    view.tintColor = ink;
+    if ([view isKindOfClass:UIImageView.class]) {
+        UIImageView *iv = (UIImageView *)view;
+        // 小图标（非头像大图）强制模板渲染 + 白 tint
+        if (CGRectGetWidth(iv.bounds) <= 32.0 && iv.image) {
+            iv.image = [iv.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+            iv.tintColor = ink;
+        }
+    }
     if ([view isKindOfClass:UIButton.class]) {
         UIButton *button = (UIButton *)view;
         if (button.titleLabel.text.length) [button setTitleColor:ink forState:UIControlStateNormal];
