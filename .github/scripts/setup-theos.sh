@@ -69,7 +69,7 @@ if [[ "${sdk_ok}" != "1" ]]; then
 
     archive="${work_dir}/sdks.zip"
     curl -L "${theos_sdks}/archive/${theos_sdks_branch}.zip" -o "${archive}"
-    unzip -q "${archive}" -d "${work_dir}/sdks"
+    ditto -x -k "${archive}" "${work_dir}/sdks"
 
     find "${work_dir}/sdks" -maxdepth 2 -type d -name '*.sdk' -exec cp -R {} "${theos_dir}/sdks/" \;
 fi
