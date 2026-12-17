@@ -20,7 +20,7 @@ static NSIndexPath *DKMiniAppsIndexPath;
         if (ip && ![ip isEqual:DKMiniAppsIndexPath]) {
             DKMiniAppsIndexPath = ip;
             if (DKPrefBool(DKKeySideBarHideMiniApps))
-                [(UICollectionView *)v.collectionViewLayout invalidateLayout];
+                [((UICollectionView *)v).collectionViewLayout invalidateLayout];
         }
     }
     cell.hidden = DKPrefBool(DKKeySideBarHideMiniApps);
