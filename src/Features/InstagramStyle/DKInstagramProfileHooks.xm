@@ -4212,11 +4212,34 @@ static BOOL DKInsTakeoverMoreMenu(UIViewController *menuVC) {
         screenW - cardW - 60.0, 109.0, cardW, cardH)];
     card.layer.cornerRadius = 28.0;
     card.layer.masksToBounds = YES;
-    UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:
-        [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterialDark]];
-    blur.frame = card.bounds;
-    blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [card addSubview:blur];
+    // 更多菜单样式：0 原生实色 / 1 液态玻璃 / 2 模糊玻璃（默认，与资料弹窗同款）
+    NSNumber *styleNum = [[NSUserDefaults standardUserDefaults] objectForKey:DKKeyInsMoreMenuStyle];
+    NSInteger menuStyle = styleNum ? styleNum.integerValue : 2;
+    if (menuStyle == 0) {
+        card.backgroundColor = [UIColor colorWithWhite:0.13 alpha:1.0];
+    } else {
+        UIVisualEffect *effect = nil;
+        if (@available(iOS 26.0, *)) {
+            if (NSClassFromString(@"UIGlassEffect")) {
+                UIGlassEffect *glass = [UIGlassEffect effectWithStyle:
+                    menuStyle == 1 ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+                glass.tintColor = menuStyle == 1
+                    ? [UIColor colorWithWhite:0.0 alpha:0.30] : nil;
+                glass.interactive = YES;
+                effect = glass;
+            }
+        }
+        if (!effect)
+            effect = [UIBlurEffect effectWithStyle:menuStyle == 1
+                ? UIBlurEffectStyleSystemUltraThinMaterialDark
+                : UIBlurEffectStyleSystemMaterialDark];
+        UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:effect];
+        blur.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+        blur.frame = card.bounds;
+        blur.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        blur.userInteractionEnabled = NO;
+        [card addSubview:blur];
+    }
 
     CGFloat y = 8.0;
     for (NSInteger i = 0; i < (NSInteger)items.count; i++) {

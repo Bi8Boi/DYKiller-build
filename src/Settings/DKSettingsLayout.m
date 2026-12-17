@@ -561,6 +561,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyInsProfileHideAddFriendBtn, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsProfileHideOtherAddFriendBtn, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsProfileFollowBtnColor, @"ic_userplus_outlined_20"),
+                    DKRow(DKKeyInsMoreMenuStyle, @"ic_rectangleportraitmagic_outlined_20"),
                     DKRow(DKKeyInsMoreMenuDebug, @"ic_magic_outlined_20"),
                     DKRow(DKKeyInsMoreMenuProbeCopy, @"ic_magic_outlined_20"),
                     DKRow(DKKeyInsProfileInfoPopoverStyle, @"ic_rectangleportraitmagic_outlined_20"),

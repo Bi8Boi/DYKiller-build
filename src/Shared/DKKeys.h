@@ -563,6 +563,7 @@ static NSString *const DKKeyInsProfileHideNoteBubble = @"DYKillerInsProfileHideN
 static NSString *const DKKeyInsMoreMenuDebug = @"DYKillerInsMoreMenuDebug";
 static NSString *const DKKeyInsMoreMenuProbeCopy = @"DYKillerInsMoreMenuProbeCopy";
 static NSString *const DKKeyInsProfileInfoPopoverStyle = @"DYKillerInsProfileInfoPopoverStyle";
+static NSString *const DKKeyInsMoreMenuStyle = @"DYKillerInsMoreMenuStyle";
 static NSString *const DKKeyInsProfileUI = @"DYKillerInsDisableProfileUI";
 static NSString *const DKKeyInsRightCleanAvatarMusic = @"DYKillerInsDisableRightCleanAvatarMusic";
 static NSString *const DKKeyInsRightIcons = @"DYKillerInsDisableRightIcons";
