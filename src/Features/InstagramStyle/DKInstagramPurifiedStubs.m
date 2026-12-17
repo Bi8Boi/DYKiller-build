@@ -1,6 +1,7 @@
 // DKInstagramPurifiedStubs.m — 提纯 stub：被砍掉的 DYe 模块（INS底栏/首页/消息/智能纯净/内容过滤相关/刷新率/原画/顶栏动效等）的空实现。
 // 来源 SOLHK/DYe 2.6.8（MIT）。这些函数在提纯版中恒返回默认值，相关功能不启用。
 #import <UIKit/UIKit.h>
+#import <objc/message.h>
 #import "DKInstagramStyle.h"
 #import "DKKeys.h"
 #import "DKUtils.h"
