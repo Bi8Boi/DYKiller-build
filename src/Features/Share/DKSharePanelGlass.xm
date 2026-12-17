@@ -132,8 +132,6 @@ static BOOL DKShareCGColorIsPlate(CGColorRef color) {
 }
 
 static UIUserInterfaceStyle DKShareStyleForView(UIView *view) {
-    // 分享面板压在视频上，玻璃恒深色 + 白字，不跟抖音浅色主题走（黑字压深玻璃看不清）。
-    return UIUserInterfaceStyleDark;
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
@@ -218,49 +216,6 @@ static BOOL DKShareGlassNeedsUpdate(UIVisualEffectView *glass, BOOL clear, UIUse
 }
 
 
-// 面板文字色是抖音写死的（不随 override 变），玻璃深浅切换时递归改标签/按钮字色。
-static const void *kShareOriginalTextColorKey = &kShareOriginalTextColorKey;
-static void DKShareRecolorText(UIView *view, UIUserInterfaceStyle style, NSInteger depth) {
-    if (!view || depth > 14) return;
-    UIColor *ink = style == UIUserInterfaceStyleDark
-        ? [UIColor colorWithWhite:1.0 alpha:0.92]
-        : [UIColor colorWithWhite:0.0 alpha:0.88];
-    if ([view isKindOfClass:UILabel.class]) {
-        UILabel *label = (UILabel *)view;
-        if (!objc_getAssociatedObject(label, kShareOriginalTextColorKey) && label.textColor)
-            objc_setAssociatedObject(label, kShareOriginalTextColorKey, label.textColor, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        NSString *text = label.text ?: @"";
-        NSCharacterSet *digits = [NSCharacterSet characterSetWithCharactersInString:@"0123456789"];
-        BOOL numericOnly = text.length && [text stringByTrimmingCharactersInSet:digits].length == 0;
-        if (!numericOnly) {
-            label.textColor = ink;
-            if (label.attributedText.length) {
-                NSMutableAttributedString *attr = [label.attributedText mutableCopy];
-                [attr addAttribute:NSForegroundColorAttributeName value:ink
-                             range:NSMakeRange(0, attr.length)];
-                label.attributedText = attr;
-            }
-        }
-    }
-    view.tintColor = ink;
-    if ([view isKindOfClass:UIImageView.class]) {
-        UIImageView *iv = (UIImageView *)view;
-        // 小图标（非头像大图）强制模板渲染 + 白 tint
-        if (CGRectGetWidth(iv.bounds) <= 32.0 && iv.image) {
-            iv.image = [iv.image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
-            iv.tintColor = ink;
-        }
-    }
-    if ([view isKindOfClass:UIButton.class]) {
-        UIButton *button = (UIButton *)view;
-        if (button.titleLabel.text.length) [button setTitleColor:ink forState:UIControlStateNormal];
-        button.tintColor = ink;
-    }
-    if (![view isKindOfClass:UILabel.class] && [view respondsToSelector:@selector(setTextColor:)]) {
-        @try { [view performSelector:@selector(setTextColor:) withObject:ink]; } @catch (__unused NSException *e) {}
-    }
-    for (UIView *sub in view.subviews) DKShareRecolorText(sub, style, depth + 1);
-}
 
 static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAILABLE(ios(26.0)) {
     if (style == UIUserInterfaceStyleUnspecified) return;
@@ -270,14 +225,6 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
         glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
-        // 面板文字跟玻璃同深浅：只改玻璃 override 时原生黑字压在深色玻璃上看不清。
-        if (glass.superview) {
-            glass.superview.overrideUserInterfaceStyle = style;
-            // 标签不在玻璃槽的子树里（同级分支），从面板根视图递归才覆盖得到。
-            UIView *root = glass.superview;
-            while (root.superview && root.superview != glass.window) root = root.superview;
-            DKShareRecolorText(root, style, 0);
-        }
         if (DKShareGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -1333,7 +1280,6 @@ static void DKShareCommentSync(UIViewController *sheet) API_AVAILABLE(ios(26.0))
     [CATransaction commit];
 
     if (panel) DKShareApplyStyle(style, YES);
-    DKShareRecolorText(sheet.view.window ?: sheet.view, UIUserInterfaceStyleDark, 0);
 }
 
 static UIViewController *DKShareCommentSheetForView(UIView *view) {
@@ -1696,16 +1642,6 @@ static void DKShareRefreshVisible(void) {
 
 %end
 
-// 分享评论面板实为评论长按面板：名字 cell 每次 layout 改白字/白图标。
-%hook UICollectionViewCell
-- (void)layoutSubviews {
-    %orig;
-    NSString *name = NSStringFromClass(self.class);
-    if ([name containsString:@"ShareContactList"] || [name containsString:@"CommentLongPressPanelNormalCell"]) {
-        DKShareRecolorText(self, UIUserInterfaceStyleDark, 0);
-    }
-}
-%end
 %end
 
 
