@@ -381,7 +381,7 @@ NSString *DKFeedMenuGlassStatus(void) {
             @"下次打开长按菜单时生效。评论的长按菜单跟随「分享面板液态玻璃」。");
     });
     DKSettingsRegister(DKKeyFeedMenuGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyFeedMenuGlassOpacity, @"长按菜单玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, nil);
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyFeedMenuGlassOpacity, @"长按菜单玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, nil);
         return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
     if (!DKGlassOSAvailable()) return;

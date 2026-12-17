@@ -853,7 +853,7 @@ static void DKTrackEmoticonBar(UIView *bar) API_AVAILABLE(ios(26.0)) {
             @"评论面板与输入框的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
     });
     DKSettingsRegister(DKKeyCommentGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyCommentGlassOpacity, @"评论区玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKCommentPadBackdropRefresh(); if (@available(iOS 26.0, *)) DKApplyGlassStyle(gGlassStyle == UIUserInterfaceStyleUnspecified ? DKPluginInterfaceStyle(nil) : gGlassStyle, YES); });
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyCommentGlassOpacity, @"评论区玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { DKCommentPadBackdropRefresh(); if (@available(iOS 26.0, *)) DKApplyGlassStyle(gGlassStyle == UIUserInterfaceStyleUnspecified ? DKPluginInterfaceStyle(nil) : gGlassStyle, YES); });
         return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 

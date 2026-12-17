@@ -22,7 +22,7 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
 
 %ctor {
     DKSettingsRegister(DKKeyFeedStyleMode, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeChoice(DKKeyFeedStyleMode, @"刷视频界面风格",
+        AWESettingItemModel *item = DKMakeChoice(DKKeyFeedStyleMode, @"主页界面风格",
                                                  @[ @"原生", @"Instagram风" ]);
         DKSettingsOnChange(item, ^{
             DKInstagramStyleRefresh();
@@ -113,20 +113,6 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
         return DKSettingsWithInfo(item,
             @"自定义主页「···」更多菜单卡片外观：「原生」为实色深色卡片；"
             @"「液态玻璃」为 iOS 26+ 清透折射液态玻璃；「模糊玻璃」为柔和磨砂毛玻璃（默认），下次打开菜单生效。");
-    });
-
-    DKSettingsRegister(DKKeyInsMoreMenuDebug, ^AWESettingItemModel *{
-        return DKMakeSwitch(DKKeyInsMoreMenuDebug, @"更多菜单调试日志",
-            @"开启后主页更多菜单呈现时把类名与菜单文字打到 NSLog，方便定位样式未生效问题。默认关闭。");
-    });
-
-    DKSettingsRegister(DKKeyInsMoreMenuProbeCopy, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeAction(DKKeyInsMoreMenuProbeCopy, @"复制菜单探针日志",
-            @"ins7probe：先去他人主页点一次「···」弹出原生菜单（探针只记录结构，不改样子），再回来点此项把日志复制到剪贴板发回。",
-            ^(AWESettingItemModel *actionItem, UIViewController *presenter) {
-                DKInsMoreMenuProbeCopyLog(presenter);
-            });
-        return DKSettingsWithoutBackup(item);
     });
 
     DKSettingsRegister(DKKeyInsProfileUI, ^AWESettingItemModel *{

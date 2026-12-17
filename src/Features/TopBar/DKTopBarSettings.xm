@@ -26,7 +26,7 @@ static AWESettingItemModel *DKTopBarGlassSizeItem(NSString *key, NSString *title
             @"胶囊始终在屏幕居中：移除频道后随之变短，移除左侧栏或搜索入口只让对应按钮不再显示，胶囊位置不变。");
     });
     DKSettingsRegister(DKKeyTopBarGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyTopBarGlassOpacity, @"顶栏玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKTopBarGlassRefresh(); });
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyTopBarGlassOpacity, @"顶栏玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { DKTopBarGlassRefresh(); });
         return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
     DKSettingsRegister(DKKeyTopBarGlassHeight, ^AWESettingItemModel *{

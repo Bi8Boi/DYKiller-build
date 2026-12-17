@@ -132,7 +132,7 @@ static void DKListenFilterRefresh(void) {
             @"听抖音页：返回、倍速、顺序、定时换成玻璃圆钮，标题、互动按钮、进度条和播放控制换成玻璃胶囊，封面外包一块玻璃面板。点击标题展开的卡片悬浮显示，播放区不缩小。倍速与定时弹层（固定模糊玻璃）、长按快进提示、分类列表页同步换成玻璃。关闭时保持抖音原生样式。");
     });
     DKSettingsRegister(DKKeyListenFeedGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyListenFeedGlassOpacity, @"听抖音玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKListenFilterRefresh(); DKListenPlayerGlassRefresh(); DKListenControlGlassRefresh(); DKListenFilterListGlassRefresh(); });
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyListenFeedGlassOpacity, @"听抖音玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { DKListenFilterRefresh(); DKListenPlayerGlassRefresh(); DKListenControlGlassRefresh(); DKListenFilterListGlassRefresh(); });
         return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
     if (DKGlassOSAvailable()) %init(DKListenGlassPageHooks);

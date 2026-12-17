@@ -831,7 +831,7 @@ static void DKNotiRefreshVisible(void) {
             @"应用内通知横幅的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
     });
     DKSettingsRegister(DKKeyInnerNotiGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyInnerNotiGlassOpacity, @"消息通知玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { if (@available(iOS 26.0, *)) { DKNotiApplyStyle(DKPluginInterfaceStyle(nil), YES); DKNotiRefreshVisible(); } });
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyInnerNotiGlassOpacity, @"消息通知玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { if (@available(iOS 26.0, *)) { DKNotiApplyStyle(DKPluginInterfaceStyle(nil), YES); DKNotiRefreshVisible(); } });
         return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 

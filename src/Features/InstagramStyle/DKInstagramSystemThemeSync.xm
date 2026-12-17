@@ -335,18 +335,6 @@ static void DKRefreshAllPluginSurfacesForAppearanceChange(void) {
         return item;
     });
 
-    DKSettingsRegister(DKKeyAppearanceFollowMode, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeChoice(DKKeyAppearanceFollowMode, @"深浅色外观跟随",
-                                                 @[ @"跟随系统", @"跟随抖音" ]);
-        DKSettingsOnChange(item, ^{
-            DKNotifyPluginAppearanceDidChange();
-        });
-        return DKSettingsWithInfo(item,
-            @"全局统一控制整个插件（评论区、顶栏、底栏、Instagram 风格、分享面板、通知横幅、图文详情、聊天页与弹窗等全部界面）的深浅色外观来源：\n"
-            @"• 跟随系统：始终与 iOS 系统深浅色保持一致（即使抖音应用内设为浅色，系统深色时插件顶栏、底栏与评论区等仍显示暗色，反之亦然）；\n"
-            @"• 跟随抖音：始终与抖音应用内深浅色保持一致（即使 iOS 系统为浅色，抖音设为深色时插件全部界面跟随显示暗色，反之亦然）。切换即时生效，无需重启。");
-    });
-
     [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
                                                     object:nil
                                                      queue:NSOperationQueue.mainQueue

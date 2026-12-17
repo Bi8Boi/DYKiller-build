@@ -1574,7 +1574,7 @@ UIView *DKGlassTabBarCollapsedHitView(void) {
             @"模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
     });
     DKSettingsRegister(DKKeyGlassTabBarOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyGlassTabBarOpacity, @"悬浮玻璃底栏透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { AWENormalModeTabBar *bar = gDouyinBar; if (@available(iOS 26.0, *)) { if (bar) { gGlassStyle = UIUserInterfaceStyleUnspecified; DKGlassUpdate(bar); } } });
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyGlassTabBarOpacity, @"悬浮玻璃底栏透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { AWENormalModeTabBar *bar = gDouyinBar; if (@available(iOS 26.0, *)) { if (bar) { gGlassStyle = UIUserInterfaceStyleUnspecified; DKGlassUpdate(bar); } } });
         return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 

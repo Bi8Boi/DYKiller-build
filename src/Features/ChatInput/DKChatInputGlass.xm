@@ -305,7 +305,7 @@ void DKChatInputGlassRestore(id layout) {
             @"普通私聊与群聊的顶部和输入区悬浮在消息上：消息铺到物理屏幕顶部，顶栏返回、头像名称、通话与菜单各自为玻璃，群功能栏每项为小胶囊；消息铺到屏幕底部，未弹出键盘时输入区下移贴近屏幕底边，滑动消息会从输入区下方经过。输入框与按住说话区为胶囊，独立按钮为圆形，发送键为粉色玻璃；表情 / 加号面板与最近照片为悬浮卡片，表情提示的每个芯片各自一块玻璃，回到最新消息与新消息提示为玻璃，表情面板的搜索为圆钮、页签为胶囊；长按消息面板及展开表情面板同步为液态玻璃并跟随抖音深浅色；小火人改趴在输入框中间。关闭时恢复原生外观。");
     });
     DKSettingsRegister(DKKeyChatInputGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyChatInputGlassOpacity, @"聊天页玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKChatInputRefresh(); });
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyChatInputGlassOpacity, @"聊天页玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { DKChatInputRefresh(); });
         return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
     if (DKGlassOSAvailable()) {
