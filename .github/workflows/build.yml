@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - test2
+      - test3
     paths:
       - 'src/**'
       - 'Makefile'
