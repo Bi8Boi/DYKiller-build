@@ -46,6 +46,9 @@ static AWESettingItemModel *DKTopBarGlassSizeItem(NSString *key, NSString *title
         return DKSettingsWithInfo(DKMakeChoice(DKKeyTopBarSideBarMode, @"左侧栏入口", modes),
             @"首页顶栏左上角的侧边栏入口（≡）。隐藏：图标不显示，原位置仍可点击打开侧边栏；移除：不显示，点击也无反应。");
     });
+    DKSettingsRegister(DKKeySideBarHideMiniApps, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeySideBarHideMiniApps, @"隐藏常用小程序", @"左侧栏不再显示常用小程序模块");
+    });
     DKSettingsRegister(DKKeyBlockSideBarSwipe, ^AWESettingItemModel *{
         return DKMakeSwitch(DKKeyBlockSideBarSwipe, @"屏蔽滑动展开左侧栏", @"在最左侧频道右滑不再拉出左侧栏");
     });

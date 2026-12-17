@@ -373,6 +373,7 @@ static NSString *const DKKeyTopBarGlassLength  = @"DYKillerTopBarGlassLength";
 static NSString *const DKKeyTabBarRemoveBadge  = @"DYKillerTabBarRemoveBadge";
 static NSString *const DKKeyTopBarRemoveBadge  = @"DYKillerTopBarRemoveBadge";
 static NSString *const DKKeySideBarRemoveBadge = @"DYKillerSideBarRemoveBadge";
+static NSString *const DKKeySideBarHideMiniApps = @"DYKillerSideBarHideMiniApps";
 
 #pragma mark - 功能组：朋友页精简
 
