@@ -415,7 +415,7 @@ static BOOL DKChatGlassSitsAtBack(UIView *glass, UIView *carrier) {
         slot.style = _style;
         slot.interactive = interactive;
         slot.tint = tint;
-        glass.overrideUserInterfaceStyle = _clear ? UIUserInterfaceStyleUnspecified : _style;
+        glass.overrideUserInterfaceStyle = _style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:_clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
         effect.interactive = interactive;
         effect.tintColor = tint ?: (_clear ? DKGlassTintForStyle(_style) : nil);

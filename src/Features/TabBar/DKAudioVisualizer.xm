@@ -410,7 +410,7 @@ void DKAudioVisualizerLayout(UIView *douyinBar) {
     if (!CGRectEqualToRect(gHost.frame, douyinBar.bounds)) gHost.frame = douyinBar.bounds;
 
     // 从 UIWindowScene 取系统深浅色真值（抖音将 window 固定为浅色）。
-    UIUserInterfaceStyle style = douyinBar.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(douyinBar);
     BOOL styleChanged = style != UIUserInterfaceStyleUnspecified &&
                         gHost.overrideUserInterfaceStyle != style;
     if (styleChanged) gHost.overrideUserInterfaceStyle = style;

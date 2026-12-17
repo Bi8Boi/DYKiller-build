@@ -1297,7 +1297,7 @@ static void DKGlassUpdate(AWENormalModeTabBar *douyinBar) API_AVAILABLE(ios(26.0
 
     DKGlassObserveStyle(douyinBar);
     // 监听之外再逐帧比对一次：冷启动首帧与刚挂上时都没有 trait 变化事件可等。
-    DKGlassApplyStyle(douyinBar.window.windowScene.traitCollection.userInterfaceStyle);
+    DKGlassApplyStyle(DKPluginInterfaceStyle(douyinBar));
     // 取色排在最前：标题图按极性渲染，拍摄图标着色也要用这一步定下的极性。
     DKGlassApplyInk(DKGlassInkStyleFor(buttons, (NSInteger)controller.selectedIndex, gGlassStyle));
     DKGlassSyncItems(controller, buttons);

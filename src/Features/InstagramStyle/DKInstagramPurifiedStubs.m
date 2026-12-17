@@ -228,6 +228,17 @@ BOOL DKForceGlobalDarkModeEnabled(void) {
 }
 UIUserInterfaceStyle DKPluginInterfaceStyle(UIView *refView) {
     if (DKForceGlobalDarkModeEnabled()) return UIUserInterfaceStyleDark;
+    // 跟随抖音主题（AWEUIThemeManager），不是系统黑浅：抖音可独立于系统切深浅。
+    Class mgrCls = NSClassFromString(@"AWEUIThemeManager");
+    SEL sharedSel = NSSelectorFromString(@"sharedInstance");
+    SEL lightSel = NSSelectorFromString(@"isLightTheme");
+    if (mgrCls && [mgrCls respondsToSelector:sharedSel]) {
+        id mgr = ((id (*)(id, SEL))objc_msgSend)(mgrCls, sharedSel);
+        if (mgr && [mgr respondsToSelector:lightSel]) {
+            BOOL isLight = ((BOOL (*)(id, SEL))objc_msgSend)(mgr, lightSel);
+            return isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+        }
+    }
     if (refView) return refView.traitCollection.userInterfaceStyle;
     return UITraitCollection.currentTraitCollection.userInterfaceStyle;
 }

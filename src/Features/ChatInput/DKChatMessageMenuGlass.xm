@@ -46,7 +46,7 @@ static BOOL DKChatMenuIsLightTheme(UIView *view) {
     if (manager && [manager respondsToSelector:@selector(isLightTheme)]) {
         return [manager isLightTheme];
     }
-    UIUserInterfaceStyle style = view.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style != UIUserInterfaceStyleDark;
 }

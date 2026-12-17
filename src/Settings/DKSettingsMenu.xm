@@ -1,6 +1,7 @@
 // DKSettingsMenu.xm — 在抖音设置主页注入 DYKiller 入口，并按布局表构建各级设置页。
 
 #import "DKSettingsInternal.h"
+#import "DKUtils.h"
 #import "DKSettingsLayout.h"
 #import "DKKeys.h"
 #import "DKSearchOverlay.h"
@@ -71,7 +72,7 @@ UIUserInterfaceStyle DKSettingsThemeStyle(UIView *view) {
     if (manager && [manager respondsToSelector:@selector(isLightTheme)]) {
         return [manager isLightTheme] ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
     }
-    UIUserInterfaceStyle style = view.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     return style == UIUserInterfaceStyleDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
 }
 

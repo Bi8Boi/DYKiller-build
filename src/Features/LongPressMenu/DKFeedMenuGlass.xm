@@ -220,7 +220,7 @@ static void DKFeedApplyGlass(UIVisualEffectView *shell, UIView *anchor, BOOL fol
     DKFeedContentBackground(anchor, YES);
     DKFeedRefreshCards(anchor);
 
-    UIUserInterfaceStyle override = clear ? UIUserInterfaceStyleUnspecified : style;
+    UIUserInterfaceStyle override = style;
     if (glass.overrideUserInterfaceStyle != override) glass.overrideUserInterfaceStyle = override;
     UIGlassEffect *current = [glass.effect isKindOfClass:UIGlassEffect.class] ? (UIGlassEffect *)glass.effect : nil;
     NSString *want = [NSString stringWithFormat:@"%d|%ld", clear, (long)style];

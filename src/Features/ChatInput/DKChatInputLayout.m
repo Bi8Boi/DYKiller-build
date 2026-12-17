@@ -104,7 +104,7 @@ UIWindowScene *DKChatInputScene(UIViewController *input) {
 }
 
 UIUserInterfaceStyle DKChatInputStyle(UIViewController *input) {
-    UIUserInterfaceStyle style = DKChatInputScene(input).traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(input.view);
     if (!style) style = input.view.traitCollection.userInterfaceStyle;
     return style ?: UIUserInterfaceStyleLight;
 }

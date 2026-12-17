@@ -132,14 +132,14 @@ static BOOL DKShareCGColorIsPlate(CGColorRef color) {
 }
 
 static UIUserInterfaceStyle DKShareStyleForView(UIView *view) {
-    UIUserInterfaceStyle style = view.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
 }
 
 static UIUserInterfaceStyle DKShareOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? UIUserInterfaceStyleUnspecified : style;
+    return style;
 }
 
 static void DKShareApplyCloseStyle(UIButton *button, BOOL clear, UIUserInterfaceStyle style) {

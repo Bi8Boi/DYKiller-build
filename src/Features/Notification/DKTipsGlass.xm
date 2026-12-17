@@ -89,7 +89,7 @@ static void DKTipsGlassSync(UIView *host) API_AVAILABLE(ios(26.0)) {
             DKTipsGlassRefresh();
         }];
     }
-    UIUserInterfaceStyle style = scene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(host);
     if (style == UIUserInterfaceStyleUnspecified) style = host.traitCollection.userInterfaceStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = UIUserInterfaceStyleLight;
     BOOL clear = DKPrefBool(DKKeyTipsGlassClear);
@@ -132,7 +132,7 @@ static void DKTipsGlassSync(UIView *host) API_AVAILABLE(ios(26.0)) {
     if (fresh || state.clear != clear || state.style != style) {
         state.clear = clear;
         state.style = style;
-        state.glass.overrideUserInterfaceStyle = clear ? UIUserInterfaceStyleUnspecified : style;
+        state.glass.overrideUserInterfaceStyle = style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
             clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
         if (clear) effect.tintColor = DKGlassTintForStyle(style);

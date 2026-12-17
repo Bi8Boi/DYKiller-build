@@ -284,7 +284,7 @@ NSArray<DKNoteTopBarSlot *> *DKNoteTopBarApply(UIView *bar, DKNoteTopBarParts *p
     NSHashTable<UIView *> *faded = [NSHashTable weakObjectsHashTable];
 
     DKChatGlassStore *store = [DKChatGlassStore storeForOwner:bar create:YES];
-    [store beginWithClear:DKPrefBool(DKKeyNoteDetailGlassClear) style:bar.traitCollection.userInterfaceStyle
+    [store beginWithClear:DKPrefBool(DKKeyNoteDetailGlassClear) style:DKPluginInterfaceStyle(bar)
        animateSlotChanges:animate];
     [store clearBackingOfView:bar];
     for (UIView *view in parts.decorations) {

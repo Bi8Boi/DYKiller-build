@@ -42,14 +42,14 @@ static BOOL DKTipsColorOpaque(UIColor *color) {
 }
 
 static UIUserInterfaceStyle DKTipsStyleForView(UIView *view) {
-    UIUserInterfaceStyle style = view.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
 }
 
 static UIUserInterfaceStyle DKTipsOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? UIUserInterfaceStyleUnspecified : style;
+    return style;
 }
 
 static UIColor *DKTipsTint(BOOL clear, UIUserInterfaceStyle style) {

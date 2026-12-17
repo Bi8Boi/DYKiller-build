@@ -103,7 +103,7 @@ static BOOL DKColorsEqual(UIColor *lhs, UIColor *rhs) {
 }
 
 static UIUserInterfaceStyle DKGlassStyleForView(UIView *view) {
-    UIUserInterfaceStyle style = view.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
@@ -118,7 +118,7 @@ static BOOL DKCommentGlassUsesClearMaterial(void) {
 }
 
 static UIUserInterfaceStyle DKGlassOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? UIUserInterfaceStyleUnspecified : style;
+    return style;
 }
 
 static UIColor *DKCommentGlassTint(BOOL clear, UIUserInterfaceStyle style) {
@@ -210,7 +210,7 @@ static void DKObserveGlassStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
     gObservedScene = scene;
     [scene registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
                        withHandler:^(UIWindowScene *changed, __unused UITraitCollection *previous) {
-        DKApplyGlassStyle(changed.traitCollection.userInterfaceStyle, YES);
+        DKApplyGlassStyle(DKPluginInterfaceStyle(nil), YES);
     }];
 }
 

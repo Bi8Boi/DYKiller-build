@@ -1,6 +1,7 @@
 // DKPromptPresenter.m — 提示的窗口场景 presenter：队列驱动、卡片挂载、几何与外观刷新。
 
 #import "DKPromptInternal.h"
+#import "DKUtils.h"
 #import "DKPromptQueue.h"
 #import "DKPromptView.h"
 #import <QuartzCore/QuartzCore.h>
@@ -164,7 +165,7 @@ static void DKPromptClose(DKPromptSession *session, DKPromptDismissReason reason
 - (void)refreshGeometry {
     if (self.pumping || !self.view.superview || self.view.hidden) return;
     UIWindow *window = self.view.window;
-    UIUserInterfaceStyle style = window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(window);
     if (CGRectEqualToRect(self.observedBounds, window.bounds)
         && UIEdgeInsetsEqualToEdgeInsets(self.observedInsets, window.safeAreaInsets)
         && self.observedStyle == style) return;
@@ -213,7 +214,7 @@ static void DKPromptClose(DKPromptSession *session, DKPromptDismissReason reason
         BOOL changed = ![self.displayedIdentifier isEqual:session.identifier] || self.displayedContent != session.content
             || !CGRectEqualToRect(self.observedBounds, window.bounds)
             || !UIEdgeInsetsEqualToEdgeInsets(self.observedInsets, window.safeAreaInsets)
-            || self.observedStyle != window.windowScene.traitCollection.userInterfaceStyle;
+            || self.observedStyle != DKPluginInterfaceStyle(window);
         self.displayedIdentifier = session.identifier;
         self.displayedContent = session.content;
         if (changed || self.view.superview != window) {
@@ -247,7 +248,7 @@ static void DKPromptClose(DKPromptSession *session, DKPromptDismissReason reason
 - (void)refreshGeometryAfterPump:(UIWindow *)window {
     self.observedBounds = window.bounds;
     self.observedInsets = window.safeAreaInsets;
-    self.observedStyle = window.windowScene.traitCollection.userInterfaceStyle;
+    self.observedStyle = DKPluginInterfaceStyle(window);
 }
 
 - (void)disconnect {

@@ -191,7 +191,7 @@ static void DKNoteSync(UIView *renderView) {
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:bar create:YES];
         if (store.syncing) return;
-        [store beginWithClear:DKPrefBool(DKKeyNoteDetailGlassClear) style:bar.traitCollection.userInterfaceStyle];
+        [store beginWithClear:DKPrefBool(DKKeyNoteDetailGlassClear) style:DKPluginInterfaceStyle(bar)];
         [store clearBackingOfView:bar];
         DKNoteSyncBottomBar(store, bar, renderView, touchView);
         [store end];

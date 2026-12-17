@@ -66,14 +66,14 @@ static BOOL DKNotiColorOpaque(UIColor *color) {
 }
 
 static UIUserInterfaceStyle DKNotiStyleForView(UIView *view) {
-    UIUserInterfaceStyle style = view.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
 }
 
 static UIUserInterfaceStyle DKNotiOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? UIUserInterfaceStyleUnspecified : style;
+    return style;
 }
 
 static UIColor *DKNotiTint(BOOL clear, UIUserInterfaceStyle style) {
@@ -166,7 +166,7 @@ static void DKNotiObserveStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
     gObservedScene = scene;
     [scene registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
                        withHandler:^(UIWindowScene *changed, __unused UITraitCollection *previous) {
-        DKNotiApplyStyle(changed.traitCollection.userInterfaceStyle, YES);
+        DKNotiApplyStyle(DKPluginInterfaceStyle(nil), YES);
     }];
 }
 
@@ -816,7 +816,7 @@ static void DKNotiRefreshVisible(void) {
                 if (@available(iOS 26.0, *)) {
                     UIUserInterfaceStyle style = gGlassStyle;
                     if (style == UIUserInterfaceStyleUnspecified) {
-                        style = UIScreen.mainScreen.traitCollection.userInterfaceStyle;
+                        style = DKPluginInterfaceStyle(nil);
                     }
                     DKNotiApplyStyle(style, YES);
                     DKNotiRefreshVisible();

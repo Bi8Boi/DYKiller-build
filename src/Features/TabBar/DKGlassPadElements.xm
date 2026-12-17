@@ -297,7 +297,7 @@ static void DKPadSyncGlass(UIView *bar, NSArray<DKPadSegment *> *segments, DKPad
         [glasses removeLastObject];
     }
 
-    UIUserInterfaceStyle style = bar.window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(bar);
     BOOL clear = DKPrefBool(DKKeyGlassTabBarClear);
     for (NSUInteger i = 0; i < segments.count; i++) {
         DKPadSegment *segment = segments[i];

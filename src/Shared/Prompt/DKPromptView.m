@@ -527,7 +527,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
                        animations:^{ self.glyph.image = content.icon; } completion:nil];
     } else self.glyph.image = content.icon;
     [self dk_updateActions];
-    UIUserInterfaceStyle style = window.windowScene.traitCollection.userInterfaceStyle;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(window);
     if (style == UIUserInterfaceStyleUnspecified) style = window.traitCollection.userInterfaceStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = UIUserInterfaceStyleLight;
     DKPromptMaterial kind = DKPromptMaterialBlur;
