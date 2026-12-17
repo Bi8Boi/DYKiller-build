@@ -4054,7 +4054,7 @@ static NSArray<NSDictionary *> *DKInsCollectMenuItems(UIView *root, NSString **o
                 NSMutableArray<UIView *> *sub = [NSMutableArray arrayWithObject:cell];
                 while (sub.count > 0 && !disabled) {
                     UIView *s = sub.firstObject; [sub removeObjectAtIndex:0];
-                    if (s != cell && s.alpha < 0.6) disabled = YES;
+                    if (s != cell && ![s isKindOfClass:UILabel.class] && s.alpha < 0.6 && CGRectGetHeight(s.bounds) > 20.0) disabled = YES;
                     if ([s isKindOfClass:UILabel.class] &&
                         [((UILabel *)s).text containsString:@"无法添加"]) disabled = YES;
                     [sub addObjectsFromArray:s.subviews];
