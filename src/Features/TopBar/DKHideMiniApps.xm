@@ -9,7 +9,7 @@
 - (void)layoutSubviews {
     %orig;
     if (!DKPrefBool(DKKeySideBarHideMiniApps)) return;
-    UIView *cell = self;
+    UIView *cell = (UIView *)self;
     while (cell && ![cell isKindOfClass:UICollectionViewCell.class]) cell = cell.superview;
     if (!cell) return;
     cell.hidden = YES;
