@@ -63,6 +63,32 @@ static UIViewController *DKInsPlaybackInteractionForView(UIView *view) {
 
 %end
 
+#pragma mark - 原生容器隐藏防淡入（FeedUI）
+
+// 覆盖层接管隐藏的原生左/右/底容器：抖音在出现、滑动复用、元素刷新时
+// 会对容器做 alpha 淡入或直接 setHidden:NO，只压 alpha 会在动画期间与
+// 覆盖层同屏重叠。被接管期间拦截一切「显示」写入，关闭功能还原时
+// 接管标记已清除，写入恢复正常，零副作用。
+%hook AWEElementStackView
+
+- (void)setAlpha:(CGFloat)alpha {
+    if (alpha > 0 && DKInsPlaybackHostViewSuppressed(self)) {
+        %orig(0);
+        return;
+    }
+    %orig;
+}
+
+- (void)setHidden:(BOOL)hidden {
+    if (!hidden && DKInsPlaybackHostViewSuppressed(self)) {
+        %orig(YES);
+        return;
+    }
+    %orig;
+}
+
+%end
+
 #pragma mark - 原生点赞/收藏特效（LikeAnim）
 
 %hook AWEPlayInteractionLikeAnimationView

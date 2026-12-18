@@ -37,6 +37,9 @@ BOOL DKInsPlaybackCommentSheetActive(void);
 /// 设置变更后刷新全部已挂载的播放页覆盖层（无需重启）。
 void DKInsPlaybackRefreshAll(void);
 
+/// 该原生容器当前是否被播放页覆盖层接管隐藏（Hook 拦截抖音淡入动画用）。
+BOOL DKInsPlaybackHostViewSuppressed(UIView *view);
+
 /// 交互层控制器出现/布局/消失时由 Hook 调用，维护覆盖层生命周期。
 void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC);
 void DKInsPlaybackDetachFromInteraction(UIViewController *interactionVC);

@@ -342,7 +342,13 @@ static NSHashTable *DKInsPlaybackLiveOverlays(void) {
 @property (nonatomic, strong) DKInsAuthorSnapshot *snapshot;
 - (void)refreshFromHost;
 - (void)restoreHost;
+- (void)applyHostVisibility;
 @end
+
+BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
+    if (!view) return NO;
+    return objc_getAssociatedObject(view, kDKInsPlaybackSavedAlphaKey) != nil;
+}
 
 @implementation DKInsPlaybackOverlay
 
@@ -546,8 +552,10 @@ static NSHashTable *DKInsPlaybackLiveOverlays(void) {
     UIViewController *vc = self.interactionVC;
     if (![vc isKindOfClass:NSClassFromString(@"AWEPlayInteractionViewController")]) return;
     AWEPlayInteractionViewController *interaction = (AWEPlayInteractionViewController *)vc;
-    BOOL railOn = DKInsPlaybackRightRailActive() && !self.cleanMode;
-    BOOL authorOn = DKInsPlaybackAuthorActive() && !self.cleanMode;
+    // 清屏时覆盖层元素隐藏，原生容器必须继续隐藏而不是还原，
+    // 否则清屏反而把原生栏放出来。
+    BOOL railOn = DKInsPlaybackRightRailActive() || self.cleanMode;
+    BOOL authorOn = DKInsPlaybackAuthorActive() || self.cleanMode;
     [self setHostView:interaction.rightContainerView hidden:railOn];
     [self setHostView:interaction.leftContainerView hidden:authorOn];
     [self setHostView:interaction.bottomContainerView hidden:authorOn];
@@ -558,16 +566,25 @@ static NSHashTable *DKInsPlaybackLiveOverlays(void) {
     NSNumber *saved = objc_getAssociatedObject(view, kDKInsPlaybackSavedAlphaKey);
     if (hidden) {
         if (!saved) {
+            // 保存 alpha 与 hidden 两项原值（alpha 存数值，hidden 存符号位）。
+            double packed = view.alpha * (view.hidden ? -1 : 1);
             objc_setAssociatedObject(view, kDKInsPlaybackSavedAlphaKey,
-                                     @(view.alpha), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                                     @(packed), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
+        // 只设 alpha 不够：抖音出现/滑动时对容器做淡入动画，presentation
+        // layer 会在动画期间把原生栏画出来与覆盖层重叠（实机截图证据）。
+        // 杀掉在途动画并直接 hidden，动画与模型值一起断掉。
+        [view.layer removeAllAnimations];
         if (view.alpha != 0) view.alpha = 0;
+        if (!view.hidden) view.hidden = YES;
         view.userInteractionEnabled = NO;
     } else if (saved) {
-        view.alpha = saved.doubleValue;
-        view.userInteractionEnabled = YES;
+        double packed = saved.doubleValue;
         objc_setAssociatedObject(view, kDKInsPlaybackSavedAlphaKey, nil,
                                  OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        view.hidden = packed < 0;
+        view.alpha = fabs(packed);
+        view.userInteractionEnabled = YES;
     }
 }
 
@@ -951,13 +968,18 @@ void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC) {
         commentShowing = [(AWEPlayInteractionViewController *)interactionVC isCommentVCShowing];
     }
     overlay.hidden = pure || commentShowing;
+    // 原生容器隐藏不走 refreshFromHost 的 0.6 秒节流：每次布局都重压，
+    // 抖音淡入/复用重置 alpha 后立刻再隐藏，不留重叠窗口。
+    [overlay applyHostVisibility];
     if (!overlay.hidden) [overlay refreshFromHost];
 }
 
 void DKInsPlaybackDetachFromInteraction(UIViewController *interactionVC) {
-    DKInsPlaybackOverlay *overlay =
-        objc_getAssociatedObject(interactionVC, kDKInsPlaybackOverlayKey);
-    [overlay restoreHost];
+    // viewWillDisappear 在滑动切页时触发，此时 cell 还在屏幕上过渡，
+    // 还原原生容器会让原生栏与覆盖层同屏重叠（实机截图正是这一幕）。
+    // 消失时不还原；还原只发生在功能关闭路径（Attach 非活跃分支与
+    // RefreshAll），cell 复用回来时 Attach 会重新接管隐藏。
+    (void)interactionVC;
 }
 
 void DKInsPlaybackRefreshAll(void) {
