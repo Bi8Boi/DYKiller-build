@@ -414,6 +414,7 @@ static void DKFeedInstallZoneHooks(void) {
 
 // test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
+    if (NO) %init(DKFeedMenuGridHooks); // test3 native panels: never installed
     // 不安装宫格/分区 Hook，长按面板走抖音原生排列；
     // 插件保存项仍由 DKFeedLongPressSave 插入原生面板。
     (void)DKFeedInstallZoneHooks;

@@ -364,5 +364,6 @@ static void DKTipsSync(AWEIMBottomTipsContainerView *container) API_AVAILABLE(io
 
 // test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
+    if (NO) %init(DKShareTipsGlassHooks); // test3 native panels: never installed
     // 不安装 DKShareTipsGlassHooks，分享提示走抖音原生。
 }

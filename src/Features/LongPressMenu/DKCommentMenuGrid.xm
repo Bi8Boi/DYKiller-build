@@ -395,6 +395,7 @@ static void DKGridResetCell(UIView *cell) {
 %end
 
 %ctor {
+    if (NO) %init(DKCommentMenuGridHooks); // test3 native panels: never installed
     Class section = NSClassFromString(kDKCommentNormalSectionClass);
     SEL size = @selector(sizeForItemAtIndex:model:collectionViewSize:);
     SEL config = @selector(configCell:index:model:);

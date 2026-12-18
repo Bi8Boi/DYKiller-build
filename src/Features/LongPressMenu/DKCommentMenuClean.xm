@@ -136,6 +136,7 @@ static NSArray *DKCommentFilterSections(NSArray *sections) {
 %end
 
 %ctor {
+    if (NO) %init(DKCommentMenuCleanHooks); // test3 native panels: never installed
     Class section = DKCommentClass(kDKCommentNormalSectionClass);
     BOOL ready = DKCommentClass(kDKCommentListVMClass) && DKCommentClass(kDKCommentNormalSectionVMClass)
         && NSClassFromString(@"AWEBaseListViewModel") && NSClassFromString(@"AWEBaseListSectionViewModel")

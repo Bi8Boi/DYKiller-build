@@ -1711,5 +1711,6 @@ static void DKShareRefreshVisible(void) {
 
 // test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
+    if (NO) %init(DKSharePanelGlassHooks); // test3 native panels: never installed
     // 不注册设置、不安装 DKSharePanelGlassHooks，分享面板材质走抖音原生。
 }

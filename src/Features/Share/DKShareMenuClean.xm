@@ -25,3 +25,7 @@ static char kDKShareMenuWorkContextKey;
 
 %end
 %end
+
+%ctor {
+    if (NO) %init(DKShareMenuCleanHooks); // test3 native panels: never installed
+}

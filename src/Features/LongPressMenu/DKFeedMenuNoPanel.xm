@@ -40,5 +40,6 @@ BOOL DKFeedMenuNoPanelIsTemporarilyBypassed(void) {
 
 // test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
+    if (NO) %init(DKFeedMenuNoPanelHooks); // test3 native panels: never installed
     // 不注册设置、不安装 Hook，长按恒弹出抖音原生面板；临时放行函数保留给 INS 更多菜单。
 }
