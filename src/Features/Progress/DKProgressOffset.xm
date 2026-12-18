@@ -132,13 +132,12 @@ static CGFloat DKProgressOffsetResolveRightBottomLimitCached(AWEPlayInteractionV
                                                              CGFloat dockTop,
                                                              CGFloat baseTarget,
                                                              CGFloat textLift) {
+    // INS 作者区激活时右栏底边应与左下角文案行底边对齐（若文案为单行），而不是顶到卡片/头像上沿；
+    // 隐藏点赞/转发后右栏行数变少会自然下落到此基准线上，保持与 DYins 实机一致的底部紧凑对齐。
+    (void)page;
+    (void)dockTop;
     CGFloat limit = baseTarget;
-    if (DKInstagramAuthorOverlayActive()) {
-        CGFloat insAvatarTop = DKInstagramAuthorTargetAvatarTopForPage(page, dockTop);
-        if (isfinite(insAvatarTop)) {
-            limit = isfinite(limit) ? MIN(limit, insAvatarTop) : insAvatarTop;
-        }
-    } else if (unmaskedLeft) {
+    if (!DKInstagramAuthorOverlayActive() && unmaskedLeft) {
         CGFloat nativeAvatarTop = hasCachedAvatarTop
             ? (isfinite(cachedUntranslatedAvatarTop) ? (cachedUntranslatedAvatarTop - textLift) : NAN)
             : DKProgressOffsetFindNativeLeftAvatarTop(root, unmaskedLeft, textLift);
@@ -1646,26 +1645,16 @@ void DKProgressOffsetFollowLiveDockTop(UIWindow *window, CGFloat windowDockTop, 
 
                 CGFloat textLift = isfinite(upper) ? (upper - target + record.textClearance) : 0.0;
                 // Carry the measured right-column clearance through the first live Dock tick.
-                CGFloat rightLift = textLift + (insAuthorActive ? 0 : record.rightClearance);
-                if (record.rightStack && isfinite(record.nativeRightBottom)) {
-                    if (insAuthorActive) {
-                        CGFloat liveAvatarTop = DKInstagramAuthorSyncLiveDockTopForPage(page, dockTop);
-                        CGFloat rightLimit = isfinite(liveAvatarTop)
-                            ? (isfinite(target) ? MIN(target, liveAvatarTop) : liveAvatarTop)
-                            : DKProgressOffsetResolveRightBottomLimitCached(
-                                page, root, record.leftStack, record.hasMeasuredNativeAvatarTop,
-                                record.measuredNativeAvatarTop, dockTop, target, textLift);
-                        rightLift = MAX(textLift, record.nativeRightBottom - rightLimit);
-                    } else {
-                        CGFloat rightLimit = DKProgressOffsetResolveRightBottomLimitCached(
-                            page, root, record.leftStack, record.hasMeasuredNativeAvatarTop,
-                            record.measuredNativeAvatarTop, dockTop, target, textLift);
-                        if (isfinite(rightLimit) && rightLimit < target) {
-                            rightLift = MAX(rightLift, record.nativeRightBottom - rightLimit);
-                        }
-                    }
-                } else if (insAuthorActive) {
+                CGFloat rightLift = textLift + record.rightClearance;
+                if (insAuthorActive) {
                     (void)DKInstagramAuthorSyncLiveDockTopForPage(page, dockTop);
+                } else if (record.rightStack && isfinite(record.nativeRightBottom)) {
+                    CGFloat rightLimit = DKProgressOffsetResolveRightBottomLimitCached(
+                        page, root, record.leftStack, record.hasMeasuredNativeAvatarTop,
+                        record.measuredNativeAvatarTop, dockTop, target, textLift);
+                    if (isfinite(rightLimit) && rightLimit < target) {
+                        rightLift = MAX(rightLift, record.nativeRightBottom - rightLimit);
+                    }
                 }
                 record.upperBottom = record.text.contentBottom - textLift;
                 [record.text applyWithLift:textLift rightLift:rightLift];

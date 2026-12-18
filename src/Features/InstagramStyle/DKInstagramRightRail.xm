@@ -181,15 +181,18 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 @property (nonatomic, weak) UIViewController *interactionVC;
 @property (nonatomic, strong, readonly) UIButton *hitButton;
 @property (nonatomic, strong, readonly) DKInstagramIconView *iconView;
+- (void)syncWithInteractionVC:(UIViewController *)vc;
 @end
+
+static const CGFloat kDKInsMusicTileSide = 26.0;
 
 @implementation DKInsMoreRowView {
     NSLayoutConstraint *_heightConstraint;
     UIImageView *_coverView;
-    UIView *_tileView;
     NSTimer *_alternateTimer;
     BOOL _showingCover;
     NSString *_coverURLLoaded;
+    NSString *_boundAwemeID;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -214,27 +217,19 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
              forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:_hitButton];
 
-        // 小方块底：两态同尺寸（36x36，与右侧栏其他按钮同档）同圆角，切换不跳形
-        _tileView = [[UIView alloc] initWithFrame:CGRectZero];
-        _tileView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.35];
-        _tileView.layer.cornerRadius = 8.0;
-        _tileView.layer.borderWidth = 1.0;
-        _tileView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
-        _tileView.userInteractionEnabled = NO;
-        [_hitButton addSubview:_tileView];
-
+        // 更多态：纯「=」图标，无外部方框
         _iconView = [[DKInstagramIconView alloc] initWithKind:DKInstagramIconKindMore];
         _iconView.userInteractionEnabled = NO;
         [_hitButton addSubview:_iconView];
 
-        // 音乐封面态：与 More 图标同尺寸（36x36）、同中心，仅 alpha 交叉淡入淡出，
-        // 行高/锚点/约束全程不变，交替时不跳动不错位。
+        // 音乐封面态：精致 26×26 圆角小方块（圆角 6pt + 细白描边），与「=」光学中心重合，仅交叉淡入淡出不跳位
         _coverView = [[UIImageView alloc] initWithFrame:CGRectZero];
         _coverView.contentMode = UIViewContentModeScaleAspectFill;
         _coverView.clipsToBounds = YES;
-        _coverView.layer.cornerRadius = 8.0;
-        _coverView.layer.borderWidth = 1.0;
-        _coverView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
+        _coverView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.14];
+        _coverView.layer.cornerRadius = 6.0;
+        _coverView.layer.borderWidth = 1.5;
+        _coverView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.90].CGColor;
         _coverView.userInteractionEnabled = NO;
         _coverView.alpha = 0.0;
         [_hitButton addSubview:_coverView];
@@ -280,9 +275,11 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     CGFloat btnX = MAX(0.0, w - btnW);
     _hitButton.frame = CGRectMake(btnX, -5.0, btnW, h + 10.0);
     CGRect glyphFrame = CGRectMake((btnW - 36.0) * 0.5, (CGRectGetHeight(_hitButton.bounds) - 36.0) * 0.5, 36.0, 36.0);
-    _tileView.frame = glyphFrame;
     _iconView.frame = glyphFrame;
-    _coverView.frame = glyphFrame;
+    // 对齐 DKInstagramIconView 内部 +1.6pt 纵向光学中心，使 26×26 音乐方块与「=」双横杠中心完全重合
+    CGFloat coverX = CGRectGetMidX(glyphFrame) - kDKInsMusicTileSide * 0.5;
+    CGFloat coverY = CGRectGetMidY(glyphFrame) - kDKInsMusicTileSide * 0.5;
+    _coverView.frame = CGRectMake(coverX, coverY, kDKInsMusicTileSide, kDKInsMusicTileSide);
 }
 
 - (void)handleDown {
@@ -293,10 +290,31 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     [_iconView setPressed:NO];
 }
 
+- (void)syncWithInteractionVC:(UIViewController *)vc {
+    _interactionVC = vc;
+    if (!vc) return;
+    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
+    NSString *awemeID = snap.awemeID ?: @"";
+    if (![_boundAwemeID isEqualToString:awemeID]) {
+        _boundAwemeID = [awemeID copy];
+        _coverURLLoaded = nil;
+        _coverView.image = nil;
+        _showingCover = NO;
+        _coverView.alpha = 0.0;
+        _iconView.alpha = 1.0;
+        _hitButton.accessibilityLabel = @"更多选项";
+    }
+    [self dk_refreshCoverWithSnapshot:snap];
+}
+
 - (void)dk_refreshCover {
     UIViewController *vc = _interactionVC;
     if (!vc) return;
-    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
+    [self dk_refreshCoverWithSnapshot:DKInsReadAuthorSnapshot(vc)];
+}
+
+- (void)dk_refreshCoverWithSnapshot:(DKInsAuthorSnapshot *)snap {
+    if (!snap) return;
     if (snap.liveMusicCoverImage) {
         _coverView.image = snap.liveMusicCoverImage;
         _coverURLLoaded = snap.musicCoverURL;
@@ -304,7 +322,8 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     }
     NSString *urlString = snap.musicCoverURL;
     if (!urlString.length || [urlString isEqualToString:_coverURLLoaded]) return;
-    _coverURLLoaded = urlString;
+    _coverURLLoaded = [urlString copy];
+    NSString *expectedAweme = [_boundAwemeID copy];
     NSURL *url = [NSURL URLWithString:urlString];
     if (!url) return;
     __weak __typeof__(self) weakSelf = self;
@@ -314,7 +333,9 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
         if (!img) return;
         dispatch_async(dispatch_get_main_queue(), ^{
             DKInsMoreRowView *strongSelf = weakSelf;
-            if (strongSelf && [strongSelf->_coverURLLoaded isEqualToString:urlString]) {
+            if (!strongSelf) return;
+            if (expectedAweme.length && ![strongSelf->_boundAwemeID isEqualToString:expectedAweme]) return;
+            if ([strongSelf->_coverURLLoaded isEqualToString:urlString]) {
                 strongSelf->_coverView.image = img;
             }
         });
@@ -330,6 +351,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
             _showingCover = NO;
             _coverView.alpha = 0.0;
             _iconView.alpha = 1.0;
+            _hitButton.accessibilityLabel = @"更多选项";
         }
         return;
     }
@@ -351,6 +373,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
         _alternateTimer = [NSTimer scheduledTimerWithTimeInterval:3.0 repeats:YES block:^(__unused NSTimer *timer) {
             [weakSelf dk_alternateTick];
         }];
+        [NSRunLoop.mainRunLoop addTimer:_alternateTimer forMode:NSRunLoopCommonModes];
     }
 }
 
@@ -361,8 +384,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 - (void)handleTap {
     [_iconView setPressed:NO];
     UIViewController *vc = _interactionVC;
-    UIWindow *win = self.window ?: vc.viewIfLoaded.window;
-    if (!vc || !win) return;
+    if (!vc) return;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
 
     if (_showingCover) {
@@ -370,52 +392,8 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
         return;
     }
 
-    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
-    NSString *title = snap.musicTitle.length
-        ? snap.musicTitle
-        : (snap.authorName.length ? [NSString stringWithFormat:@"原创音频 · %@", snap.authorName] : @"原创音频");
-
-    __weak UIViewController *weakVC = vc;
-    [DKInstagramMoreSheetView presentInWindow:win
-                                        style:DKPrefInteger(DKKeyInsMoreSheetStyle)
-                                   audioTitle:title
-                                audioSubtitle:@"音频 · 去听音乐"
-                                   coverImage:snap.liveMusicCoverImage
-                                     coverURL:snap.musicCoverURL
-                                    configure:^(DKInstagramMoreSheetView *sheet) {
-        sheet.onTapMusic = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsOpenMusicDetail(sVC);
-        };
-        sheet.onTapShootSame = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerShootSame(sVC);
-        };
-        sheet.onTapDuet = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerDuet(sVC);
-        };
-        sheet.onTapListenDouyin = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerListenDouyin(sVC);
-        };
-        sheet.onTapSaveMedia = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerSaveMedia(sVC);
-        };
-        sheet.onTapMoreNative = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerNativeLongPressPanel(sVC);
-        };
-        sheet.onTapDislike = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerDislike(sVC);
-        };
-        sheet.onTapReport = ^{
-            UIViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerReport(sVC);
-        };
-    }];
+    // 更多态直接弹出抖音原生长按菜单
+    DKInsTriggerNativeLongPressPanel(vc);
 }
 
 @end
@@ -549,7 +527,7 @@ static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
                 moreRow = [[DKInsMoreRowView alloc] initWithFrame:CGRectZero];
                 objc_setAssociatedObject(stack, &kDKInsMoreRowKey, moreRow, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
-            moreRow.interactionVC = vc;
+            [moreRow syncWithInteractionVC:vc];
             moreRow.iconView.hdrExposure = DKInstagramSceneHDRExposureForInteractionVC(vc);
             NSUInteger anchorIdx = [stack.arrangedSubviews indexOfObjectIdenticalTo:anchorBeforeMore];
             NSUInteger curMoreIdx = [stack.arrangedSubviews indexOfObjectIdenticalTo:moreRow];

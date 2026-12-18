@@ -40,6 +40,7 @@ static NSString *const kDKInsLeftStackOpacityHoldKey = @"DYe.insAuthorLeftHold";
 static NSString *const kDKInsRelatedOpacityHoldKey = @"DYe.insRelatedHold";
 static char kDKInsAuthorViewKey;
 static char kDKInsAuthorProgressAnchorKey;
+static char kDKInsAuthorExpandedAnchorKey;
 static char kDKInsLeftStackOwnerVCKey;
 static char kDKInsLeftStackMaskKey;
 static char kDKInsBottomStackOwnerVCKey;
@@ -1392,7 +1393,10 @@ static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL re
         card.onToggleExpanded = ^(__unused BOOL expanded) {
             AWEPlayInteractionViewController *sVC = weakVC;
             DKInstagramAuthorView *sCard = weakCard;
-            if (sVC && sCard) DKInsLayoutAuthorView(sVC, sCard);
+            if (!sVC || !sCard) return;
+            objc_setAssociatedObject(sCard, &kDKInsAuthorExpandedAnchorKey,
+                                     @(sCard.bounds.size.height), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            DKInsLayoutAuthorView(sVC, sCard);
         };
         objc_setAssociatedObject(vc, &kDKInsAuthorViewKey, card, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         created = YES;

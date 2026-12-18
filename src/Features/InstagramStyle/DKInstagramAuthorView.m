@@ -4,8 +4,7 @@
 //
 //  Instagram Reels 风格左下角作者信息区实现：
 //   - 真实头像 + 作者名 + 关注/取消关注按钮；
-//   - 与 Instagram 图三一致的严格单行文案，超长时行尾内联浅色「 ...」，无「展开」独立行；
-//     点击文案触发 onTapExpandCaption，弹出完整文案 + 发布日期 + 真实评论面板（图四）；
+//   - 默认单行视频描述，超长时行尾内联浅色「 ...」；点击文案在播放页原地展开多行全文（最多 220pt），再次点击收起；
 //   - 音乐与拍同款统一由右侧「=」按钮进入，视频画面上不再显示音乐行。
 //
 
@@ -393,7 +392,8 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
         _captionLabel.textColor = [UIColor colorWithWhite:1.0 alpha:0.95];
         _captionLabel.backgroundColor = UIColor.clearColor;
         _captionLabel.opaque = NO;
-        _captionLabel.numberOfLines = 0;
+        // 默认严格单行（尾行内联浅色「 ...」），点击原地展开为多行（最多 220pt 内部纵向滚动），再次点击收起
+        _captionLabel.numberOfLines = 1;
         _captionLabel.lineBreakMode = NSLineBreakByWordWrapping;
         _captionLabel.userInteractionEnabled = NO;
         DKInsApplyTextShadow(_captionLabel.layer, 0.38f);
@@ -719,30 +719,93 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
 - (void)setExpanded:(BOOL)expanded animated:(BOOL)animated {
     (void)animated;
     _expanded = expanded;
+    _hasCachedPreferredHeight = NO;
+    [self setNeedsLayout];
     if (self.onToggleExpanded) self.onToggleExpanded(expanded);
 }
 
-/// 将任意长度文案精确排版为单行：未超宽且无换行则整行直出；超出单行或含多行时，
-/// 二分查找最大可容纳字符边界并由独立纯文本标签拼接柔和浅色「 ...」（规避 iOS 26/27 多段
-/// attributedText 携带 linearExposure HDR 颜色在 CoreText 中退化为纯黑文字的系统缺陷）。
+/// 将任意长度文案在默认态排版为严格单行：未超宽且无换行则整行直出；超出单行或含多行时，
+/// 二分查找单行最大可容纳字符边界并由独立纯文本标签拼接浅色「 ...」。
 - (void)rebuildSingleLineCaptionForWidth:(CGFloat)width {
-    // 折叠文案已去掉：全文多行展示，不截断、不加「 ...」、不点击展开
-    _captionLabel.text = _captionText;
-    _captionDotsLabel.hidden = YES;
-    _captionTruncated = NO;
-    _captionPrefixWidth = width;
-    _captionDotsWidth = 0.0;
+    if (_captionText.length == 0 || width <= 16.0) {
+        _captionLabel.text = nil;
+        _captionDotsLabel.hidden = YES;
+        _captionTruncated = NO;
+        _captionPrefixWidth = 0.0;
+        _captionDotsWidth = 0.0;
+        return;
+    }
+    if ([_lastCaptionMeasuredSource isEqualToString:_captionText]
+        && fabs(_lastCaptionMeasuredWidth - width) < 0.5) {
+        return;
+    }
     _lastCaptionMeasuredSource = [_captionText copy];
     _lastCaptionMeasuredWidth = width;
+
+    UIFont *font = _captionLabel.font;
+    NSDictionary *fontAttrs = @{ NSFontAttributeName: font };
+
+    BOOL hadNewline = NO;
+    NSString *singleLine = DKInsSingleLineCaption(_captionText, &hadNewline);
+    CGFloat fullW = ceil([singleLine sizeWithAttributes:fontAttrs].width);
+    if (!hadNewline && fullW <= width) {
+        _captionTruncated = NO;
+        _captionLabel.text = singleLine;
+        _captionDotsLabel.hidden = YES;
+        _captionPrefixWidth = MIN(width, fullW);
+        _captionDotsWidth = 0.0;
+        return;
+    }
+
+    _captionTruncated = YES;
+    NSString *suffix = @" ...";
+    CGFloat suffixW = ceil([suffix sizeWithAttributes:fontAttrs].width);
+    CGFloat budget = MAX(0.0, width - suffixW - 1.0);
+
+    // 二分查找单行最大前缀长度（按 composed character sequence 对齐，避免撕裂 Emoji）
+    NSUInteger lo = 0;
+    NSUInteger hi = singleLine.length;
+    while (lo < hi) {
+        NSUInteger mid = (lo + hi + 1) / 2;
+        NSRange seq = [singleLine rangeOfComposedCharacterSequenceAtIndex:(mid - 1)];
+        NSUInteger safeEnd = NSMaxRange(seq);
+        if (safeEnd > singleLine.length) safeEnd = singleLine.length;
+        NSString *cand = [singleLine substringToIndex:safeEnd];
+        CGFloat w = ceil([cand sizeWithAttributes:fontAttrs].width);
+        if (w <= budget) {
+            lo = safeEnd;
+            if (safeEnd == hi) break;
+        } else {
+            hi = (seq.location < mid) ? seq.location : (mid - 1);
+        }
+    }
+
+    NSString *prefix = (lo > 0)
+        ? [[singleLine substringToIndex:lo] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]
+        : @"";
+    CGFloat prefixW = (prefix.length > 0)
+        ? MIN(budget, ceil([prefix sizeWithAttributes:fontAttrs].width))
+        : 0.0;
+    _captionLabel.text = prefix;
+    _captionDotsLabel.text = suffix;
+    _captionDotsLabel.hidden = NO;
+    _captionPrefixWidth = prefixW;
+    _captionDotsWidth = suffixW;
+}
+
+- (CGFloat)dk_expandedCaptionHeightForWidth:(CGFloat)width {
+    if (_captionText.length == 0 || width <= 16.0) return 0.0;
+    CGRect r = [_captionText boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
+                                          options:NSStringDrawingUsesLineFragmentOrigin | NSStringDrawingUsesFontLeading
+                                       attributes:@{ NSFontAttributeName: _captionLabel.font }
+                                          context:nil];
+    return MIN(220.0, ceil(CGRectGetHeight(r)));
 }
 
 - (CGFloat)dk_captionHeightForWidth:(CGFloat)width {
     if (_captionText.length == 0 || width <= 16.0) return 0.0;
-    CGRect r = [_captionText boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
-                                          options:NSStringDrawingUsesLineFragmentOrigin
-                                       attributes:@{ NSFontAttributeName: _captionLabel.font }
-                                          context:nil];
-    return ceil(CGRectGetHeight(r));
+    if (_expanded) return MAX(ceil(_captionLabel.font.lineHeight), [self dk_expandedCaptionHeightForWidth:width]);
+    return ceil(_captionLabel.font.lineHeight);
 }
 
 - (CGFloat)preferredHeightForWidth:(CGFloat)maxWidth {
@@ -755,7 +818,9 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
         y += rowGap + 18.0;
     }
     if (!_captionButton.isHidden) {
-        [self rebuildSingleLineCaptionForWidth:maxWidth];
+        if (!_expanded) {
+            [self rebuildSingleLineCaptionForWidth:maxWidth];
+        }
         y += rowGap + [self dk_captionHeightForWidth:maxWidth];
     } else {
         _captionTruncated = NO;
@@ -838,14 +903,32 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
         y += musicH;
     }
 
-    // 第三行：严格单行视频文案（超宽行尾由独立纯文本标签显示浅色「 ...」，点击展开完整文案 + 日期 + 评论区）
+    // 第三行：视频文案（默认单行超宽显示「 ...」，点击原地展开全文多行，再次点击收起）
     if (!_captionButton.isHidden) {
         y += rowGap;
-        [self rebuildSingleLineCaptionForWidth:w];
-        CGFloat capH = [self dk_captionHeightForWidth:w];
-        _captionButton.frame = CGRectMake(0.0, y, w, capH);
-        _captionLabel.frame = _captionButton.bounds;
-        _captionDotsLabel.frame = CGRectZero;
+        if (_expanded) {
+            CGFloat fullH = MAX(ceil(_captionLabel.font.lineHeight), [self dk_expandedCaptionHeightForWidth:w]);
+            _captionButton.frame = CGRectMake(0.0, y, w, fullH);
+            _captionLabel.numberOfLines = 0;
+            _captionLabel.text = _captionText;
+            _captionLabel.frame = _captionButton.bounds;
+            _captionDotsLabel.hidden = YES;
+            _captionDotsLabel.frame = CGRectZero;
+        } else {
+            CGFloat lineH = ceil(_captionLabel.font.lineHeight);
+            [self rebuildSingleLineCaptionForWidth:w];
+            _captionButton.frame = CGRectMake(0.0, y, w, lineH);
+            _captionLabel.numberOfLines = 1;
+            if (_captionTruncated && !_captionDotsLabel.isHidden) {
+                CGFloat dotsW = MIN(w, _captionDotsWidth);
+                CGFloat prefixW = MIN(MAX(0.0, w - dotsW), _captionPrefixWidth);
+                _captionLabel.frame = CGRectMake(0.0, 0.0, prefixW, lineH);
+                _captionDotsLabel.frame = CGRectMake(prefixW, 0.0, dotsW, lineH);
+            } else {
+                _captionLabel.frame = _captionButton.bounds;
+                _captionDotsLabel.frame = CGRectZero;
+            }
+        }
     }
 }
 
@@ -906,7 +989,15 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
 }
 
 - (void)handleCaptionTap {
-    // 折叠/展开文案已去掉，点击无动作
+    if (_captionText.length == 0) return;
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    // 仅当文案超出单行（captionTruncated）或已展开时切换原地展开/收起；短文案无操作
+    if (!_captionTruncated && !_expanded) return;
+    _expanded = !_expanded;
+    _hasCachedPreferredHeight = NO;
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+    if (self.onToggleExpanded) self.onToggleExpanded(_expanded);
 }
 
 @end
