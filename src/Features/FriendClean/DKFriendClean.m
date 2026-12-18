@@ -1,4 +1,9 @@
-// DKFriendClean.m — 朋友页精简的刷新入口与诊断汇总。
+//
+//  DKFriendClean.m
+//  DYKiller
+//
+//  朋友页精简的刷新入口与诊断：顶栏、私信图标、作品行与标签，以及朋友推荐卡片过滤。
+//
 
 #import "DKFriendClean.h"
 #import "DKKeys.h"

@@ -1,23 +1,49 @@
-// DKInfoAppearance.xm — 视频与直播预览卡左下昵称、文案区域的外观定制：透明度、缩放与上移。
+//
+//  DKInfoAppearance.xm
+//  DYKiller
+//
+//  视频左下昵称与文案区域的外观定制。
+//
+//  实现：
+//   - 左侧栈与右侧栈同为交互层里的 AWEElementStackView；行（AWEBaseElementView）的 element 继承
+//     AWEPlayInteractionLeftElement 即左侧栈的行。元素实现作者协议的是昵称行，其余左侧元素行归文案组；
+//     不属于左侧元素的行（朋友页私信快捷回复栏）不改透明度与缩放，只随位置累计移动。
+//   - 透明度：逐行挂半透明 mask，不改 alpha，命中不变；抖音打开文案面板时写的栈 alpha 与之相乘。
+//     发布时间与发布地区行在本功能接管时不跟随文案透明度；仍由抖音原生显示时沿用文案组透明度。
+//   - 缩放：贴左缘逐行缩放，最底行以行内可见内容（非空文本、有图的图片）的底边为锚，
+//     文案行文字下方的滚动余量不会把文字推进进度条触控区。
+//   - 上移：整栈叠 transform；视频时长显示在进度条上方时至少上移它要的让位高度。
+//
 
 #import "DKInfoAppearance.h"
 #import "DouyinHeaders.h"
 #import "DKAdjustRange.h"
 #import "DKKeys.h"
 #import "DKProgressTime.h"
+#import "DKSmartClean.h"
+#import "DKSmartCleanChrome.h"
+#import "DKSmartCleanPolicy.h"
 #import "DKUtils.h"
 #import "DKViewAdjust.h"
+#import "DKVideoFeedTable.h"
+#import <objc/runtime.h>
 
 typedef NS_ENUM(NSInteger, DKInfoRowKind) {
-    DKInfoRowOther = 0,
-    DKInfoRowNickname = 1,
-    DKInfoRowDescription = 2,
-    DKInfoRowPublishInfo = 3,
+    DKInfoRowOther = 0,        // 非左侧元素行
+    DKInfoRowNickname = 1,     // 作者昵称
+    DKInfoRowDescription = 2,  // 文案及其余左侧信息
+    DKInfoRowPublishInfo = 3,  // 发布时间与地区
 };
 
-static NSHashTable<UIStackView *> *gDKInfoStacks;
+static NSHashTable<AWEElementStackView *> *gDKInfoStacks;
+static char kDKInfoSmartDimmingKey;
+static char kDKInfoSmartCollapsedKey;
 
-// 发布信息行仅在插件接管当前作品时使用独立透明度。
+BOOL DKInfoAppearanceRowCollapsed(UIView *row) {
+    return row && objc_getAssociatedObject(row, &kDKInfoSmartCollapsedKey) != nil;
+}
+
+// 发布信息行仅在插件写入当前作品内容后独立透明度；声明放在此处以保持改动局部化。
 extern BOOL DKPublishInfoOwnsTimestampElement(id element);
 
 #pragma mark - 识别
@@ -59,53 +85,17 @@ static BOOL DKInfoIsLeftStack(AWEElementStackView *stack) {
     return NO;
 }
 
-// 直播预览信息列的行是 IESLiveLayoutContainerView，元素视图是它的子视图。
-static id DKInfoLiveRowElement(UIView *row) {
-    for (UIView *subview in row.subviews) {
-        id element = DKInfoRowElement(subview);
-        if (element) return element;
-    }
-    return nil;
-}
-
-// 昵称元素归昵称组；「直播中」标签、标题、在看人数等其余元素行归文案组。
-static DKInfoRowKind DKInfoKindOfLiveRow(UIView *row) {
-    static Class nicknameClass;
-    static dispatch_once_t once;
-    dispatch_once(&once, ^{ nicknameClass = NSClassFromString(@"AWELiveStreamUserNameElement"); });
-    id element = DKInfoLiveRowElement(row);
-    if (!element) return DKInfoRowOther;
-    return nicknameClass && [element isKindOfClass:nicknameClass] ? DKInfoRowNickname : DKInfoRowDescription;
-}
-
-// 直播预览四层容器内的左下信息：含昵称元素的列，以及其下方单独成栈的在看人数行；直播间内的同类栈不在此列。
-static BOOL DKInfoIsLiveColumn(UIStackView *stack) {
-    static Class containerClass;
-    static Class extendClass;
+static NSString *DKInfoSmartComponent(UIView *row, DKInfoRowKind kind) {
+    if (kind == DKInfoRowNickname) return @"feed.author";
+    if (kind == DKInfoRowPublishInfo) return @"feed.timestamp";
+    if (kind != DKInfoRowDescription) return nil;
+    static Protocol *descriptionProtocol;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        containerClass = NSClassFromString(@"AWELivePreStream4LayerContainerView");
-        extendClass = NSClassFromString(@"AWELivePreStreamNewExtendElement");
+        descriptionProtocol = NSProtocolFromString(@"AWEPlayInteractionDescriptionElementProtocol");
     });
-    if (!containerClass) return NO;
-
-    BOOL hasInfo = NO;
-    for (UIView *row in stack.arrangedSubviews) {
-        if (DKInfoKindOfLiveRow(row) == DKInfoRowNickname
-            || (extendClass && [DKInfoLiveRowElement(row) isKindOfClass:extendClass])) {
-            hasInfo = YES;
-            break;
-        }
-    }
-    if (!hasInfo) return NO;
-    for (UIView *ancestor = stack.superview; ancestor; ancestor = ancestor.superview) {
-        if ([ancestor isKindOfClass:containerClass]) return YES;
-    }
-    return NO;
-}
-
-static DKInfoRowKind DKInfoKindOfRowInStack(UIStackView *stack, UIView *row) {
-    return [stack isKindOfClass:%c(AWEElementStackView)] ? DKInfoKindOfRow(row) : DKInfoKindOfLiveRow(row);
+    // 旧文案组还包含其他左栏行；Smart 只隐藏真实文案行。
+    return descriptionProtocol && [DKInfoRowElement(row) conformsToProtocol:descriptionProtocol] ? @"feed.caption" : nil;
 }
 
 #pragma mark - 取值
@@ -130,8 +120,8 @@ static CGFloat DKInfoScale(DKInfoRowKind kind) {
     }
 }
 
-// 视频时长显示在进度条上方时先让出它要的高度，设置的上移量（可为负）叠加在让位之上。
-static CGFloat DKInfoOffset(AWEElementStackView *stack) {
+// 设置的上移量；视频时长显示在进度条上方时至少为它要的让位高度。
+CGFloat DKInfoAppearanceOffset(UIView *stack) {
     return DKAdjustValue(DKKeyInfoOffset) + DKProgressTimeLift(stack);
 }
 
@@ -139,6 +129,10 @@ static CGFloat DKInfoOffset(AWEElementStackView *stack) {
 
 static BOOL DKInfoViewDrawsContent(UIView *view) {
     if ([view isKindOfClass:UIImageView.class]) return ((UIImageView *)view).image != nil;
+    if ([view isKindOfClass:UILabel.class]) {
+        UILabel *label = (UILabel *)view;
+        return label.text.length > 0 || label.attributedText.length > 0;
+    }
     if ([view respondsToSelector:@selector(attributedText)]) {
         id text = [(id)view attributedText];
         return [text isKindOfClass:NSAttributedString.class] && [(NSAttributedString *)text length] > 0;
@@ -148,7 +142,8 @@ static BOOL DKInfoViewDrawsContent(UIView *view) {
 
 static void DKInfoCollectContentBottom(UIView *view, UIView *row, CGFloat *bottom, BOOL *found) {
     for (UIView *subview in view.subviews) {
-        if (subview.hidden || subview.alpha < 0.01 || CGRectIsEmpty(subview.bounds)) continue;
+        if (subview.hidden || DKAdjustLayoutAlpha(subview) < 0.01 || CGRectIsEmpty(subview.bounds)
+            || DKAdjustFadeFactor(subview) <= 0.01) continue;
         if (DKInfoViewDrawsContent(subview)) {
             *bottom = MAX(*bottom, CGRectGetMaxY([subview convertRect:subview.bounds toView:row]));
             *found = YES;
@@ -167,32 +162,141 @@ static CGFloat DKInfoRowContentBottom(UIView *row) {
 
 #pragma mark - 应用
 
-// 逐行挂透明 mask，贴左缘锚内容底边缩放，整栈 transform 上移。
-static void DKInfoApplyRows(UIStackView *stack, CGFloat offset) {
+static void DKInfoApplySmartOpacity(UIView *row, CGFloat opacity, BOOL inheritFade) {
+    BOOL dimmed = opacity < 1.0;
+    BOOL previous = objc_getAssociatedObject(row, &kDKInfoSmartDimmingKey) != nil;
+    if (!dimmed && !previous) return;
+    // 宿主可能为文案自带 mask。多 owner 系数乘在原生透明度上，与独立外观 mask 合成且互不抢占。
+    DKAdjustPresentationAlphaForOwner(row, @"feed.info", inheritFade ? 1.0 : opacity);
+    DKSmartCleanSetPassthroughForOwner(row, @"feed.info", opacity <= 0.005);
+    if (dimmed != previous) {
+        objc_setAssociatedObject(row, &kDKInfoSmartDimmingKey, dimmed ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+static BOOL DKInfoApplySmartRule(UIView *row, DKInfoRowKind kind, BOOL enabled) {
+    NSString *component = enabled ? DKInfoSmartComponent(row, kind) : nil;
+    DKSmartCleanRule rule = component ? DKSmartCleanRuleForView(row, component)
+        : (DKSmartCleanRule){DKSmartCleanVisibilityInherit, 1.0, DKSmartCleanRuleSourceNone, NO};
+    CGFloat opacity = rule.visibility == DKSmartCleanVisibilityHide ? 0.0
+        : (kind == DKInfoRowPublishInfo ? rule.opacity : 1.0);
+
+    BOOL prevCollapsed = DKInfoAppearanceRowCollapsed(row);
+    BOOL inheritsFade = DKSmartCleanInheritsChromeFade(row, rule, component);
+    BOOL shouldCollapse = (kind == DKInfoRowPublishInfo)
+        && rule.visibility == DKSmartCleanVisibilityHide && rule.collapsesLayout && !inheritsFade;
+    BOOL collapseChanged = (prevCollapsed != shouldCollapse);
+    if (collapseChanged) {
+        objc_setAssociatedObject(row, &kDKInfoSmartCollapsedKey,
+                                 shouldCollapse ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        DKAdjustSetSmartCollapsed(row, shouldCollapse);
+    }
+
+    BOOL alreadyHidden = (!prevCollapsed && row.isHidden) || DKAdjustFadeFactor(row) <= 0.01;
+    DKInfoApplySmartOpacity(row, opacity, inheritsFade);
+
+    if (component && row.window) {
+        id element = DKInfoRowElement(row);
+        NSString *elClass = element ? NSStringFromClass([element class]) : NSStringFromClass(row.class);
+        DKSmartCleanOutcomeKind outcome = DKSmartCleanOutcomeRestored;
+        if (rule.visibility == DKSmartCleanVisibilityHide) {
+            outcome = alreadyHidden ? DKSmartCleanOutcomeAlreadyHiddenByHostOrIndependent
+                                    : DKSmartCleanOutcomeHiddenBySmart;
+        } else if (opacity < 0.999) {
+            outcome = alreadyHidden ? DKSmartCleanOutcomeAlreadyHiddenByHostOrIndependent
+                                    : DKSmartCleanOutcomeDimmedBySmart;
+        } else if (DKSmartCleanEnabled() && DKSmartCleanCurrentMode() == DKSmartCleanModeImmersive
+                   && DKSmartCleanComponentIsImmersiveCore(DKSmartCleanCurrentScene(), component)
+                   && !DKSmartCleanIsImmersiveCoreActiveForView(row)) {
+            outcome = DKSmartCleanOutcomeDeferredByGuard;
+        }
+        DKSmartCleanReportOutcome(row, DKSmartCleanSceneUnknown, component, @"feed.info",
+                                  outcome, elClass, component,
+                                  shouldCollapse ? @"collapse" : @"");
+    }
+    return collapseChanged;
+}
+
+__attribute__((constructor)) static void DKInfoRegisterSmartRefresh(void) {
+    DKSmartCleanRegisterRefresh(@"feed.info", ^{
+        BOOL enabled = DKSmartCleanEnabled();
+        for (AWEElementStackView *stack in gDKInfoStacks.allObjects) {
+            if (!stack.window || !DKInfoIsLeftStack(stack)) continue;
+            DKSmartCleanBeginAdapterPass(@"feed.info", stack.window);
+            BOOL needsLayout = NO;
+            for (UIView *row in stack.arrangedSubviews) {
+                if (DKInfoApplySmartRule(row, DKInfoKindOfRow(row), enabled)) needsLayout = YES;
+            }
+            if (needsLayout) {
+                [stack setNeedsLayout];
+                [stack layoutIfNeeded];
+            }
+        }
+    });
+}
+
+void DKInfoAppearanceRestoreSmartStack(AWEElementStackView *stack) {
+    for (UIView *row in stack.arrangedSubviews) {
+        if (DKInfoAppearanceRowCollapsed(row)) {
+            objc_setAssociatedObject(row, &kDKInfoSmartCollapsedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            DKAdjustSetSmartCollapsed(row, NO);
+        }
+        DKInfoApplySmartOpacity(row, 1.0, NO);
+    }
+}
+
+// 搜索详情的空横向推荐行仍被 stack 分配高度。只回收末尾空行，
+// 以布局前的行边界为准，避免复用时叠加缩放和上一次位移。
+static CGFloat DKInfoEmptySearchFooter(AWEElementStackView *stack) {
+    static Class horizontal;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ horizontal = NSClassFromString(@"AWEPlayInteractionVideoHorizontalView"); });
+    if (!horizontal) return 0;
+    for (UIView *row in stack.arrangedSubviews.reverseObjectEnumerator) {
+        if (row.hidden || CGRectIsEmpty(row.bounds)) continue;
+        for (UIView *view in row.subviews) {
+            if (![view isKindOfClass:horizontal]) continue;
+            for (UIView *child in view.subviews) {
+                if (![child isKindOfClass:UICollectionView.class]) continue;
+                UICollectionView *list = (UICollectionView *)child;
+                if (!DKVideoUsesNativeSearchGeometry(stack, nil)) return 0;
+                for (NSInteger section = 0; section < list.numberOfSections; ++section) {
+                    if ([list numberOfItemsInSection:section] > 0) return 0;
+                }
+                CGRect layout = DKAdjustLayoutFrame(row);
+                if (fabs(CGRectGetMaxY(layout) - CGRectGetMaxY(stack.bounds)) > 1) return 0;
+                return CGRectGetHeight(layout);
+            }
+        }
+        break;
+    }
+    return 0;
+}
+
+void DKInfoAppearanceApplyStack(AWEElementStackView *stack) {
+    if (!DKInfoIsLeftStack(stack)) {
+        DKInfoAppearanceRestoreSmartStack(stack);
+        return;
+    }
     if (!gDKInfoStacks) gDKInfoStacks = [NSHashTable weakObjectsHashTable];
     [gDKInfoStacks addObject:stack];
 
     // mask 向四周外扩栈的尺寸，覆盖缩放与上移后越出行 bounds 的内容。
     CGSize outset = stack.bounds.size;
+    BOOL enabled = DKSmartCleanEnabled();
+    BOOL collapseChanged = NO;
     for (UIView *row in stack.arrangedSubviews) {
-        DKAdjustFade(row, DKInfoAlpha(row, DKInfoKindOfRowInStack(stack, row)), outset);
+        DKInfoRowKind kind = DKInfoKindOfRow(row);
+        DKAdjustFade(row, DKInfoAlpha(row, kind), outset);
+        if (DKInfoApplySmartRule(row, kind, enabled)) collapseChanged = YES;
     }
+    if (collapseChanged) [stack setNeedsLayout];
+    BOOL nativeScale = DKInfoScale(DKInfoRowNickname) == 1.0 && DKInfoScale(DKInfoRowDescription) == 1.0;
     DKAdjustStackRows(stack, DKStackEdgeLeft,
-                      ^CGFloat(UIView *row) { return DKInfoScale(DKInfoKindOfRowInStack(stack, row)); },
+                      ^CGFloat(UIView *row) { return nativeScale ? 1.0 : DKInfoScale(DKInfoKindOfRow(row)); },
                       ^CGFloat(UIView *row) { return DKInfoRowContentBottom(row); });
-    DKAdjustTransform(stack, CGAffineTransformMakeTranslation(0, -offset));
-}
-
-// 按元素基类 / 协议分昵称、文案与发布信息组。
-void DKInfoAppearanceApplyStack(AWEElementStackView *stack) {
-    if (!DKInfoIsLeftStack(stack)) return;
-    DKInfoApplyRows(stack, DKInfoOffset(stack));
-}
-
-// 直播预览没有进度条，上移量只取设置值。
-void DKInfoAppearanceApplyLiveStack(UIStackView *stack) {
-    if (!DKInfoIsLiveColumn(stack)) return;
-    DKInfoApplyRows(stack, DKAdjustValue(DKKeyInfoOffset));
+    CGFloat shift = DKInfoEmptySearchFooter(stack) - DKInfoAppearanceOffset(stack);
+    DKAdjustTransform(stack, CGAffineTransformMakeTranslation(0, shift));
 }
 
 void DKInfoAppearanceRefresh(void) {
@@ -200,7 +304,7 @@ void DKInfoAppearanceRefresh(void) {
         dispatch_async(dispatch_get_main_queue(), ^{ DKInfoAppearanceRefresh(); });
         return;
     }
-    for (UIStackView *stack in gDKInfoStacks.allObjects) {
+    for (AWEElementStackView *stack in gDKInfoStacks.allObjects) {
         [stack setNeedsLayout];
         [stack layoutIfNeeded];
     }
@@ -224,12 +328,12 @@ NSString *DKInfoAppearanceStatus(void) {
         DKInfoAlpha(nil, DKInfoRowDescription) * 100.0, (long)DKAdjustValue(DKKeyDescriptionScale),
         (long)DKAdjustValue(DKKeyInfoOffset)];
     [out appendFormat:@"可见左侧栈=%lu\n", (unsigned long)gDKInfoStacks.allObjects.count];
-    for (UIStackView *stack in gDKInfoStacks.allObjects) {
+    for (AWEElementStackView *stack in gDKInfoStacks.allObjects) {
         [out appendFormat:@"  %@ frame=%@ transform.ty=%.1f\n", NSStringFromClass(stack.class),
             NSStringFromCGRect(stack.frame), stack.transform.ty];
         for (UIView *row in stack.arrangedSubviews) {
-            DKInfoRowKind kind = DKInfoKindOfRowInStack(stack, row);
-            id element = DKInfoRowElement(row) ?: DKInfoLiveRowElement(row);
+            DKInfoRowKind kind = DKInfoKindOfRow(row);
+            id element = DKInfoRowElement(row);
             CGAffineTransform t = row.transform;
             [out appendFormat:@"    [%@] %@ bounds=%@ hidden=%d 内容底=%.1f 缩放=%.3f tx=%.1f ty=%.1f 淡出=%.2f 透明度路径=%@\n",
                 DKInfoKindText(kind), element ? NSStringFromClass([element class]) : @"-",

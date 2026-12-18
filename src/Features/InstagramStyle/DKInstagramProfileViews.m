@@ -8,7 +8,6 @@
 //
 
 #import "DKInstagramPalette.h"
-#import "DKUtils.h"
 #import "DKInstagramProfileViews.h"
 #import "DKFeedHorizontalWake.h"
 #import "DKInstagramLikeAnimation.h"
@@ -27,11 +26,8 @@ static BOOL DKInsProfileHidesHeaderName(void) {
     return [[NSUserDefaults standardUserDefaults] boolForKey:@"DYKillerInsProfileHideHeaderName"];
 }
 
-static BOOL DKInsProfileHidesAddFriendButton(BOOL isSelfProfile) {
-    // 自己/他人主页分别开关，互不影响；默认均关闭（显示）。
-    NSString *key = isSelfProfile ? @"DYKillerInsProfileHideAddFriendBtn"
-                                  : @"DYKillerInsProfileHideOtherAddFriendBtn";
-    return [[NSUserDefaults standardUserDefaults] boolForKey:key];
+static BOOL DKInsProfileHidesAddFriendButton(void) {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:@"DYKillerInsProfileHideAddFriendBtn"];
 }
 
 // 0 = 原生（Instagram 蓝 #4150F7），1 = 红色（抖音红 #FE2C55）。
@@ -780,7 +776,7 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
         [stack.topAnchor constraintEqualToAnchor:details.view.topAnchor constant:14.0],
         [stack.bottomAnchor constraintEqualToAnchor:details.view.bottomAnchor constant:-12.0],
     ]];
-    CGFloat width = MIN(212.0, CGRectGetWidth(anchor.window.bounds) - 28.0);
+    CGFloat width = MIN(258.0, CGRectGetWidth(anchor.window.bounds) - 28.0);
     CGSize content = [stack systemLayoutSizeFittingSize:CGSizeMake(width - 24.0, UILayoutFittingCompressedSize.height)
                            withHorizontalFittingPriority:UILayoutPriorityRequired
                                  verticalFittingPriority:UILayoutPriorityFittingSizeLevel];
@@ -1011,7 +1007,7 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
         _nameLabel.hidden = wantNameHidden;
         [self setNeedsLayout];
     }
-    BOOL wantAccHidden = DKInsProfileHidesAddFriendButton(_snap.isSelfProfile);
+    BOOL wantAccHidden = DKInsProfileHidesAddFriendButton();
     if (_accessoryBtn.hidden != wantAccHidden) {
         _accessoryBtn.hidden = wantAccHidden;
         _accessoryBtn.userInteractionEnabled = !wantAccHidden;
@@ -1140,7 +1136,7 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
     }
 
     CGFloat gap = 6.0;
-    BOOL hideAcc = DKInsProfileHidesAddFriendButton(_snap.isSelfProfile);
+    BOOL hideAcc = DKInsProfileHidesAddFriendButton();
     _accessoryBtn.hidden = hideAcc;
     _accessoryBtn.userInteractionEnabled = !hideAcc;
     if (hideAcc) {
@@ -1172,59 +1168,29 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
 #pragma mark - Instagram Profile 图标标签栏矢量图标（1:1 复刻图五）
 
 typedef NS_ENUM(NSInteger, DKInsProfileTabIconKind) {
-    DKInsProfileTabIconKindGrid = 0,    // 作品：九宫格
+    DKInsProfileTabIconKindGrid = 0,
     DKInsProfileTabIconKindReels = 1,
-    DKInsProfileTabIconKindSaved = 2,   // 收藏：书签
+    DKInsProfileTabIconKindSaved = 2,
     DKInsProfileTabIconKindLiked = 3,
     DKInsProfileTabIconKindTagged = 4,
     DKInsProfileTabIconKindPrivate = 5,
-    DKInsProfileTabIconKindClock = 6,   // 日常：时钟
-    DKInsProfileTabIconKindBag = 7,     // 橱窗：购物袋
-    DKInsProfileTabIconKindRepeat = 8,  // 推荐：双向箭头
-    DKInsProfileTabIconKindMusic = 9,   // 音乐：圆角框+播放三角
-    DKInsProfileTabIconKindCount = 10,
+    DKInsProfileTabIconKindCount = 6,
 };
 
 static DKInsProfileTabIconKind DKInsProfileClassifyTabTitle(NSString *title) {
     if ([title containsString:@"喜欢"]) return DKInsProfileTabIconKindLiked;
     if ([title containsString:@"收藏"]) return DKInsProfileTabIconKindSaved;
     if ([title containsString:@"私密"] || [title containsString:@"锁"]) return DKInsProfileTabIconKindPrivate;
-    // 0.7.7-ins5（用户截图五栏）：作品=九宫格、日常=时钟、橱窗=购物袋、
-    // 收藏=书签、推荐=双向箭头，自己与他人主页一致。
-    if ([title containsString:@"日常"] || [title containsString:@"动态"] || [title containsString:@"图文"]) {
-        return DKInsProfileTabIconKindClock;
-    }
-    if ([title containsString:@"橱窗"] || [title containsString:@"商品"] || [title containsString:@"店铺"]) {
-        return DKInsProfileTabIconKindBag;
-    }
-    if ([title containsString:@"推荐"]) return DKInsProfileTabIconKindRepeat;
-    if ([title containsString:@"音乐"] || [title containsString:@"汽水"]) return DKInsProfileTabIconKindMusic;
+    // 图五/图六修复：「作品 / 视频 / 合集 / 短剧」映射至 Reels 视频播放框 [▶]，
+    // 「日常 / 动态 / 图文 / 帖子 / 推荐」映射至左一 3×3 九宫格 [▦]，配合分页排序使视频始终位于 [▶] 栏！
     if ([title containsString:@"作品"] || [title containsString:@"视频"]
-        || [title containsString:@"短剧"] || [title containsString:@"合集"] || [title containsString:@"帖子"]) {
-        return DKInsProfileTabIconKindGrid;
+        || [title containsString:@"短剧"] || [title containsString:@"合集"]) {
+        return DKInsProfileTabIconKindReels;
     }
-    if ([title containsString:@"足迹"] || [title containsString:@"标记"]) {
+    if ([title containsString:@"足迹"] || [title containsString:@"标记"] || [title containsString:@"商品"] || [title containsString:@"橱窗"]) {
         return DKInsProfileTabIconKindTagged;
     }
     return DKInsProfileTabIconKindGrid;
-}
-
-// 0.7.7-ins5：优先 SF Symbols 统一线性描边（线宽/圆角端点由系统保证一致），
-// 选中态加粗（semibold）+ 实色，未选中 regular + 灰色；符号缺失时回退下方手绘路径。
-static NSString *DKInsProfileTabSymbolName(DKInsProfileTabIconKind kind, BOOL selected) {
-    switch (kind) {
-        case DKInsProfileTabIconKindGrid:    return @"square.grid.3x3";
-        case DKInsProfileTabIconKindClock:   return @"clock";
-        case DKInsProfileTabIconKindBag:     return selected ? @"bag.fill" : @"bag";
-        case DKInsProfileTabIconKindSaved:   return selected ? @"bookmark.fill" : @"bookmark";
-        case DKInsProfileTabIconKindRepeat:  return @"repeat";
-        case DKInsProfileTabIconKindLiked:   return selected ? @"heart.fill" : @"heart";
-        case DKInsProfileTabIconKindPrivate: return selected ? @"lock.fill" : @"lock";
-        case DKInsProfileTabIconKindMusic:   return @"play.square";
-        case DKInsProfileTabIconKindReels:   return @"play.rectangle";
-        case DKInsProfileTabIconKindTagged:  return @"person.crop.square";
-        default:                             return nil;
-    }
 }
 
 UIImage *DKInstagramProfileTabIconForTitle(NSString *title, BOOL selected, BOOL darkTheme) {
@@ -1236,50 +1202,9 @@ UIImage *DKInstagramProfileTabIconForTitle(NSString *title, BOOL selected, BOOL 
     if (cached) return cached;
 
     UIColor *ink = darkTheme
-        ? [UIColor colorWithWhite:1.0 alpha:(selected ? 1.0 : 0.8)]
-        : [UIColor colorWithWhite:0.06 alpha:(selected ? 1.0 : 0.45)];
+        ? [UIColor colorWithWhite:1.0 alpha:(selected ? 1.0 : 0.45)]
+        : [UIColor colorWithWhite:0.06 alpha:(selected ? 1.0 : 0.44)];
 
-    // ins11：分页图标用用户截图提取素材（base64 内嵌），不再用 SF Symbols。
-    NSString *b64 = nil;
-    switch (kind) {
-        case DKInsProfileTabIconKindGrid: b64 = @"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"; break;
-        case DKInsProfileTabIconKindClock: b64 = @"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"; break;
-        case DKInsProfileTabIconKindBag: b64 = @"iVBORw0KGgoAAAANSUhEUgAAAEAAAABDCAYAAAAs/QNwAAAFS0lEQVR4nO2b32tcRRTHP7vJprFpJG1Ro6kKldZqFAvJQ0FUVPDFHw8Kgi+CIOijf4H4qn9B/fFS64Pgm4IYsfVBfBANiCgIYhGkTbRuXVN33SSbHB9mbnd39szcu5u7dyekX1gue+7OzJnvPXPOmXNnSyLCXkZ51AqMGtcJGLUCo8aeJ2B8BGPuA6aAiiPfBOrAepHKFEnALHAb8CAwDywAt9t7vwPLwE/A18BF4I8ilCoVFAYfA14FnsFYQAjrwMfAaeD8kPUCERnm5wYReVNEGtI/miLylogcGKaOw5z8MRH5SERaA0y+k4QPReTobiPgkIi8u4OJuzht+8xd12E5wdeAlz33fgW+BL4CVqzsVuAh4FHgLqXNK8CfwOu5aglDsYC7RWTV8ySXRORZETmitDti7y152l6yfUe/BN5RlF8XkTMi8kCG9iftb9eVft6OnYBbRHd6SyKy0Ec/C6JbQsuOkZvOeabCJeAEMObIa8D7mEQnK5Ztm5ojHwPusWPlgjwJGAeeUuSfA+cG6O8csKTIn6SX5IGRNQoctdemvSZ5fN32sYV5+seVthsYz14GJgCh+wm6qWgJsy+4017d3x8HTgE/Y4jYwuwtsL8HmLTXC2kTy5oKf4LJ3SfsoGV7bdrBko3MnKd91Sq6Bex3dXC+123fY8BhT38XaW+oEh2S/jeAbcwyejptYlkJuISJ1bsJK5jNVxBZfEAFOLhjdYrHQTIs8SwEzGX8XWwok8Fqs0zsGGZN7TZsozvlLmSJAofpJWoZOAN8j3GASVRIiCpjHFODtvevW9mG05cb0hLnOkXboe23ss7+6Rj7JPAisNjRTxm4KW1yWQjQWLwAfIrZ2MSAFeBhugmADBaQZQlMY55gJ5rAv5lUKwYN++lEBaN7EFkImFVkNXrT1FGiRq8+JXTdu5A1CmgDFlq9TUEDWFPkvsTsGga1gKsZ2hWNmiLLxQK0WKqxPWpoDyUXAmac73XPYKPGGu3NWoLUDHaQDK+uDBQDmhjd+kIaAfcqssvEaQF1zC7RxXyoURoBM56B/sumU6HwWcBMqFEaAVoYqRKnBVxFjwTBUJhGgLafjpmAqiIP1gQGsYArDOBsCsAaRjcXO7KAOxRZlTjzgDr6EtDmcA0hAkr40+AYnWAD+FuRzxEoo4cImED3oDHtAl24O0Iwc/CeSQgRsIm+n671pVKx+EuRzRNI3EIETNFbB0hKz7Fik96KEwTqAiECtJp8Fd3MYkETPRT63i8ECdDqaVXiDIEJfJHAWxsMEXCzIqsRZwhMsIZOgLc8HiJAC4GxboQSNNCTIW9dwEfAuKfRKnFuhRM0MUdpXMziqYD7CJhE95w14iZgA30JTON5pd6vD9CqLjGhht8C3KO5gJ+AKfQlcJm4qsEuWvid4JQiDy4BzQmuDqRWsdB07NsCmuj7AC3JiA01RTaNZ+mGCNDuxZwGJ9AStQrt4zNd8BFQQU95U+vsEUBz3pu0zw11wUfANvqb3+fQj7LGgqPA84r8FzwW4Hs9fgXz54UnHPkLGHK+wLwib2GiQguz525hig/iueaB5FDTFia2V+z1BPAI5pyAix/QM8TgIalF4NudaBoRTgHfaDdCidB3wNmhqFMszhI4pZpWFH2DIv62Mjycx8yh5ftBlnOCi8BLmLV1IC/Nhow68AHwHsaSvch6UPIQ8DhwP3AfJqTcSG9oKTP8E2XuGFu0T6rWgR8xDvwz4J+0zvr919g+TJ19suPjIgsBviiRdgV92TYxecs68BsBk3dR1N/mosVuPAGaK64TMGoFRo09T8D/KtDka+Ltp6QAAAAASUVORK5CYII="; break;
-        case DKInsProfileTabIconKindSaved: b64 = @"iVBORw0KGgoAAAANSUhEUgAAADwAAABCCAYAAAAL1LXDAAAFi0lEQVR4nO3bf4hc1RUH8E92Exuz5EdZkiZEQkQtitI2NgpWiMSEBK1EkEDQKhIxxkK1pdoKggql9A/BPxQV/IEgQiD4648ioRUNCKJNFKsoSpLVkj9saI1NNqxG183tH2eGjG/um5m3O7NJNvuFYWffve+c83333HPPu/fMjJSS0wl9J9qAycY04amO047wzC7I6MNsHOuCrFYYw+hEhVQl3Icf43wsxQDOEIS/mqgxbTCAbwXp/+AT7MOBKkI6JTwLC3EVrsUKnFVFUZcxgo/wDv6OV3X4wGd0uA5fgvuwCvPHZ2PP8D5exIP4pl3nTkZ4Fe7F+onZ1TP8FIswKAblSKvO7aL0CvwWq7tiWu+wBBuxFQtadWw3wjeLOdufaduHPfhf7f8fVDKxGWMN3/sz145iLs4WgXOgcP/Smr1DeLlMSSvCq/FLzWT31wS+js9EAGm1JNXbjrboA3PatNftGBSedw3W4MyGPheJwLqjTF8Z4ZlYi3ML17/ANjyBf7UxsFcYEtH5M7Ecri20rxYe8EHu5rI5fC5+nrm+E684cWSJqXMMb+JvYk1uxDJBOIsywgOZm77GLiVPbhJRX3pGxLT6R6bPsrKbywgfEkGgEQeEOw1Xs6+n+FK4diNGhatnUUZ4MHNtZJxG9RK5gNkvUtAsTru3pSqEc2vxKYfpEa6hbDTHSq6fSMyo0rmM8JTdyqzq0r3e1aiKGSp6XRnhnJucjO5c2aYywmPybn2yRervxG5MEaWe2Mqlc6N8ys/t6WVpqmOa8FTHNOGpjmnCUx3ThE9BVHqhOVkIT5od3TgQr4L5uAI/w0Fx1LnXJL52TibhObgBt4qjkkP4hTjFeGMCcit5RyvC3X4z2oCbcHHt/x9ikzgDOmR8G/yVX1ervB6O9114jjjg+iMuy8i8BZs1b/x3gpm6tOPRrf7EgfVW4cZl2CzOdxeMQ34l9Do6Xoy7xRlzK8zH7zvol0NXdi27gYXYgus67L8Mv8Gv9DCYdpvw3NrfefiDCFJFfCvOmN/LtK3EXbgyIzOHpCKHbhM+Io5abxRLULEsAV7A73A//p1pX4E7HI/mLYtUqqIXLr1RuGYu6m7DX/BfvCVI78v0uwZ34sI2uirbX+WGMe0DxAbchgsybe/gYVFQ1i8yrefxEg5n+m8SMWB5BRvbotXZ0hkl1+soBpZLcY/Inor4UIxsfd7W187DeBrbNZ/pzna8FCm391y3p1h/+bUWA1nWkDtQLlbFfFf7OyDc9055snvwqKjJyBWHDgnSOzQnEUuFe28psXVMc0J0pha5eVn4zxm2qOF7X4PQ80U03pS556AIUttF+pjDMezG42Ikry60XyRGebgm66h4yCNiihVHf5YW2VfZCA87XnBWxyIsFg+pTnZQJAu/1vzwjuJZPKWcbCN2CkK7Mm0/8f2KwHr5xaDm8oxRLcqMy0b4CD4WuW89UM0W7nVQuOcgrhfVb8X5Xl9rn9N5idOocOt+MRArC+0rBekFIsLPq+m/PKP7YJmSMsLDeFusiY2VbutF6d+QSAgulQ9uO/AY/lmmuAQHhFcQ83dJoX29yMj21PSvFMSLMvaXakgplX1Wp5R2p+r4a0ppXQu5nXwWp5T+lFL6vKLuwymlR1JK88pkt1P8UErp0woK304prZog2fpnXk3/NxX0v5ZioErldqL0gZTSlx0oezOltKZLZOufH6WU/twh2Z0ppQ3tZHZSEb9cBK8tohyxMWUcEcHtYzwjtmq6vT+1EOtwu4gfjfqHa7r34km8q81PATr9CQCcJwifI9bBUVH692FNaVeT/AL6anqX1+xYINbaAyKADWkuMs2iCuFG5bPEcjVq8ms/6plVPYeo9NOe8RA+pXGybMRPGqYJT3WcdoT/D0yzXumL6NY2AAAAAElFTkSuQmCC"; break;
-        case DKInsProfileTabIconKindRepeat: b64 = @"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"; break;
-        case DKInsProfileTabIconKindMusic: b64 = @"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"; break;
-        case DKInsProfileTabIconKindLiked: b64 = @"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"; break;
-        default: break;
-    }
-    if (b64) {
-        NSData *data = [[NSData alloc] initWithBase64EncodedString:b64 options:0];
-        UIImage *asset = data ? [UIImage imageWithData:data scale:3.0] : nil;
-        if (asset) {
-            // INS 主页为深色底，图标恒白（darkTheme 检测在强制深色下会误判为浅色导致黑图标）
-            UIColor *assetInk = [UIColor colorWithWhite:1.0 alpha:(selected ? 1.0 : 0.55)];
-            asset = [asset imageWithTintColor:assetInk renderingMode:UIImageRenderingModeAlwaysTemplate];
-            UIGraphicsImageRendererFormat *afmt = UIGraphicsImageRendererFormat.preferredFormat;
-            afmt.opaque = NO;
-            UIImage *rendered = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24.0, 24.0) format:afmt]
-                imageWithActions:^(UIGraphicsImageRendererContext *ctx) {
-                    CGSize sz = asset.size;
-                    if (sz.width <= 0.0 || sz.height <= 0.0) return;
-                    CGFloat box = 24.0;
-                    CGFloat scale = MIN(box / sz.width, box / sz.height);
-                    CGSize drawSize = CGSizeMake(sz.width * scale, sz.height * scale);
-                    CGRect drawRect = CGRectMake((24.0 - drawSize.width) * 0.5,
-                                                 (24.0 - drawSize.height) * 0.5,
-                                                 drawSize.width, drawSize.height);
-                    [asset drawInRect:drawRect];
-                }];
-            if (rendered) {
-                sIconCache[kind][selIdx][darkIdx] = rendered;
-                return rendered;
-            }
-        }
-    }
-
-    // 回退：手绘矢量路径（符号缺失的旧系统/未知种类）。
     UIGraphicsImageRendererFormat *fmt = UIGraphicsImageRendererFormat.preferredFormat;
     fmt.opaque = NO;
     UIImage *rendered = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(24.0, 24.0) format:fmt]
@@ -1362,80 +1287,26 @@ UIImage *DKInstagramProfileTabIconForTitle(NSString *title, BOOL selected, BOOL 
                 [sh addCurveToPoint:CGPointMake(16.8, 20.2) controlPoint1:CGPointMake(14.6, 15.6) controlPoint2:CGPointMake(16.6, 17.2)];
                 CGContextAddPath(c, sh.CGPath);
                 CGContextStrokePath(c);
-            } else if (kind == DKInsProfileTabIconKindMusic) {
-                // 音乐：竖向圆角框 + 播放三角（回退手绘，与截图一致）
-                UIBezierPath *box = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(4.6, 2.8, 14.8, 18.4) cornerRadius:4.6];
-                CGContextAddPath(c, box.CGPath);
-                CGContextStrokePath(c);
-                UIBezierPath *tri = [UIBezierPath bezierPath];
-                [tri moveToPoint:CGPointMake(10.0, 8.8)];
-                [tri addLineToPoint:CGPointMake(15.4, 12.0)];
-                [tri addLineToPoint:CGPointMake(10.0, 15.2)];
-                [tri closePath];
-                CGContextAddPath(c, tri.CGPath);
-                if (selected) CGContextFillPath(c);
-                else CGContextStrokePath(c);
-            } else if (kind == DKInsProfileTabIconKindClock) {
-                // 日常：时钟圆 + 时分针（回退手绘）
-                CGContextAddEllipseInRect(c, CGRectMake(3.2, 3.2, 17.6, 17.6));
-                CGContextStrokePath(c);
-                UIBezierPath *hands = [UIBezierPath bezierPath];
-                [hands moveToPoint:CGPointMake(12.0, 7.4)];
-                [hands addLineToPoint:CGPointMake(12.0, 12.0)];
-                [hands addLineToPoint:CGPointMake(15.6, 14.2)];
-                CGContextAddPath(c, hands.CGPath);
-                CGContextStrokePath(c);
-            } else if (kind == DKInsProfileTabIconKindBag) {
-                // 橱窗：购物袋 + 提手（回退手绘）
-                UIBezierPath *bag = [UIBezierPath bezierPath];
-                [bag moveToPoint:CGPointMake(5.2, 8.0)];
-                [bag addLineToPoint:CGPointMake(18.8, 8.0)];
-                [bag addLineToPoint:CGPointMake(19.8, 19.4)];
-                [bag addQuadCurveToPoint:CGPointMake(18.2, 20.8) controlPoint:CGPointMake(19.9, 20.8)];
-                [bag addLineToPoint:CGPointMake(5.8, 20.8)];
-                [bag addQuadCurveToPoint:CGPointMake(4.2, 19.4) controlPoint:CGPointMake(4.1, 20.8)];
-                [bag closePath];
-                CGContextAddPath(c, bag.CGPath);
-                CGContextDrawPath(c, selected ? kCGPathFillStroke : kCGPathStroke);
-                UIBezierPath *handle = [UIBezierPath bezierPathWithArcCenter:CGPointMake(12.0, 8.0)
-                                                                      radius:3.6
-                                                                  startAngle:(CGFloat)M_PI
-                                                                    endAngle:0.0
-                                                                   clockwise:YES];
-                CGContextAddPath(c, handle.CGPath);
-                CGContextStrokePath(c);
-            } else if (kind == DKInsProfileTabIconKindRepeat) {
-                // 推荐：双向循环箭头（回退手绘）
-                UIBezierPath *top = [UIBezierPath bezierPath];
-                [top moveToPoint:CGPointMake(5.0, 9.0)];
-                [top addCurveToPoint:CGPointMake(16.8, 5.2) controlPoint1:CGPointMake(7.0, 5.6) controlPoint2:CGPointMake(12.4, 5.2)];
-                [top addLineToPoint:CGPointMake(14.6, 2.9)];
-                [top moveToPoint:CGPointMake(16.8, 5.2)];
-                [top addLineToPoint:CGPointMake(14.2, 7.8)];
-                CGContextAddPath(c, top.CGPath);
-                CGContextStrokePath(c);
-                UIBezierPath *bottom = [UIBezierPath bezierPath];
-                [bottom moveToPoint:CGPointMake(19.0, 15.0)];
-                [bottom addCurveToPoint:CGPointMake(7.2, 18.8) controlPoint1:CGPointMake(17.0, 18.4) controlPoint2:CGPointMake(11.6, 18.8)];
-                [bottom addLineToPoint:CGPointMake(9.4, 21.1)];
-                [bottom moveToPoint:CGPointMake(7.2, 18.8)];
-                [bottom addLineToPoint:CGPointMake(9.8, 16.2)];
-                CGContextAddPath(c, bottom.CGPath);
-                CGContextStrokePath(c);
             } else {
-                // 九宫格：3×3 等宽等高圆角小方块、纯线性描边，间距均匀（回退手绘）
-                CGFloat cell = 5.0;
-                CGFloat gap = 1.9;
-                CGFloat start = (24.0 - (cell * 3.0 + gap * 2.0)) * 0.5;
-                CGContextSetLineWidth(c, selected ? 1.8 : 1.55);
+                // 图五左栏：1:1 Instagram 九宫格（3×3 圆角小方块阵列）
+                CGFloat cellW = 4.4;
+                CGFloat cellH = 5.4;
+                CGFloat gapX = 2.0;
+                CGFloat gapY = 1.8;
+                CGFloat startX = (24.0 - (cellW * 3.0 + gapX * 2.0)) * 0.5;
+                CGFloat startY = (24.0 - (cellH * 3.0 + gapY * 2.0)) * 0.5;
                 for (NSInteger r = 0; r < 3; r++) {
                     for (NSInteger col = 0; col < 3; col++) {
-                        CGRect sq = CGRectMake(start + col * (cell + gap),
-                                               start + r * (cell + gap),
-                                               cell, cell);
-                        UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:sq cornerRadius:1.4];
+                        CGRect sq = CGRectMake(startX + col * (cellW + gapX),
+                                               startY + r * (cellH + gapY),
+                                               cellW, cellH);
+                        UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:sq cornerRadius:1.0];
                         CGContextAddPath(c, p.CGPath);
-                        CGContextStrokePath(c);
+                        if (selected) CGContextFillPath(c);
+                        else {
+                            CGContextSetLineWidth(c, 1.35);
+                            CGContextStrokePath(c);
+                        }
                     }
                 }
             }

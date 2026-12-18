@@ -1,4 +1,4 @@
-// DKInteractionIconFile.m — 图片导入的格式识别、尺寸说明与 PNG 归一化。
+// 图片导入的格式识别、尺寸说明与 PNG 归一化。
 #import "DKInteractionIconFile.h"
 #import "DKSVGImage.h"
 #import <ImageIO/ImageIO.h>

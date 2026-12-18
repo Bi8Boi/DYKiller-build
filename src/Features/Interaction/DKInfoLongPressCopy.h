@@ -1,4 +1,9 @@
-// DKInfoLongPressCopy.h — 播放页长按左下昵称 / 文案复制的接口。
+//
+//  DKInfoLongPressCopy.h
+//  DYKiller
+//
+//  播放页长按左下昵称 / 文案复制。
+//
 
 #ifndef DKInfoLongPressCopy_h
 #define DKInfoLongPressCopy_h

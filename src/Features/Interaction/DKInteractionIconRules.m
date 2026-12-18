@@ -1,5 +1,3 @@
-// DKInteractionIconRules.m — 互动图标的槽位识别：把抖音的图标资源名映射到设置槽位。
-
 #import "DKInteractionIconRules.h"
 #import "DKKeys.h"
 
@@ -53,10 +51,14 @@ NSString *DKInteractionIconTitle(DKInteractionIconSlot slot) {
 
 NSArray<NSString *> *DKInteractionIconOptions(DKInteractionIconSlot slot) {
     switch (slot) {
-        case DKInteractionIconLikeBefore: case DKInteractionIconLikeAfter: return @[ @"默认", @"小爱心", @"大拇指", @"自定义" ];
-        case DKInteractionIconComment: return @[ @"默认", @"文字气泡", @"消息气泡", @"自定义" ];
-        case DKInteractionIconFavoriteBefore: case DKInteractionIconFavoriteAfter: return @[ @"默认", @"星星", @"书签", @"自定义" ];
-        case DKInteractionIconShare: return @[ @"默认", @"小箭头", @"纸飞机", @"自定义" ];
+        case DKInteractionIconLikeBefore: case DKInteractionIconLikeAfter:
+            return @[ @"Naloia 心弦（默认）", @"抖音原生", @"小爱心", @"大拇指", @"自定义" ];
+        case DKInteractionIconComment:
+            return @[ @"Naloia 双语（默认）", @"抖音原生", @"文字气泡", @"消息气泡", @"自定义" ];
+        case DKInteractionIconFavoriteBefore: case DKInteractionIconFavoriteAfter:
+            return @[ @"Naloia 繁星（默认）", @"抖音原生", @"星星", @"书签", @"自定义" ];
+        case DKInteractionIconShare:
+            return @[ @"Naloia 飞梭（默认）", @"抖音原生", @"小箭头", @"纸飞机", @"自定义" ];
         default: return @[];
     }
 }

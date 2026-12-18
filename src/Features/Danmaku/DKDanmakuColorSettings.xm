@@ -1,4 +1,3 @@
-// DKDanmakuColorSettings.xm — 弹幕彩色正文与点赞信息着色模式的设置项与样例预览。
 #import "DKDanmakuColor.h"
 #import "DKColorScheme.h"
 #import "DKKeys.h"
@@ -40,6 +39,6 @@ static AWESettingItemModel *DKDanmakuRefreshing(AWESettingItemModel *item, NSStr
     });
     DKSettingsRegister(DKKeyDanmakuGradientColors, ^AWESettingItemModel *{
         return DKDanmakuRefreshing(DKMakeColorGradientInput(DKKeyDanmakuGradientColors, @"渐变颜色", DKDanmakuSample()),
-            @"2–8 个颜色，自上而下即从左至右的渐变顺序：点颜色行换色，按住右侧拖动柄排序，左滑删除；弹幕不透明度继承抖音原生设置。仅在「自定义渐变」模式生效。");
+            @"点「＋ 添加颜色」逐个选色，拖动排序决定从左至右的渐变顺序；弹幕不透明度继承抖音原生设置。仅在「自定义渐变」模式生效。");
     });
 }

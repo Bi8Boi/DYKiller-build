@@ -1,6 +1,17 @@
-// DKInteractionIconDraw.m — 内置互动图标：24×24 网格、圆角线条及激活态渐变。
+// 内置互动图标：24×24 网格、圆角线条及激活态渐变。
 #import "DKInteractionIconDraw.h"
+#import "DKNaloiaIconView.h"
 #import "DKTabBarIconDraw.h"
+
+static DKNaloiaIconKind DKNaloiaKindForSlot(DKInteractionIconSlot slot) {
+    switch (slot) {
+        case DKInteractionIconLikeBefore: case DKInteractionIconLikeAfter: return DKNaloiaIconKindLike;
+        case DKInteractionIconComment: return DKNaloiaIconKindComment;
+        case DKInteractionIconFavoriteBefore: case DKInteractionIconFavoriteAfter: return DKNaloiaIconKindFavorite;
+        case DKInteractionIconShare: return DKNaloiaIconKindShare;
+        default: return DKNaloiaIconKindNone;
+    }
+}
 
 static void DKIconPath(CGContextRef context, const char *data, CGPathDrawingMode mode) {
     CGPathRef path = DKSVGPathCreate(data);
@@ -24,11 +35,20 @@ static const char *const kDKBubbleRect = "M8 4.5h8a4.5 4.5 0 0 1 4.5 4.5v3.5a4.5
 static const char *const kDKBubbleLines = "M8.25 9.35h7.5M8.25 12.6h4.25";
 static const char *const kDKBubbleOval = "M12 4.4c4.5 0 8.15 3.1 8.15 6.95S16.5 18.3 12 18.3c-.95 0-1.86-.13-2.7-.38l-3.6 1.83a.5.5 0 0 1-.7-.58l.88-3.2C4.6 14.73 3.85 13.1 3.85 11.35 3.85 7.5 7.5 4.4 12 4.4Z";
 static const char *const kDKShareArrow = "M20.14 8.94A2.2 2.2 0 0 1 20.14 11.86L16.77 15.65A1.1 1.1 0 0 1 14.85 14.91L14.85 14.75A0.8 0.8 0 0 0 14.05 13.95C13.62 13.95 13.18 13.95 12.76 13.97C12.34 13.99 11.93 14.01 11.53 14.07C11.14 14.12 10.75 14.19 10.38 14.29C10.01 14.4 9.64 14.53 9.3 14.72C8.97 14.91 8.63 15.13 8.35 15.43C8.06 15.72 7.79 16.08 7.6 16.5C7.4 16.93 7.24 17.47 7.19 17.98A2.1 2.1 0 0 1 3.01 17.52C3.1 16.69 3.26 15.85 3.48 15.07C3.7 14.28 3.98 13.53 4.34 12.83C4.7 12.13 5.13 11.45 5.63 10.84C6.13 10.23 6.71 9.66 7.33 9.18C7.95 8.69 8.64 8.26 9.36 7.91C10.08 7.57 10.86 7.3 11.64 7.12C12.42 6.95 13.24 6.85 14.05 6.85A0.8 0.8 0 0 0 14.85 6.05L14.85 5.89A1.1 1.1 0 0 1 16.77 5.15Z";
-static const char *const kDKPlane = "M17.85 3.68A2 2 0 0 1 20.32 6.15L16.63 19.16A1.7 1.7 0 0 1 13.43 19.37L10.98 13.65A1.2 1.2 0 0 0 10.35 13.02L4.63 10.57A1.7 1.7 0 0 1 4.84 7.37Z";
-static const char *const kDKPlaneFold = "M10.79 13.21 16.57 7.43";
+static const char *const kDKPlane = "M20.04 3.76 Q21.10 3.47 20.63 4.47 L13.58 19.44 Q13.06 20.53 12.84 19.34 L11.48 12.05 Q11.40 11.61 10.98 11.45 L4.03 8.85 Q2.90 8.42 4.07 8.10 Z";
+static const char *const kDKPlaneFold = "M11.40 11.61 L20.50 3.97";
 
 void DKInteractionIconDraw(CGContextRef context, DKInteractionIconSlot slot, NSInteger style, CGRect rect) {
-    if (!context || slot < 0 || slot >= DKInteractionIconSlotCount || (style != 1 && style != 2)) return;
+    if (!context || slot < 0 || slot >= DKInteractionIconSlotCount) return;
+    if (style == DKInteractionIconStyleNaloia) {
+        [DKNaloiaIconView drawStaticKind:DKNaloiaKindForSlot(slot)
+                                  active:DKInteractionIconIsActive(slot)
+                               inContext:context
+                                    rect:rect];
+        return;
+    }
+    if (style != DKInteractionIconStyleClassic1 && style != DKInteractionIconStyleClassic2) return;
+    NSInteger classicVariant = style == DKInteractionIconStyleClassic1 ? 1 : 2;
     CGContextSaveGState(context);
     CGContextTranslateCTM(context, rect.origin.x, rect.origin.y);
     CGContextScaleCTM(context, rect.size.width / 24, rect.size.height / 24);
@@ -40,17 +60,17 @@ void DKInteractionIconDraw(CGContextRef context, DKInteractionIconSlot slot, NSI
     const char *body = NULL, *extra = NULL, *detail = NULL, *gloss = NULL;
     switch (slot) {
         case DKInteractionIconLikeBefore: case DKInteractionIconLikeAfter:
-            body = style == 1 ? kDKHeart : kDKThumbHand;
-            extra = style == 2 ? kDKThumbCuff : NULL;
-            detail = style == 2 ? kDKThumbFinger : NULL;
-            gloss = style == 1 ? kDKHeartGloss : kDKThumbGloss;
+            body = classicVariant == 1 ? kDKHeart : kDKThumbHand;
+            extra = classicVariant == 2 ? kDKThumbCuff : NULL;
+            detail = classicVariant == 2 ? kDKThumbFinger : NULL;
+            gloss = classicVariant == 1 ? kDKHeartGloss : kDKThumbGloss;
             break;
         case DKInteractionIconFavoriteBefore: case DKInteractionIconFavoriteAfter:
-            body = style == 1 ? kDKStar : kDKBookmark;
-            gloss = style == 1 ? kDKStarGloss : kDKBookmarkGloss;
+            body = classicVariant == 1 ? kDKStar : kDKBookmark;
+            gloss = classicVariant == 1 ? kDKStarGloss : kDKBookmarkGloss;
             break;
-        case DKInteractionIconComment: body = style == 1 ? kDKBubbleRect : kDKBubbleOval; break;
-        case DKInteractionIconShare: body = style == 1 ? kDKShareArrow : kDKPlane; break;
+        case DKInteractionIconComment: body = classicVariant == 1 ? kDKBubbleRect : kDKBubbleOval; break;
+        case DKInteractionIconShare: body = classicVariant == 1 ? kDKShareArrow : kDKPlane; break;
         default: break;
     }
     if (DKInteractionIconIsActive(slot)) {
@@ -77,12 +97,12 @@ void DKInteractionIconDraw(CGContextRef context, DKInteractionIconSlot slot, NSI
         if (extra) DKIconPath(context, extra, kCGPathStroke);
         if (detail) DKIconPath(context, detail, kCGPathStroke);
         if (slot == DKInteractionIconComment) {
-            if (style == 1) DKIconPath(context, kDKBubbleLines, kCGPathStroke);
+            if (classicVariant == 1) DKIconPath(context, kDKBubbleLines, kCGPathStroke);
             else for (NSInteger i = 0; i < 3; i++) {
                 CGContextFillEllipseInRect(context, CGRectMake(8.45 + i * 3.55 - 1.1, 10.25, 2.2, 2.2));
             }
         }
-        if (slot == DKInteractionIconShare && style == 2) DKIconPath(context, kDKPlaneFold, kCGPathStroke);
+        if (slot == DKInteractionIconShare && classicVariant == 2) DKIconPath(context, kDKPlaneFold, kCGPathStroke);
     }
     CGContextRestoreGState(context);
 }

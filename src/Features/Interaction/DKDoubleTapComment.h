@@ -1,4 +1,4 @@
-// DKDoubleTapComment.h — 双击评论的入口、运行时校验与页面内去重。
+// 双击评论的入口、运行时校验与页面内去重。
 #ifndef DKDoubleTapComment_h
 #define DKDoubleTapComment_h
 

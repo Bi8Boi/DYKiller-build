@@ -6,7 +6,6 @@
 //
 
 #import "DKInstagramRuntimeBridge.h"
-#import "DKInstagramStyle.h"
 #import "DKInstagramAuthorView.h"
 #import "DKContextSearchRouter.h"
 #import "DKFeedHorizontalWake.h"
@@ -38,10 +37,6 @@ static NSString *DKInsCurrentSelectedBottomTabID(void);
 static UIWindow *DKInsActiveKeyWindow(void);
 
 UIUserInterfaceStyle DKInsPageInterfaceStyle(UIView *view) {
-    // 0.7.7-ins3：INS 主页自带暗黑——主页开启时主页范围恒深色，
-    // 不再依赖「强制全局暗色」。本函数仅主页相关路径调用，
-    // 双关（原生模式）时走原判定，零副作用。
-    if (DKInstagramProfileUIActive()) return UIUserInterfaceStyleDark;
     return DKPluginInterfaceStyle(view);
 }
 

@@ -1,5 +1,3 @@
-// DKInteractionIconFile.h — 图片导入的格式识别、尺寸说明与 PNG 归一化接口。
-
 #ifndef DKInteractionIconFile_h
 #define DKInteractionIconFile_h
 #import <Foundation/Foundation.h>

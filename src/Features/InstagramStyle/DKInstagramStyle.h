@@ -58,6 +58,12 @@ BOOL DKInstagramStyleEnabled(void);
 /// 顶部 Instagram Reels / 好友无框居中 LTR 导航。
 BOOL DKInstagramTopBarLayoutActive(void);
 
+/// 顶部「Reels · 好友」界面是否允许自由左滑/滑出其他不在顶部的页面（默认关闭：仅限在顶部已显示按钮之间左右切换）。
+BOOL DKInstagramTopBarFreeLeftSwipeEnabled(void);
+
+/// 顶部「Reels · 好友」受限横滑模式下是否应阻止最左侧右滑拉出左侧栏。
+BOOL DKInstagramTopBarShouldBlockSideBarSwipe(void);
+
 /// 把发抖音按钮从底栏移到左上角（+ 按钮）。
 BOOL DKInstagramMovesPublishToTopLeft(void);
 
@@ -102,6 +108,9 @@ BOOL DKInstagramCleansRightAvatarMusic(void);
 /// 底部 Instagram 风格作者信息区（真实头像 + 用户名 + 真实关注/取消关注 + 真实音乐 + 两行可展开文案）。
 BOOL DKInstagramAuthorOverlayActive(void);
 
+/// Instagram 作者信息区内显示作者头像（可在「Instagram风」设置页单独开关，默认开启；关闭后作者名自动左对齐并优化紧凑排版）。
+BOOL DKInstagramShowsAuthorAvatar(void);
+
 /// Instagram 作者信息区内显示「关注」按钮（可在「Instagram风」设置页单独开关，默认开启）。
 BOOL DKInstagramShowsFollowButton(void);
 
@@ -110,6 +119,10 @@ BOOL DKInstagramShowsRelatedBar(void);
 
 /// 底部 Instagram 深色磨砂玻璃五栏导航（Home / Reels / Direct / Search / Profile）。
 BOOL DKInstagramBottomDockActive(void);
+
+/// 底部五栏导航各按钮独立开关（均默认开启）及 5-bit 可见掩码（bit0=Home .. bit4=Profile）。
+BOOL DKInstagramShowsDockTab(DKInsBottomTab tab);
+NSUInteger DKInstagramDockVisibleTabMask(void);
 
 /// Instagram 中央液态玻璃播放按钮与播放器控制升级。
 BOOL DKInstagramPlayerControlsActive(void);
@@ -214,6 +227,7 @@ CGFloat DKInstagramDockFallbackMacroTopInWindow(UIWindow *window);
 BOOL DKInstagramDockFeedReady(void);
 BOOL DKInstagramDockIsCompact(void);
 BOOL DKInstagramDockMotionBusy(void);
+BOOL DKInstagramDockIsDirectDragging(void);
 BOOL DKInstagramDockIsCovered(void);
 BOOL DKInstagramDockLineIsHidden(void);
 CGFloat DKInstagramDockCurrentShown(void);

@@ -1,5 +1,3 @@
-// DKInteractionIconSettings.xm — 互动图标自定义的设置子页。
-
 #import "DKInteractionIconAssets.h"
 #import "DKInteractionIconPicker.h"
 #import "DKInteractionIcons.h"
@@ -29,7 +27,7 @@ static void DKRegisterInteractionStyle(DKInteractionIconSlot slot, NSString *tit
                 if (slot == DKInteractionIconLikeBefore || slot == DKInteractionIconFavoriteBefore) {
                     hasImage |= DKInteractionIconData((DKInteractionIconSlot)(slot + 1)) != nil;
                 }
-                if (index != 3 || hasImage) { commit(); return; }
+                if (index != DKInteractionIconStyleCustom || hasImage) { commit(); return; }
                 id original = [NSUserDefaults.standardUserDefaults objectForKey:key];
                 DKInteractionIconShowPicker(slot, presenter, ^(BOOL picked) {
                     id current = [NSUserDefaults.standardUserDefaults objectForKey:key];

@@ -1,4 +1,4 @@
-// DKSplashAdFilter.xm — 开屏广告解码与启动广告显示网关。
+// 开屏广告解码与启动广告显示网关。
 #import "DKContentFilter.h"
 #import "DouyinHeaders.h"
 
