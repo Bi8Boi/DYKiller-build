@@ -154,71 +154,6 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     [_iconView setPressed:NO];
 }
 
-- (void)dk_refreshCover {
-    UIViewController *vc = _interactionVC;
-    if (!vc) return;
-    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
-    if (snap.liveMusicCoverImage) {
-        _coverView.image = snap.liveMusicCoverImage;
-        _coverURLLoaded = snap.musicCoverURL;
-        return;
-    }
-    NSString *urlString = snap.musicCoverURL;
-    if (!urlString.length || [urlString isEqualToString:_coverURLLoaded]) return;
-    _coverURLLoaded = urlString;
-    NSURL *url = [NSURL URLWithString:urlString];
-    if (!url) return;
-    __weak __typeof__(self) weakSelf = self;
-    [[NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *data, __unused NSURLResponse *r, NSError *e) {
-        if (e || !data.length) return;
-        UIImage *img = [UIImage imageWithData:data];
-        if (!img) return;
-        dispatch_async(dispatch_get_main_queue(), ^{
-            __typeof__(weakSelf) strongSelf = weakSelf;
-            if (strongSelf && [strongSelf->_coverURLLoaded isEqualToString:urlString]) {
-                strongSelf->_coverView.image = img;
-            }
-        });
-    }] resume];
-}
-
-- (void)dk_alternateTick {
-    if (!self.window || self.hidden) return;
-    [self dk_refreshCover];
-    if (!_coverView.image) {
-        // 无封面时保持 More 态，不闪空
-        if (_showingCover) {
-            _showingCover = NO;
-            _coverView.alpha = 0.0;
-            _iconView.alpha = 1.0;
-        }
-        return;
-    }
-    _showingCover = !_showingCover;
-    _hitButton.accessibilityLabel = _showingCover ? @"音乐" : @"更多选项";
-    [UIView animateWithDuration:0.35 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState animations:^{
-        self->_coverView.alpha = self->_showingCover ? 1.0 : 0.0;
-        self->_iconView.alpha = self->_showingCover ? 0.0 : 1.0;
-    } completion:nil];
-}
-
-- (void)didMoveToWindow {
-    [super didMoveToWindow];
-    [_alternateTimer invalidate];
-    _alternateTimer = nil;
-    if (self.window) {
-        [self dk_refreshCover];
-        __weak __typeof__(self) weakSelf = self;
-        _alternateTimer = [NSTimer scheduledTimerWithTimeInterval:3.0 repeats:YES block:^(__unused NSTimer *timer) {
-            [weakSelf dk_alternateTick];
-        }];
-    }
-}
-
-- (void)dealloc {
-    [_alternateTimer invalidate];
-}
-
 - (void)handleTap {
     [_iconView setPressed:NO];
     UIViewController *vc = _interactionVC;
@@ -356,6 +291,71 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 
 - (void)handleCancel {
     [_iconView setPressed:NO];
+}
+
+- (void)dk_refreshCover {
+    UIViewController *vc = _interactionVC;
+    if (!vc) return;
+    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
+    if (snap.liveMusicCoverImage) {
+        _coverView.image = snap.liveMusicCoverImage;
+        _coverURLLoaded = snap.musicCoverURL;
+        return;
+    }
+    NSString *urlString = snap.musicCoverURL;
+    if (!urlString.length || [urlString isEqualToString:_coverURLLoaded]) return;
+    _coverURLLoaded = urlString;
+    NSURL *url = [NSURL URLWithString:urlString];
+    if (!url) return;
+    __weak __typeof__(self) weakSelf = self;
+    [[NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *data, __unused NSURLResponse *r, NSError *e) {
+        if (e || !data.length) return;
+        UIImage *img = [UIImage imageWithData:data];
+        if (!img) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __typeof__(weakSelf) strongSelf = weakSelf;
+            if (strongSelf && [strongSelf->_coverURLLoaded isEqualToString:urlString]) {
+                strongSelf->_coverView.image = img;
+            }
+        });
+    }] resume];
+}
+
+- (void)dk_alternateTick {
+    if (!self.window || self.hidden) return;
+    [self dk_refreshCover];
+    if (!_coverView.image) {
+        // 无封面时保持 More 态，不闪空
+        if (_showingCover) {
+            _showingCover = NO;
+            _coverView.alpha = 0.0;
+            _iconView.alpha = 1.0;
+        }
+        return;
+    }
+    _showingCover = !_showingCover;
+    _hitButton.accessibilityLabel = _showingCover ? @"音乐" : @"更多选项";
+    [UIView animateWithDuration:0.35 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self->_coverView.alpha = self->_showingCover ? 1.0 : 0.0;
+        self->_iconView.alpha = self->_showingCover ? 0.0 : 1.0;
+    } completion:nil];
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    [_alternateTimer invalidate];
+    _alternateTimer = nil;
+    if (self.window) {
+        [self dk_refreshCover];
+        __weak __typeof__(self) weakSelf = self;
+        _alternateTimer = [NSTimer scheduledTimerWithTimeInterval:3.0 repeats:YES block:^(__unused NSTimer *timer) {
+            [weakSelf dk_alternateTick];
+        }];
+    }
+}
+
+- (void)dealloc {
+    [_alternateTimer invalidate];
 }
 
 - (void)handleTap {
