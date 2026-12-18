@@ -49,15 +49,19 @@ static UIGlassEffect *DKTopBarGlassMakeEffect(DKTopBarGlassMaterial material, UI
 
 void DKTopBarGlassApplyMaterial(UIVisualEffectView *glass, DKTopBarGlassMaterial material, UIColor *tint,
                                 BOOL interactive) {
-    glass.alpha = DKPrefFraction(DKKeyTopBarGlassOpacity, 100);
-    NSInteger signature = (material.clear ? 1 : 0) | (material.lightContent ? 2 : 0);
+    glass.alpha = 1.0;
+    CGFloat opacity = DKPrefFraction(DKKeyTopBarGlassOpacity, 100);
+    NSInteger signature = ((material.clear ? 1 : 0) | (material.lightContent ? 2 : 0)) * 1000
+        + (NSInteger)lround(opacity * 100);
     NSNumber *installed = objc_getAssociatedObject(glass, &kDKGlassMaterialKey);
     if (installed && installed.integerValue == signature) return;
     objc_setAssociatedObject(glass, &kDKGlassMaterialKey, @(signature), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     // Clear 对 overrideUserInterfaceStyle 不敏感，深色靠染色；Regular 靠外观。
-    UIColor *resolved = tint ?: (material.clear && !material.lightContent
+    UIColor *baseTint = tint ?: (material.clear && !material.lightContent
         ? DKGlassTintForStyle(UIUserInterfaceStyleDark) : nil);
+    UIColor *resolved = DKGlassOpacityTint(baseTint, material.clear,
+        material.lightContent ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark, opacity);
     void (^changes)(void) = ^{
         glass.overrideUserInterfaceStyle = material.lightContent ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
         glass.effect = DKTopBarGlassMakeEffect(material, resolved, interactive);

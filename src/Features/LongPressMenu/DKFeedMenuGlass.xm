@@ -220,14 +220,15 @@ static void DKFeedApplyGlass(UIVisualEffectView *shell, UIView *anchor, BOOL fol
     DKFeedContentBackground(anchor, YES);
     DKFeedRefreshCards(anchor);
 
-    glass.alpha = DKPrefFraction(DKKeyFeedMenuGlassOpacity, 100);
+    glass.alpha = 1.0;
     UIUserInterfaceStyle override = style;
     if (glass.overrideUserInterfaceStyle != override) glass.overrideUserInterfaceStyle = override;
     UIGlassEffect *current = [glass.effect isKindOfClass:UIGlassEffect.class] ? (UIGlassEffect *)glass.effect : nil;
-    NSString *want = [NSString stringWithFormat:@"%d|%ld", clear, (long)style];
+    CGFloat opacity = DKPrefFraction(DKKeyFeedMenuGlassOpacity, 100);
+    NSString *want = [NSString stringWithFormat:@"%d|%ld|%ld", clear, (long)style, (long)lround(opacity * 100)];
     if (!current || ![objc_getAssociatedObject(glass, &kDKGlassStateKey) isEqualToString:want]) {
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-        effect.tintColor = clear ? DKGlassTintForStyle(style) : nil;
+        effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style, opacity);
         effect.interactive = YES;
         void (^install)(void) = ^{
             objc_setAssociatedObject(glass, &kDKGlassEffectKey, effect, OBJC_ASSOCIATION_RETAIN_NONATOMIC);

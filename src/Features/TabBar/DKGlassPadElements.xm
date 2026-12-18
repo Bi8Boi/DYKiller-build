@@ -314,7 +314,7 @@ static void DKPadSyncGlass(UIView *bar, NSArray<DKPadSegment *> *segments, DKPad
         if (glass.superview != bar || glassIndex == NSNotFound || glassIndex > anchorIndex) {
             [bar insertSubview:glass belowSubview:anchor];
         }
-        glass.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
+        glass.alpha = 1.0;
         CGRect frame = CGRectMake(segment.x, band.top, segment.width, band.height);
         if (DKPadRectChanged(glass.frame, frame)) glass.frame = frame;
 
@@ -322,7 +322,8 @@ static void DKPadSyncGlass(UIView *bar, NSArray<DKPadSegment *> *segments, DKPad
         BOOL interactive = segment.buttons.count == 1;
         UIView *source = interactive ? segment.buttons.firstObject : nil;
         if (glass.flexSourceView != source) glass.flexSourceView = source;
-        NSString *signature = [NSString stringWithFormat:@"%ld|%d|%d", (long)style, clear, interactive];
+        NSString *signature = [NSString stringWithFormat:@"%ld|%d|%d|%ld", (long)style, clear, interactive,
+            (long)lround(DKPrefFraction(DKKeyGlassTabBarOpacity, 100) * 100)];
         if (![objc_getAssociatedObject(glass, &kDKPadGlassSignatureKey) isEqualToString:signature]) {
             objc_setAssociatedObject(glass, &kDKPadGlassSignatureKey, signature, OBJC_ASSOCIATION_COPY_NONATOMIC);
             glass.overrideUserInterfaceStyle = style;

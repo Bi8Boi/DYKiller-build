@@ -348,6 +348,9 @@ static NSHashTable *DKInsPlaybackLiveOverlays(void) {
     return table;
 }
 
+void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC);
+static void DKInsPlaybackScheduleReevaluate(void);
+
 @interface DKInsPlaybackOverlay : UIView
 @property (nonatomic, weak) UIViewController *interactionVC;
 @property (nonatomic, strong) UIVisualEffectView *bottomBlurView;
@@ -510,6 +513,9 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
     self.alternateTimer = nil;
     if (self.window) {
         [self setNeedsLayout];
+        // cell 复用/切 tab 回来重新入窗时，hidden 可能还停留在闸门藏的状态，
+        // 安排重判定恢复（相交检查保证不在播放页的不误显）。
+        DKInsPlaybackScheduleReevaluate();
         __weak __typeof(self) weakSelf = self;
         self.alternateTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES
             block:^(__unused NSTimer *timer) { [weakSelf alternateMoreMusicSlot]; }];
@@ -1054,6 +1060,29 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
 
 #pragma mark - 覆盖层生命周期
 
+// 显隐闸门只负责「藏」，恢复不能只靠交互层 viewWillAppear/viewDidLayoutSubviews：
+// 弹窗 dismiss、导航 pop、切 tab 回来、滑动切页停稳时，feed 里的子 VC
+// 经常不走 appearance 回调、bounds 没变也不再 layout，覆盖层就一直 hidden，
+// 原生容器又被硬隐藏，播放页元素全丢（时不时丢正是这个时序）。
+// 每次闸门藏完都安排延迟重判定：转场结束后按窗口相交重新 Attach，
+// 在播放页的恢复显示，不在的继续藏，串页防护不打折。
+static void DKInsPlaybackScheduleReevaluate(void) {
+    static BOOL scheduled = NO;
+    if (scheduled) return;
+    scheduled = YES;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        scheduled = NO;
+        if (!DKInsPlaybackActive()) return;
+        for (DKInsPlaybackOverlay *overlay in
+             [DKInsPlaybackLiveOverlays() allObjects]) {
+            if (overlay.interactionVC) {
+                DKInsPlaybackAttachToInteraction(overlay.interactionVC);
+            }
+        }
+    });
+}
+
 void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC) {
     if (!interactionVC.viewIfLoaded) return;
     DKInsPlaybackOverlay *overlay =
@@ -1118,7 +1147,13 @@ void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC) {
     // 原生容器隐藏不走 refreshFromHost 的 0.6 秒节流：每次布局都重压，
     // 抖音淡入/复用重置 alpha 后立刻再隐藏，不留重叠窗口。
     [overlay applyHostVisibility];
-    if (!overlay.hidden) [overlay refreshFromHost];
+    if (!overlay.hidden) {
+        // 滑动中途 layoutSubviews 的相交检查可能把 rail/author 子视图藏掉，
+        // 停稳后 bounds 不变不会再 layout，必须强制重排恢复子视图显隐。
+        [overlay setNeedsLayout];
+        [overlay layoutIfNeeded];
+        [overlay refreshFromHost];
+    }
 }
 
 void DKInsPlaybackDetachFromInteraction(UIViewController *interactionVC) {
@@ -1129,6 +1164,9 @@ void DKInsPlaybackDetachFromInteraction(UIViewController *interactionVC) {
     DKInsPlaybackOverlay *overlay =
         objc_getAssociatedObject(interactionVC, kDKInsPlaybackOverlayKey);
     overlay.hidden = YES;
+    // 滑动切页停稳后该 cell 可能成为当前页却不再走 appearance/layout，
+    // 安排重判定，回到播放页必恢复。
+    DKInsPlaybackScheduleReevaluate();
 }
 
 void DKInsPlaybackHideAllOverlays(void) {
@@ -1138,6 +1176,9 @@ void DKInsPlaybackHideAllOverlays(void) {
     for (DKInsPlaybackOverlay *overlay in [DKInsPlaybackLiveOverlays() allObjects]) {
         overlay.hidden = YES;
     }
+    // 藏完必须有恢复路径：dismiss/pop/切 tab 回来后交互层常不走
+    // appearance 回调，靠延迟重判定按相交恢复播放页那份。
+    DKInsPlaybackScheduleReevaluate();
 }
 
 void DKInsPlaybackRefreshAll(void) {

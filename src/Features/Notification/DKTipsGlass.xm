@@ -17,6 +17,7 @@
 @property (nonatomic) CGFloat borderWidth;
 @property (nonatomic) CGFloat radius;
 @property (nonatomic) BOOL clear;
+@property (nonatomic) CGFloat opacity;
 @property (nonatomic) UIUserInterfaceStyle style;
 @end
 @implementation DKTipsGlassState
@@ -129,17 +130,19 @@ static void DKTipsGlassSync(UIView *host) API_AVAILABLE(ios(26.0)) {
         state.glass.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:
             [UICornerRadius fixedRadius:radius]];
     }
-    if (fresh || state.clear != clear || state.style != style) {
+    CGFloat opacity = DKPrefFraction(DKKeyTipsGlassOpacity, 100);
+    if (fresh || state.clear != clear || state.style != style || state.opacity != opacity) {
         state.clear = clear;
         state.style = style;
+        state.opacity = opacity;
         state.glass.overrideUserInterfaceStyle = style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
             clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-        if (clear) effect.tintColor = DKGlassTintForStyle(style);
+        effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style, opacity);
         effect.interactive = YES;
         state.glass.effect = effect;
     }
-    state.glass.alpha = DKPrefFraction(DKKeyTipsGlassOpacity, 100);
+    state.glass.alpha = 1.0;
     DKGlassApplyInkText(plate, clear, style);
     [CATransaction commit];
 }

@@ -46,6 +46,10 @@ BOOL DKColorIsOpaqueBlack(UIColor *color);
 /// Clear 对 overrideUserInterfaceStyle 不敏感，深色只能靠染色。悬浮底栏与评论面板共用此口径。
 UIColor *DKGlassTintForStyle(UIUserInterfaceStyle style);
 
+/// 自定义透明度作用在材质染色上：百分比乘进 tint 的 alpha，模糊与边缘不变。
+/// 100% 原样返回 baseTint；baseTint 为 nil 时合成中性染色（深色黑 / 浅色白）再按百分比缩放。
+UIColor *DKGlassOpacityTint(UIColor *baseTint, BOOL clear, UIUserInterfaceStyle style, CGFloat fraction);
+
 /// 该颜色是否为黑系文字色。抖音主文字色 #161823 是偏蓝的近黑（饱和度 0.37），
 /// 只看饱和度会误判成彩色，故按明度与饱和度双阈值判定。
 BOOL DKGlassColorIsInk(UIColor *color);

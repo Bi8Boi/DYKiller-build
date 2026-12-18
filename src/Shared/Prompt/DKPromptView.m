@@ -104,6 +104,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 @property (nonatomic, strong) DKPromptTouchRecognizer *touchObserver;
 @property (nonatomic, strong) UIView *transitionSnapshot;
 @property (nonatomic) DKPromptMaterial materialKind;
+@property (nonatomic) CGFloat materialOpacity;
 @property (nonatomic) UIUserInterfaceStyle style;
 @property (nonatomic) BOOL presented;
 @property (nonatomic) BOOL hasCardAction;
@@ -288,7 +289,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 
 - (void)dk_configureMaterial {
     BOOL blur = self.materialKind == DKPromptMaterialBlur;
-    self.material.alpha = DKPrefFraction(DKKeyMediaSaveGlassOpacity, 100);
+    self.material.alpha = 1.0;
     self.material.overrideUserInterfaceStyle = self.materialKind == DKPromptMaterialClear ? UIUserInterfaceStyleUnspecified : self.style;
     self.material.layer.cornerRadius = blur ? 21.0 : 0.0;
     self.material.layer.cornerCurve = kCACornerCurveContinuous;
@@ -304,7 +305,8 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
         if (@available(iOS 26.0, *)) {
             BOOL clear = self.materialKind == DKPromptMaterialClear;
             UIGlassEffect *effect = [UIGlassEffect effectWithStyle:clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-            effect.tintColor = clear ? DKGlassTintForStyle(self.style) : nil;
+            effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(self.style) : nil, clear,
+                                                  self.style, DKPrefFraction(DKKeyMediaSaveGlassOpacity, 100));
             effect.interactive = YES;
             return effect;
         }
@@ -535,7 +537,9 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     if (DKGlassOSAvailable() && DKPrefBool(DKKeyMediaSaveGlass)) {
         kind = DKPrefBool(DKKeyMediaSaveGlassClear) ? DKPromptMaterialClear : DKPromptMaterialRegular;
     }
-    BOOL materialChanged = kind != self.materialKind || style != self.style;
+    CGFloat opacity = DKPrefFraction(DKKeyMediaSaveGlassOpacity, 100);
+    BOOL materialChanged = kind != self.materialKind || style != self.style || opacity != self.materialOpacity;
+    self.materialOpacity = opacity;
     self.materialKind = kind;
     self.style = style;
     [self dk_configureMaterial];
