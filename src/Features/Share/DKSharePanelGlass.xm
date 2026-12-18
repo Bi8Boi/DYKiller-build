@@ -182,13 +182,15 @@ static void DKShareApplyCloseStyle(UIButton *button, BOOL clear, UIUserInterface
 }
 
 static UIColor *DKShareTint(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? DKGlassTintForStyle(style) : nil;
+    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
+                              DKPrefFraction(DKKeySharePanelGlassOpacity, 100));
 }
 
 static UIColor *DKShareEffectTint(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     UIColor *fixed = objc_getAssociatedObject(glass, &kGlassFixedTintKey);
-    if (fixed) return fixed;
+    if (fixed) return DKGlassOpacityTint(fixed, clear, style,
+                                         DKPrefFraction(DKKeySharePanelGlassOpacity, 100));
     return DKShareTint(clear, style);
 }
 
@@ -228,7 +230,7 @@ static void DKShareRunAnimation(UIViewController *controller, BOOL animated, voi
 static void DKShareInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = DKShareMakeEffect(glass, clear, style);
-    glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
+    glass.alpha = 1.0;
     objc_setAssociatedObject(glass, &kGlassClearKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -276,7 +278,7 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
     for (UIButton *button in gCloseButtons.allObjects) DKShareApplyCloseStyle(button, clear, style);
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
-        glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
+        glass.alpha = 1.0;
         if (DKShareGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;

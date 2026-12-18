@@ -77,7 +77,8 @@ static UIUserInterfaceStyle DKNotiOverrideStyle(BOOL clear, UIUserInterfaceStyle
 }
 
 static UIColor *DKNotiTint(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? DKGlassTintForStyle(style) : nil;
+    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
+                              DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100));
 }
 
 static UIGlassEffect *DKNotiMakeEffect(BOOL clear, UIUserInterfaceStyle style)
@@ -107,7 +108,7 @@ static void DKNotiRunAnimation(BOOL animated, void (^changes)(void)) {
 static void DKNotiInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = DKNotiMakeEffect(clear, style);
-    glass.alpha = DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100);
+    glass.alpha = 1.0;
     objc_setAssociatedObject(glass, &kGlassClearKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -145,7 +146,7 @@ static void DKNotiApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAI
 
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
-        glass.alpha = DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100);
+        glass.alpha = 1.0;
         if (DKNotiGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -175,7 +176,7 @@ static void DKNotiObserveStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
 static UIVisualEffectView *DKNotiMakeShell(void) API_AVAILABLE(ios(26.0)) {
     DKGlassFlexView *glass = [[DKGlassFlexView alloc] initWithEffect:nil];
     glass.userInteractionEnabled = NO;
-    glass.alpha = DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100);
+    glass.alpha = 1.0;
     glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     return glass;
 }

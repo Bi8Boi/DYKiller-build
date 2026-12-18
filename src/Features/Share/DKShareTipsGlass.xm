@@ -53,7 +53,8 @@ static UIUserInterfaceStyle DKTipsOverrideStyle(BOOL clear, UIUserInterfaceStyle
 }
 
 static UIColor *DKTipsTint(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? DKGlassTintForStyle(style) : nil;
+    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
+                              DKPrefFraction(DKKeySharePanelGlassOpacity, 100));
 }
 
 static UIGlassEffect *DKTipsMakeEffect(BOOL clear, UIUserInterfaceStyle style)
@@ -83,7 +84,7 @@ static void DKTipsRunAnimation(BOOL animated, void (^changes)(void)) {
 static void DKTipsInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = DKTipsMakeEffect(clear, style);
-    glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
+    glass.alpha = 1.0;
     objc_setAssociatedObject(glass, &kGlassClearKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -116,7 +117,7 @@ static void DKTipsApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAI
 
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
-        glass.alpha = DKPrefFraction(DKKeySharePanelGlassOpacity, 100);
+        glass.alpha = 1.0;
         if (DKTipsGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;

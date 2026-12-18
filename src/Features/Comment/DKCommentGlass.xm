@@ -122,7 +122,8 @@ static UIUserInterfaceStyle DKGlassOverrideStyle(BOOL clear, UIUserInterfaceStyl
 }
 
 static UIColor *DKCommentGlassTint(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? DKGlassTintForStyle(style) : nil;
+    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
+                              DKPrefFraction(DKKeyCommentGlassOpacity, 100));
 }
 
 static UIGlassEffect *DKMakeCommentGlassEffect(BOOL clear, UIUserInterfaceStyle style)
@@ -163,7 +164,7 @@ static void DKRunGlassAnimation(UIViewController *controller, BOOL animated, voi
 static void DKInstallGlassEffect(UIVisualEffectView *glass, UIGlassEffect *effect, BOOL clear)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = effect;
-    glass.alpha = DKPrefFraction(DKKeyCommentGlassOpacity, 100);
+    glass.alpha = 1.0;
     objc_setAssociatedObject(glass, &kGlassClearModeKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -190,7 +191,7 @@ static void DKApplyGlassStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
 
     NSMutableArray<UIVisualEffectView *> *restyle = [NSMutableArray array];
     for (UIVisualEffectView *glass in carriers) {
-        glass.alpha = DKPrefFraction(DKKeyCommentGlassOpacity, 100);
+        glass.alpha = 1.0;
         if (glass.overrideUserInterfaceStyle != override) {
             glass.overrideUserInterfaceStyle = override;
         }

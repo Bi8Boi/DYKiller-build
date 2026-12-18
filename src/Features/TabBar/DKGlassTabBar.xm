@@ -200,7 +200,8 @@ static UIGlassEffect *DKGlassMakeGlassEffect(UIUserInterfaceStyle style, BOOL in
     BOOL clear = DKGlassTabBarUsesClear();
     UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
         clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-    if (clear) effect.tintColor = DKGlassTintForStyle(style);
+    effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
+                                          DKPrefFraction(DKKeyGlassTabBarOpacity, 100));
     effect.interactive = interactive;
     return effect;
 }
@@ -222,7 +223,8 @@ static void DKGlassApplyPlatterGlass(UIView *platter, UIUserInterfaceStyle style
     if (!platter) return;
     NSNumber *applied = objc_getAssociatedObject(platter, &kDKPlatterAppliedStyleKey);
 
-    if (!DKGlassTabBarUsesClear()) {
+    CGFloat opacity = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
+    if (!DKGlassTabBarUsesClear() && opacity >= 0.999) {
         if (!applied) return;                       // 没接管过，无需还原
         id original = objc_getAssociatedObject(platter, &kDKPlatterOriginalGlassKey);
         @try {
@@ -235,8 +237,10 @@ static void DKGlassApplyPlatterGlass(UIView *platter, UIUserInterfaceStyle style
         return;
     }
 
-    // 同档跳过，避免重复触发系统重建材质。
-    if (applied && applied.integerValue == (NSInteger)style) return;
+    // 同档跳过，避免重复触发系统重建材质。签名含清透档与透明度百分比。
+    NSInteger signature = ((NSInteger)style * 2 + (DKGlassTabBarUsesClear() ? 1 : 0)) * 1000
+        + (NSInteger)lround(opacity * 100);
+    if (applied && applied.integerValue == signature) return;
     if (gPlatterGlassProbed && !gPlatterGlassSupported) return;
 
     id current = nil;
@@ -264,7 +268,7 @@ static void DKGlassApplyPlatterGlass(UIView *platter, UIUserInterfaceStyle style
         gPlatterGlassSupported = NO;
         return;
     }
-    objc_setAssociatedObject(platter, &kDKPlatterAppliedStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(platter, &kDKPlatterAppliedStyleKey, @(signature), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [platter setNeedsLayout];
 }
 
@@ -277,7 +281,7 @@ NSString *DKGlassPlatterGlassStatus(void) {
         return DKGlassTabBarUsesClear() ? @"清透开关开启但尚未装上，下一次布局补"
                                         : @"清透开关关闭 · 系统默认磨砂";
     }
-    UIUserInterfaceStyle style = (UIUserInterfaceStyle)applied.integerValue;
+    UIUserInterfaceStyle style = (UIUserInterfaceStyle)(applied.integerValue / 2000);
     UIColor *tint = DKGlassTintForStyle(style);
     return [NSString stringWithFormat:@"已改写 · Clear · %@档 · 染色 %@",
             style == UIUserInterfaceStyleDark ? @"深色" : @"浅色",
@@ -1082,10 +1086,10 @@ static void DKGlassLayoutGlass(AWENormalModeTabBar *douyinBar, NSUInteger refere
     // 找到 platter 就顺手把它的玻璃换成 Clear。放在所有提前 return 之前：
     // 拍摄按钮被移除时下面会早退，但胶囊材质照样要生效。
     DKGlassApplyPlatterGlass(platterView, gGlassStyle);
-    if (platterView) platterView.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
+    if (platterView) platterView.alpha = 1.0;
     UIView *collapsePlatter = DKGlassFindCollapsePlatter();
     DKGlassApplyPlatterGlass(collapsePlatter, gGlassStyle);
-    if (collapsePlatter) collapsePlatter.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
+    if (collapsePlatter) collapsePlatter.alpha = 1.0;
     // 实测量都在 UITabBar 自身坐标里，不受它的缩放影响。
     CGRect platter = platterView ? [platterView convertRect:platterView.bounds toView:gBar] : CGRectZero;
     BOOL measured = CGRectGetWidth(platter) > 0.0;
@@ -1122,7 +1126,7 @@ static void DKGlassLayoutGlass(AWENormalModeTabBar *douyinBar, NSUInteger refere
     DKGlassPadElementsLayout(douyinBar, groupFrame);
     if (!available) return;
 
-    CGFloat plusAlpha = gCollapsed ? 0.0 : DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
+    CGFloat plusAlpha = gCollapsed ? 0.0 : 1.0;
     if (gPlusKey.alpha != plusAlpha) gPlusKey.alpha = plusAlpha;
 
     CGFloat keyDiameter = diameter * shrink;

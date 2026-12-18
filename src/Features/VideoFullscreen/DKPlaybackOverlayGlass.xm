@@ -12,6 +12,7 @@
 @property (nonatomic, strong) DKGlassFlexView *glass;
 @property (nonatomic) BOOL originalClips;
 @property (nonatomic) BOOL clear;
+@property (nonatomic) CGFloat opacity;
 @property (nonatomic) UIUserInterfaceStyle style;
 @end
 @implementation DKPlaybackGlassState
@@ -63,14 +64,16 @@ static void DKPlaybackGlassSync(UIView *host, CGRect frame, BOOL enabled, BOOL i
     if (state.glass.superview != host) [host insertSubview:state.glass atIndex:0];
     host.clipsToBounds = NO;
     if (!CGRectEqualToRect(state.glass.frame, frame)) state.glass.frame = frame;
-    state.glass.alpha = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
-    if (fresh || state.clear != clear || state.style != style) {
+    state.glass.alpha = 1.0;
+    CGFloat opacity = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
+    if (fresh || state.clear != clear || state.style != style || state.opacity != opacity) {
         state.clear = clear;
         state.style = style;
+        state.opacity = opacity;
         state.glass.overrideUserInterfaceStyle = style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
             clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-        if (clear) effect.tintColor = DKGlassTintForStyle(style);
+        effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style, opacity);
         effect.interactive = interactive;
         state.glass.effect = effect;
     }
