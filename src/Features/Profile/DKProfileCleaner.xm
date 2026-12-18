@@ -1,4 +1,9 @@
-// DKProfileCleaner.xm — 移除个人主页作品空态的发布引导。
+//
+//  DKProfileCleaner.xm
+//  DYKiller
+//
+//  移除个人主页中的干扰元素
+//
 
 #import <UIKit/UIKit.h>
 #import <Logos/Logos.h>

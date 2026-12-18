@@ -1,4 +1,9 @@
-// DKProfileCleanSettings.xm — 个人主页精简的设置项：三档单选与分页移除开关，改值后立即刷新所属部分。
+//
+//  DKProfileCleanSettings.xm
+//  DYKiller
+//
+//  个人主页精简设置：三档单选与分页移除开关，改值后立即刷新所属部分。
+//
 
 #import "DKProfileClean.h"
 #import "DKKeys.h"
@@ -80,6 +85,16 @@ static AWESettingItemModel *DKProfileCleanTabItem(NSString *key, NSString *title
         DKSettingsRegister(key, ^AWESettingItemModel *{ return DKProfileCleanChoiceItem(key, title, info); });
     }
 
+    for (NSArray<NSString *> *entry in @[ @[ DKKeyProfileHidePrivateWorks, @"显示私密作品" ],
+                                         @[ DKKeyProfileHideMixManager, @"显示合集管理" ] ]) {
+        NSString *key = entry[0], *title = entry[1];
+        DKSettingsRegister(key, ^AWESettingItemModel *{
+            AWESettingItemModel *item = DKMakeInvertedSwitch(key, title, @"控制作品分页上方的入口，原生和 Instagram 风格共用。");
+            DKSettingsOnChange(item, DKProfileCleanOnMain(DKProfileMixRefresh));
+            return item;
+        });
+    }
+
     NSArray<NSArray<NSString *> *> *tabs = @[
         @[ DKKeyProfileRemovePostTab, @"移除作品", @"作品" ],
         @[ DKKeyProfileRemoveDailyTab, @"移除日常", @"日常" ],
@@ -90,7 +105,7 @@ static AWESettingItemModel *DKProfileCleanTabItem(NSString *key, NSString *title
     DKSettingsRegister(DKKeyProfileRemoveServiceArea, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeSwitch(DKKeyProfileRemoveServiceArea, @"移除主页功能区",
             @"移除个人主页的功能区（观看历史、稍后再看、全部功能等入口所在的一整行），下方内容随之上移，不占位。"
-            @"开启后「插件工具」里的 DYKiller 主页入口也不再显示。");
+            @"开启后「插件工具」里的 Dye 主页入口也不再显示。");
         DKSettingsOnChange(item, DKProfileCleanOnMain(DKProfileCleanServiceAreaRefresh));
         return item;
     });
@@ -100,4 +115,9 @@ static AWESettingItemModel *DKProfileCleanTabItem(NSString *key, NSString *title
         NSString *info = [NSString stringWithFormat:@"移除个人主页的「%@」分页，其余分页随之重排。全部分页都移除时保持原样。", entry[2]];
         DKSettingsRegister(key, ^AWESettingItemModel *{ return DKProfileCleanTabItem(key, title, info); });
     }
+
+    DKSettingsRegister(DKKeyLeftSwipeProfileDefaultWorks, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyLeftSwipeProfileDefaultWorks, @"左滑进入主页默认作品页",
+            @"仅在视频页通过左滑手势进入他人主页时，默认定位到「作品」分页而非商品橱窗；点击头像、点击昵称、商品链接或手动切换橱窗不受影响。");
+    });
 }

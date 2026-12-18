@@ -1,9 +1,9 @@
-// DKPublishInfoSettings.xm — 发布时间与发布地区的显示项、颜色与 GeoNames 账号设置。
 #import "DKPublishInfo.h"
 #import "DKProfilePublishInfo.h"
 #import "DKColorScheme.h"
 #import "DKKeys.h"
 #import "DKSettings.h"
+#import "DKSmartClean.h"
 #import "DKUtils.h"
 
 // 颜色自带不透明度（#AARRGGBB），不再跟随「文案透明度」；样例按默认不透明显示。
@@ -53,19 +53,29 @@ static void DKRegisterPartColors(BOOL location) {
     });
     DKSettingsRegister(gradientKey, ^AWESettingItemModel *{
         return DKPublishRefreshing(DKMakeColorGradientInput(gradientKey, [NSString stringWithFormat:@"%@渐变颜色", part], DKPublishSample(sampleText)),
-            [NSString stringWithFormat:@"2–8 个颜色，自上而下即从左至右的渐变顺序：点颜色行换色，按住右侧拖动柄排序，左滑删除；不透明度整条共用。仅在%@颜色模式为「自定义渐变」时生效。", part]);
+            [NSString stringWithFormat:@"输入 2–8 个十六进制颜色并以英文逗号分隔，顺序即为从左至右的渐变顺序。仅在%@颜色模式为「自定义渐变」时生效。", part]);
     });
+}
+
+static void DKPublishVisibilityChanged(void) {
+    DKSmartCleanOwnerConfigurationDidChange(@"feed.info");
+    DKPublishInfoRefresh();
 }
 
 %ctor {
     DKSettingsRegister(DKKeyPublishTimeEnabled, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyPublishTimeEnabled, @"显示具体发布时间",
-            @"在播放页显示作品发布的年月日与时分秒，按设备时区展示。"), ^{ DKPublishInfoRefresh(); });
+            @"在视频和图文下显示作品的年月日与时分秒，在朋友页评论中补充时分。按设备时区展示。"), ^{ DKPublishVisibilityChanged(); });
     });
     DKSettingsRegister(DKKeyPublishLocationEnabled, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyPublishLocationEnabled, @"显示发布地区",
-            @"根据抖音返回的地区信息显示发布地区，国内尽量显示省市，国外显示可解析的国家与地区。精度以数据为准，网络属地可能与实际所在位置不同。"),
-            ^{ DKPublishInfoRefresh(); });
+            @"根据抖音返回的数据，在视频和图文下显示发布地区，在朋友页评论中显示评论 IP 属地。网络属地可能与实际所在位置不同。"),
+            ^{ DKPublishVisibilityChanged(); });
+    });
+    DKSettingsRegister(DKKeyPublishInsPosition, ^AWESettingItemModel *{
+        return DKPublishRefreshing(DKMakeChoice(DKKeyPublishInsPosition, @"Ins 风格显示位置",
+            @[ @"播放页头像昵称旁", @"展开文案头像昵称旁", @"两处均显示" ]),
+            @"按所选位置在作者昵称右侧显示已开启的发布时间和发布地区，适用于视频和图文。");
     });
     DKRegisterPartColors(NO);
     DKRegisterPartColors(YES);

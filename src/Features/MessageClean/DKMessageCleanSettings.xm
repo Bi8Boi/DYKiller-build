@@ -1,4 +1,9 @@
-// DKMessageCleanSettings.xm — 消息页精简设置：三档单选，改值后立即刷新消息页。
+//
+//  DKMessageCleanSettings.xm
+//  DYKiller
+//
+//  消息页精简各项的设置登记：三档单选（显示 / 隐藏 / 移除），改值后立即刷新消息页。
+//
 
 #import "DKMessageClean.h"
 #import "DKKeys.h"
@@ -11,6 +16,12 @@ static AWESettingItemModel *DKMessageCleanSettingItem(NSString *key, NSString *t
 }
 
 %ctor {
+    DKSettingsRegister(DKKeyMessageHideAvatarRow, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeInvertedSwitch(DKKeyMessageHideAvatarRow, @"显示顶部头像行",
+            @"关闭后收起限时日常、好友头像和状态设置，消息列表上移。重新开启沿用下方各项设置。");
+        DKSettingsOnChange(item, ^{ DKMessageCleanListRefresh(); });
+        return item;
+    });
     NSArray<NSArray<NSString *> *> *items = @[
         // 顶栏
         @[ DKKeyMessageSideBarMode, @"左侧栏",

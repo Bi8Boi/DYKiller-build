@@ -1,4 +1,8 @@
-// DKGlassPadElements.h — iPad 玻璃底栏位置与两侧元素按钮的液态玻璃；非 iPad 直接返回。
+//
+//  DKGlassPadElements.h
+//  iPad 玻璃底栏的位置（默认 / 左端 / 右端）与两侧元素按钮（连播 / 弹幕 / 倍速等）的液态玻璃。
+//  非 iPad 时两个入口都原样返回，不读写任何视图。
+//
 
 #ifndef DKGlassPadElements_h
 #define DKGlassPadElements_h
@@ -16,8 +20,14 @@ CGFloat DKGlassPadGroupLeft(UIView *douyinBar, CGRect groupFrame);
 /// 按当前位置重排两侧元素按钮并同步其玻璃。groupFrame 传 CGRectNull 表示玻璃底栏已关闭，全部还原。
 void DKGlassPadElementsLayout(UIView *douyinBar, CGRect groupFrame);
 
+/// iPad 底部控制项（连播 / 弹幕 / 倍速）隐藏开关变动后立即刷新容器与玻璃。
+void DKGlassPadElementsRefreshVisibility(void);
+
 /// 元素按钮玻璃的当前读数，一句话自述，供调试导出。
 NSString *DKGlassPadElementsStatus(void);
+
+/// 判断底栏子视图是否为 iPad 两侧控制项容器或其挂载的液态玻璃底板。
+BOOL DKGlassPadElementsOwnsView(UIView *douyinBar, UIView *subview);
 
 #ifdef __cplusplus
 }

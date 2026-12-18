@@ -1,4 +1,10 @@
-// DKProfileClean.h — 个人主页精简（仅自己主页）：顶栏、头像昵称、头部分区、分页移除与设置入口的刷新及探针接口。
+//
+//  DKProfileClean.h
+//  DYKiller
+//
+//  个人主页精简：顶栏、头像与昵称、数据与按钮、发布引导横幅的显示 / 隐藏 / 移除，以及分页移除。
+//  只作用于自己的主页。
+//
 
 #ifndef DKProfileClean_h
 #define DKProfileClean_h
@@ -27,6 +33,7 @@ NSString *DKProfileCleanNameAreaStatus(void);
 
 /// 分页移除（DKProfileCleanTabs.xm）。
 void DKProfileCleanTabsRefresh(void);
+void DKProfileMixRefresh(void);
 NSString *DKProfileCleanTabsStatus(void);
 
 /// 个人主页 DYKiller 设置入口（设置项在「插件工具」）。刷新可在任意线程调用。

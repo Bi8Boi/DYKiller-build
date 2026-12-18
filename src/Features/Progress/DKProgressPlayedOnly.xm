@@ -1,4 +1,17 @@
-// DKProgressPlayedOnly.xm — 进度条只显示已播段。
+//
+//  DKProgressPlayedOnly.xm
+//  功能：进度条只显示已播时长 —— 进度条只画已播放的部分，不显示未播放的轨道。
+//
+//  实现：
+//   - AWEFeedProgressSlider 的整宽轨道是子视图 sliderRightView（底色即 maximumTrackTintColor），
+//     已播段与拇指是叠在其上的图层。开关打开时给轨道挂全透明 mask（DKAdjustFade），
+//     不改颜色、alpha、hidden 与 frame；关闭时摘掉自己的 mask。
+//   - 进度条随 cell 复用，换视频不重建。布局时（首次布局、暂停加粗）套用并登记到弱引用表，
+//     开关切换后对已登记的进度条即时刷新。
+//   - 只改轨道的可见性：进度条何时显示仍由抖音与「进度条常显」决定；拖动时显示的
+//     AWEFakeProgressSliderView 保持原生。
+//   - 设置项登记在本文件 %ctor，布局见 DKSettingsLayout.m「功能增强 › 视频」。
+//
 
 #import "DKProgressPlayedOnly.h"
 #import "DouyinHeaders.h"
@@ -6,16 +19,45 @@
 #import "DKSettings.h"
 #import "DKUtils.h"
 #import "DKViewAdjust.h"
+#import <objc/runtime.h>
 
 static NSHashTable<AWEFeedProgressSlider *> *gDKPlayedOnlySliders;
+static char kDKThumbMask;
 
-// 对整宽轨道挂透明 mask 而非改原生 alpha/hidden/frame：不干扰抖音自己写轨道状态，拖动假进度条保持原生。
+// 41.2 的滑块将白点和手势热区分开管理。只遮白点层，不动轨道、章节标记或手势。
+static void DKProgressApplyThumb(AWEFeedProgressSlider *slider) {
+    static Ivar thumbIvar;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        thumbIvar = class_getInstanceVariable(NSClassFromString(@"AWEFeedProgressSlider"), "_thumbLayer");
+    });
+    CALayer *thumb = thumbIvar ? object_getIvar(slider, thumbIvar) : nil;
+    if (!thumb) return;
+    CALayer *mask = objc_getAssociatedObject(thumb, &kDKThumbMask);
+    BOOL hide = DKPrefBool(DKKeyProgressHideThumb);
+    if (hide ? (mask && thumb.mask == mask) : !mask) return;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    if (hide) {
+        CALayer *transparent = [CALayer layer];
+        objc_setAssociatedObject(transparent, &kDKThumbMask, thumb.mask, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(thumb, &kDKThumbMask, transparent, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        thumb.mask = transparent;
+    } else {
+        if (thumb.mask == mask) thumb.mask = objc_getAssociatedObject(mask, &kDKThumbMask);
+        objc_setAssociatedObject(thumb, &kDKThumbMask, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    [CATransaction commit];
+}
+
 static UIView *DKProgressPlayedOnlyTrack(AWEFeedProgressSlider *slider) {
     return [slider respondsToSelector:@selector(sliderRightView)] ? slider.sliderRightView : nil;
 }
 
 static void DKProgressPlayedOnlyApply(AWEFeedProgressSlider *slider) {
     DKAdjustFade(DKProgressPlayedOnlyTrack(slider), DKPrefBool(DKKeyProgressPlayedOnly) ? 0.0 : 1.0, CGSizeZero);
+    DKProgressApplyThumb(slider);
 }
 
 static void DKProgressPlayedOnlyRefresh(void) {
@@ -49,6 +91,11 @@ NSString *DKProgressPlayedOnlyStatus(void) {
     DKProgressPlayedOnlyApply(self);
 }
 
+- (void)setThumbImage:(UIImage *)image forState:(NSUInteger)state {
+    %orig;
+    DKProgressApplyThumb(self);
+}
+
 %end
 
 %ctor {
@@ -60,5 +107,10 @@ NSString *DKProgressPlayedOnlyStatus(void) {
         return DKSettingsOnChange(item, ^{
             DKProgressPlayedOnlyRefresh();
         });
+    });
+    DKSettingsRegister(DKKeyProgressHideThumb, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeInvertedSwitch(DKKeyProgressHideThumb, @"显示进度条小白点",
+            @"开启时显示原生滑块。关闭时仅隐藏小白点，进度线仍可拖动。沉浸播放期间随整条进度栏隐藏。");
+        return DKSettingsOnChange(item, ^{ DKProgressPlayedOnlyRefresh(); });
     });
 }

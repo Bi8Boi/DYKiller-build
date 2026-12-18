@@ -1,5 +1,3 @@
-// DKProgressPadTime.h — iPad 进度条按原生左右约束为时长读数让位的接口。
-
 #import <UIKit/UIKit.h>
 
 #ifdef __cplusplus

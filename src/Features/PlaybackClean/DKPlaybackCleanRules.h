@@ -1,4 +1,9 @@
-// DKPlaybackCleanRules.h — 播放页精简的元素识别（只读判定，不改视图）：元素行、昵称右侧标签与标签子视图 → 设置键。
+//
+//  DKPlaybackCleanRules.h
+//  DYKiller
+//
+//  播放页精简的元素识别：元素栈的行、昵称右侧标签与标签元素子视图 → 设置键。只做判定，不改任何视图。
+//
 
 #ifndef DKPlaybackCleanRules_h
 #define DKPlaybackCleanRules_h
@@ -29,6 +34,10 @@ NSString *DKCleanAnchorName(UIView *row);
 
 /// 元素是否为标签元素（其他用户推荐、好友推荐、好友分享所在的行）。
 BOOL DKCleanIsTagsElement(id element);
+
+/// Only classifies a dedicated V2 tag row; never inspects author or caption rows.
+NSString *DKCleanSmartBadgeComponentForRow(UIView *row);
+void DKCleanEnumerateMixedBadgeControls(UIView *row, void (^block)(UIControl *control, NSString *component));
 
 /// 标签元素里由设置项管理的子视图。
 void DKCleanEnumerateTagsElementViews(id element, void (^block)(UIView *view, NSString *key));

@@ -1,4 +1,9 @@
-// DKMessageClean.m — 消息页精简的刷新入口与诊断汇总。
+//
+//  DKMessageClean.m
+//  DYKiller
+//
+//  消息页精简的刷新入口与诊断：汇总顶栏与列表顶部两部分。
+//
 
 #import "DKMessageClean.h"
 #import "DKKeys.h"

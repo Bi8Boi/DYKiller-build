@@ -1,4 +1,9 @@
-// DKProgressPlayedOnly.h — 进度条只显示已播段功能的探针输出接口。
+//
+//  DKProgressPlayedOnly.h
+//  DYKiller
+//
+//  进度条只显示已播时长：隐去进度条上未播放的那段轨道。
+//
 
 #ifndef DKProgressPlayedOnly_h
 #define DKProgressPlayedOnly_h

@@ -1,4 +1,3 @@
-// DKMediaSaveItem.m — 保存单元与候选地址的最小模型实现。
 #import "DKMediaSaveItem.h"
 
 @implementation DKMediaCandidate
@@ -6,6 +5,7 @@
     DKMediaCandidate *candidate = [self new];
     candidate.urls = urls ?: @[];
     candidate.tag = tag ?: @"";
+    candidate.source = @"native";
     return candidate;
 }
 @end
@@ -17,6 +17,8 @@
     item.primary = primary ?: @[];
     item.paired = @[];
     item.music = @[];
+    item.nativeCandidates = @[];
+    item.albumIndex = -1;
     return item;
 }
 @end

@@ -1,4 +1,22 @@
-// DKProfileSettingsEntry.xm — 个人主页功能区的 DYKiller 设置入口（仅自己主页）。
+//
+//  DKProfileSettingsEntry.xm
+//  DYKiller
+//
+//  个人主页功能区（观看历史、稍后再看 … 全部功能）末尾的 Dye 设置入口，只作用于自己的主页。
+//
+//  实现：
+//   - 功能区数据源 AWEProfileEAVajraDataSource 按服务端顺序生成卡片列表，「全部功能」（cardType 120）追加在末尾，
+//     再按列表建卡片控制器与卡片视图；视图持有者 AWEProfileEAVajraViewHolder 拿到列表后按标题算宽度与间距，
+//     cell 里的卡片视图按下标向数据源取。
+//   - 入口只追加在视图持有者的列表末尾，排布由抖音按五张卡片重算。数据源的列表、卡片控制器与视图都不含入口，
+//     抖音的曝光、点击上报与长按编辑不经过它：入口的 cell 用原生复用标识与原生卡片视图（cardViewWithCardModel:）自建，
+//     willDisplay 不交给抖音，点击直接打开 Dye 设置；可见下标、曝光、加载与点击回调都跳过入口的下标。
+//   - 功能区最多五张：数据源生成列表时，若加上入口会超过五张，从「全部功能」之前的最后一个入口开始去掉，
+//     被去掉的卡片不再生成控制器与视图，其余卡片在两份列表里的下标保持一致。
+//   - 图标取个人主页 SVG 图标集里的齿轮（ic_gearsimplify_outlined_20），模板渲染，按标题文字色着色；
+//     卡片视图按主题重新取图标时改挂齿轮。
+//   - 设置改动：对已见的功能区以当前用户模型调用数据源的 refreshUserModel:，走抖音自己的重建与重排。
+//
 
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
@@ -52,7 +70,7 @@ BOOL DKProfileEntryInTopBar(void) {
 }
 
 NSString *DKProfileEntryTitle(void) {
-    return DKPrefInteger(DKKeyProfileSettingsEntryName) == 1 ? @"插件设置" : @"DYKiller";
+    return DKPrefInteger(DKKeyProfileSettingsEntryName) == 1 ? @"插件设置" : @"Dye";
 }
 
 static BOOL DKEntryIsModel(id card) {
@@ -72,8 +90,7 @@ static AWEProfileExtensionAreaCardModel *DKEntryMakeModel(void) {
     return model;
 }
 
-// 数据源列表给入口留一位：总数（含「全部功能」与入口）不超过五张。
-// 多出的从「全部功能」之前的最后一个入口去掉。
+// 数据源列表给入口留一位：总数（含「全部功能」与入口）不超过五张，多出的从「全部功能」之前的最后一个入口去掉。
 static NSArray *DKEntryTrimSourceCards(NSArray *cards) {
     NSMutableArray *kept = [cards mutableCopy];
     NSMutableArray<NSString *> *dropped = [NSMutableArray array];
@@ -130,18 +147,6 @@ UIImage *DKProfileEntryGearImage(CGSize size) {
     return image;
 }
 
-// 与原生功能区文字同色：浅色 #161823，深色白 0.9。抖音深色主题不改 UIKit 外观，取色交给抖音主题色。
-UIColor *DKProfileEntryInkColor(void) {
-    static UIColor *ink;
-    if (!ink) {
-        UIColor *light = [UIColor colorWithRed:22.0/255.0 green:24.0/255.0 blue:35.0/255.0 alpha:1.0];
-        Class dynamic = objc_getClass("AWEUIDynamicColor");
-        ink = [dynamic respondsToSelector:@selector(afd_dynamicColorWithDarkColor:lightColor:)]
-            ? [dynamic afd_dynamicColorWithDarkColor:[UIColor colorWithWhite:1.0 alpha:0.9] lightColor:light] : light;
-    }
-    return ink;
-}
-
 static void DKEntryApplyIcon(UIView *cardView) {
     UIImageView *imageView = [cardView respondsToSelector:@selector(imageView)] ? [(AWEProfileExtensionAreaVajraStyleCardView *)cardView imageView] : nil;
     if (![imageView isKindOfClass:UIImageView.class]) return;
@@ -187,8 +192,10 @@ static UIViewController *DKEntryPresenter(UIView *view) {
 }
 
 void DKProfileEntryConfigureButton(UIButton *button) {
-    [button addAction:[UIAction actionWithHandler:^(UIAction *action) {
-        DKSettingsOpenMain(DKEntryPresenter(action.sender));
+    __weak UIButton *weakButton = button;
+    [button addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+        UIButton *source = weakButton;
+        if (source.window) DKSettingsOpenMain(DKEntryPresenter(source));
     }] forControlEvents:UIControlEventTouchUpInside];
 }
 
@@ -324,7 +331,7 @@ NSString *DKProfileSettingsEntryStatus(void) {
 
 %ctor {
     DKSettingsRegister(DKKeyProfileSettingsEntry, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeSwitch(DKKeyProfileSettingsEntry, @"个人主页添加DYKiller入口",
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyProfileSettingsEntry, @"个人主页添加 Dye 入口",
             @"只在自己的主页添加入口，点击直接打开插件设置。可在下方选择入口位置。");
         DKSettingsOnChange(item, ^{ DKProfileSettingsEntryRefresh(); });
         return item;
@@ -335,8 +342,8 @@ NSString *DKProfileSettingsEntryStatus(void) {
         return DKSettingsWithInfo(item, @"功能区：入口在「观看历史」所在行的末尾。顶部：在主页顶栏显示齿轮。顶部+功能区：在两处显示。移除主页功能区时，仍可使用顶部入口。");
     });
     DKSettingsRegister(DKKeyProfileSettingsEntryName, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeChoice(DKKeyProfileSettingsEntryName, @"主页设置入口名称", @[ @"DYKiller", @"插件设置" ]);
+        AWESettingItemModel *item = DKMakeChoice(DKKeyProfileSettingsEntryName, @"主页设置入口名称", @[ @"Dye", @"插件设置" ]);
         DKSettingsOnChange(item, ^{ DKProfileSettingsEntryRefresh(); });
-        return DKSettingsWithInfo(item, @"功能区图标下方的文字，也是顶部齿轮的辅助功能名称。需先开启「个人主页添加DYKiller入口」。");
+        return DKSettingsWithInfo(item, @"功能区图标下方的文字，也是顶部齿轮的辅助功能名称。需先开启「个人主页添加 Dye 入口」。");
     });
 }

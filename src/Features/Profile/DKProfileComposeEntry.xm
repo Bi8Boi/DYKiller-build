@@ -1,5 +1,3 @@
-// DKProfileComposeEntry.xm — 主页功能区末尾的 DYKiller 入口按钮：在既有功能行末尾追加一项并接管其触摸区域。
-
 #import "DKComposeTouchRemap.h"
 #import "DKProfileSettingsEntry.h"
 #import "DKViewAdjust.h"
@@ -30,7 +28,10 @@
 - (instancetype)initWithFrame:(CGRect)frame {
     self = [super initWithFrame:frame];
     if (!self) return nil;
-    UIColor *ink = DKProfileEntryInkColor();
+    UIColor *ink = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *traits) {
+        return traits.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:1.0 alpha:0.9]
+            : [UIColor colorWithRed:22.0/255.0 green:24.0/255.0 blue:35.0/255.0 alpha:1.0];
+    }];
     _gear = [UIImageView new];
     _gear.contentMode = UIViewContentModeScaleAspectFit;
     _gear.tintColor = ink;
@@ -58,7 +59,7 @@
 static char kDKProfileServiceEntryKey;
 static NSHashTable<UICollectionViewCell *> *gDKProfileServiceCells;
 
-// 功能行自 4 张起采用两端对齐，左对齐档文字框间距为 24pt。
+// 抖音 41.2.0 功能行实测从 4 张起两端对齐，左对齐档的文字框间距为 24pt。
 static const NSUInteger kDKProfileServiceSpreadCount = 4;
 static const CGFloat kDKProfileServiceLeadingGap = 24.0;
 

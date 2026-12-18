@@ -1,3 +1,4 @@
+// Adapted from HierarchThurs/DYKiller 0ddfaf0 (MIT).
 // DKPlaybackTopicSticker.xm — 移除播放页悬浮的话题贴纸，开关切换后即时刷新当前作品。
 
 #import "DKPlaybackClean.h"
@@ -5,11 +6,40 @@
 #import "DKSettings.h"
 #import "DKUtils.h"
 #import "DouyinHeaders.h"
+#import "DKContentFilter.h"
+#import <objc/runtime.h>
+
+@interface AWEInteractionHashtagStickerModel : NSObject
+@property (nonatomic, assign) long long type;
+@end
+
+@interface AWEAwemeModel (DKTopicSticker)
+@property (nonatomic, copy) NSArray *interactionStickers;
+@end
+
+@interface AWENewHashtagStickerDisplayHandler : NSObject
++ (BOOL)canDisplaySticker:(id)sticker;
+@end
+
+@interface AWEFeedStickerDisplayManager : NSObject
+@property (nonatomic, strong) NSMutableArray *handlers;
+@property (nonatomic, strong) AWEAwemeModel *model;
+@property (nonatomic, strong) id itemModel;
+@property (nonatomic, strong) UIView *stickerContainer;
+@property (nonatomic, assign) BOOL isShowingStickers;
+@property (nonatomic, assign) BOOL isPureMode;
+- (void)configHandlers;
+- (void)configAllHandlersData;
+- (void)displayStickers;
+- (void)removeAllStickers;
+@end
+
+
 
 static NSHashTable<AWEFeedStickerDisplayManager *> *gDKTopicStickerManagers;
 
 static void DKTopicStickerTrackManager(AWEFeedStickerDisplayManager *manager) {
-    if (!manager) return;
+    if (!NSThread.isMainThread || !manager) return;
     if (!gDKTopicStickerManagers) gDKTopicStickerManagers = [NSHashTable weakObjectsHashTable];
     [gDKTopicStickerManagers addObject:manager];
 }
@@ -80,6 +110,7 @@ NSString *DKPlaybackTopicStickerStatus(void) {
             (unsigned long)managers.count, (unsigned long)hashtagCount];
 }
 
+%group DKTopicHandlerHook
 %hook AWENewHashtagStickerDisplayHandler
 
 + (BOOL)canDisplaySticker:(id)sticker {
@@ -89,6 +120,9 @@ NSString *DKPlaybackTopicStickerStatus(void) {
 
 %end
 
+%end
+
+%group DKTopicManagerHook
 // 视频与图文配置贴纸都经 configHandlers 建立展示器，在此登记管理器，开关切换时据此刷新。
 %hook AWEFeedStickerDisplayManager
 
@@ -99,8 +133,15 @@ NSString *DKPlaybackTopicStickerStatus(void) {
 
 %end
 
+%end
+
 %ctor {
-    %init;
+    Class handler = NSClassFromString(@"AWENewHashtagStickerDisplayHandler");
+    if (!DKFilterMethod(object_getClass(handler), @selector(canDisplaySticker:), "B", @[@"@"])) return;
+    %init(DKTopicHandlerHook);
+    if (DKFilterMethod(NSClassFromString(@"AWEFeedStickerDisplayManager"), @selector(configHandlers), "v", @[])) {
+        %init(DKTopicManagerHook);
+    }
     DKSettingsRegister(DKKeyPlaybackRemoveTopicSticker, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeSwitch(DKKeyPlaybackRemoveTopicSticker, @"移除页面上话题",
             @"移除视频和图文播放页上悬浮的「# 话题」标签。开启后不显示、不响应点击，关闭后立即恢复。");

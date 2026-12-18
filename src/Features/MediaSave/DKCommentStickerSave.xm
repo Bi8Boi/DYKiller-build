@@ -1,4 +1,4 @@
-// DKCommentStickerSave.xm — 评论表情长按菜单：在「添加到表情」后并列「保存表情包」，按评论模型保存原表情。
+// 评论表情长按菜单：在「添加到表情」后并列「保存表情包」，由评论 cell 响应并按评论模型保存原表情。
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
 #import "DKSettings.h"
@@ -10,7 +10,6 @@
 #import "DKMediaSelect.h"
 
 static NSString *const kDKCommentCellClass = @"AWECommentPanelListSwiftImpl.CommentNewCell";
-static NSString *const kDKCommentListController = @"AWECommentPanelListSwiftImpl.CommentViewController";
 
 @interface DKCommentNewCell : UICollectionViewCell
 @end
@@ -24,22 +23,6 @@ static BOOL DKMenuHasAction(NSArray *items, SEL action) {
         if ([item isKindOfClass:UIMenuItem.class] && ((UIMenuItem *)item).action == action) return YES;
     }
     return NO;
-}
-
-// cell → 列表 indexPath → CommentViewModel.sectionViewModelsArray[section].modelsArray[item]。
-static id DKCommentForCell(UICollectionViewCell *cell) {
-    UICollectionView *list = nil;
-    for (UIView *view = cell.superview; view; view = view.superview) {
-        if ([view isKindOfClass:UICollectionView.class]) { list = (UICollectionView *)view; break; }
-    }
-    NSIndexPath *path = [list indexPathForCell:cell];
-    UIViewController *controller = DKMediaControllerForResponder(cell, kDKCommentListController);
-    NSArray *sections = DKMediaValue(DKMediaValue(controller, @"viewModel"), @"sectionViewModelsArray");
-    if (!path || ![sections isKindOfClass:NSArray.class] || (NSUInteger)path.section >= sections.count) return nil;
-    NSArray *models = DKMediaValue(sections[path.section], @"modelsArray");
-    if (![models isKindOfClass:NSArray.class] || (NSUInteger)path.item >= models.count) return nil;
-    id comment = models[path.item];
-    return [comment isKindOfClass:NSClassFromString(@"AWECommentModel")] ? comment : nil;
 }
 
 %group DKStickerMenuHooks

@@ -1,16 +1,21 @@
-// DKMediaSelect.h — 选址规则（仅 Foundation）：从 DKMediaResolver 抽取的字典中选出无水印、相册可用的下载地址。
+// 选址规则：从普通字典描述的作品 / 评论 / 表情里挑出无水印、相册可用的下载地址。
+// 只依赖 Foundation，输入由 DKMediaResolver 从抖音模型抽取，也可直接用取证数据构造。
+//
+// 字典约定：
+//   地址字典   urls:[NSString] key:URLKey w/h:NSNumber
+//   视频字典   bitrates:[{codec:is_h265, bitrate, gear, addr:地址字典}] h264/play/cover:地址字典
+//   图集项字典 urls/free:[NSString] clipType/livePhotoType:NSNumber clip:视频字典
+//   作品字典   type:aweme_type images:[图集项字典] video:视频字典 animated:BOOL currentIndex music:地址字典
+//   评论字典   images:[{origin/medium:地址字典 live:[NSString]}] videos:[作品字典] sticker:{animate/static:地址字典}
 #ifndef DKMediaSelect_h
 #define DKMediaSelect_h
 
 #import "DKMediaSaveItem.h"
+#import "DKVideoQualityLogic.h"
 
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-// 输入字典约定：地址字典 urls:[NSString] key:URLKey w/h:NSNumber；
-// 视频字典 bitrates:[{codec:is_h265, bitrate, gear, addr}] h264/play/cover:地址字典；
-// 图集项字典 urls/free:[NSString] clipType/livePhotoType clip:视频字典；作品字典与评论字典按上述字段组合。
 
 // 去空、去重，剔除带服务端水印参数的地址。
 NSArray<NSString *> *DKSelectCleanURLs(NSArray *urls);
@@ -18,6 +23,14 @@ NSArray<NSString *> *DKSelectCleanURLs(NSArray *urls);
 NSString *DKSelectCodecOfKey(NSString *key);
 
 NSArray<DKMediaCandidate *> *DKSelectVideoCandidates(NSDictionary *video);
+NSArray<DKMediaCandidate *> *DKSelectVideoCandidatesWithMode(NSDictionary *video, DKDownloadVideoCodecMode mode);
+// 完整原生质量基线（含相册不兼容档）；播放与下载共同使用，不能因兼容筛选而丢失更高规格。
+NSArray<DKOriginalVideoCandidate *> *DKSelectNativeQualityCandidates(NSDictionary *video);
+// 原画下载后验证：分离流关键声明缺失时拒绝，不能借低档完整文件补成高档证据。
+NSString *DKSelectOriginalNativeFloorRejection(DKVideoQualityProfile *actual, NSArray<DKOriginalVideoCandidate *> *native);
+DKVideoQualityProfile *DKSelectDeclaredFloor(DKVideoQualityProfile *declared, DKVideoQualityProfile *measured);
+NSString *DKSelectDownloadedVideoRejection(DKVideoQualityProfile *actual, DKMediaCandidate *candidate,
+                                           DKVideoQualityProfile *baseline, NSArray<DKOriginalVideoCandidate *> *native);
 NSArray<DKMediaCandidate *> *DKSelectImageCandidates(NSArray *urls, NSArray *free);
 NSArray<DKMediaCandidate *> *DKSelectPlainCandidates(NSArray *urls, NSString *tag);
 

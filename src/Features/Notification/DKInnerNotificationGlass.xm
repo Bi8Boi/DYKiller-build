@@ -1,5 +1,8 @@
-// DKInnerNotificationGlass.xm — 应用内通知横幅液态玻璃：卡片底板与角标换为系统玻璃，回复键使用官方玻璃按钮。
-// 隐藏私信副标题里的「私信了你:」前缀，其余文字按材质适配深浅 ink 色。
+//
+//  DKInnerNotificationGlass.xm
+//  应用内通知横幅：白卡片换成系统液态玻璃，回复键走官方玻璃按钮，角标改成正圆玻璃。
+//  只藏私信副标题里的「私信了你:」；其它文字不接管。
+//
 
 #import "DouyinHeaders.h"
 #import "DKGlassFlexView.h"
@@ -37,7 +40,7 @@ static NSHashTable *gGlassCarriers;
 static NSHashTable<AWEInnerNotificationContainerView *> *gContainers;
 static NSHashTable<AWEInnerPushCommonView *> *gCommonViews;
 static BOOL gEverAttached = NO;
-// 防止本模块改写 textColor 重入 setTextColor: 钩子。
+// 我们自己写 textColor 会再次触发 setTextColor: 钩子，用它挡住重入。
 static BOOL gInkReapplying = NO;
 static __weak UIWindowScene *gObservedScene = nil;
 static UIUserInterfaceStyle gGlassStyle = UIUserInterfaceStyleUnspecified;
@@ -52,7 +55,7 @@ static BOOL DKNotiUsesClear(void) {
     return DKGlassOSAvailable() && DKPrefBool(DKKeyInnerNotiGlassClear);
 }
 
-// 未设置时默认 100%（胶囊圆角）。
+// 未写过键时保持胶囊（100），与 beta7 观感一致。
 static CGFloat DKNotiCornerProgress(void) {
     NSNumber *stored = [NSUserDefaults.standardUserDefaults objectForKey:DKKeyInnerNotiCorner];
     NSInteger percent = stored ? stored.integerValue : kDKNotiCornerDefault;
@@ -68,17 +71,15 @@ static BOOL DKNotiColorOpaque(UIColor *color) {
 static UIUserInterfaceStyle DKNotiStyleForView(UIView *view) {
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
-    if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
 }
 
 static UIUserInterfaceStyle DKNotiOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return style;
+    return clear ? UIUserInterfaceStyleUnspecified : style;
 }
 
 static UIColor *DKNotiTint(BOOL clear, UIUserInterfaceStyle style) {
-    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
-                              DKPrefFraction(DKKeyInnerNotiGlassOpacity, 100));
+    return clear ? DKGlassTintForStyle(style) : nil;
 }
 
 static UIGlassEffect *DKNotiMakeEffect(BOOL clear, UIUserInterfaceStyle style)
@@ -108,7 +109,6 @@ static void DKNotiRunAnimation(BOOL animated, void (^changes)(void)) {
 static void DKNotiInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = DKNotiMakeEffect(clear, style);
-    glass.alpha = 1.0;
     objc_setAssociatedObject(glass, &kGlassClearKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -137,6 +137,7 @@ static void DKNotiApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAI
     if (!DKNotiEnabled()) return;
     BOOL clear = DKNotiUsesClear();
 
+    // 深浅切换时横幅可能正在场，文字要跟着材质一起换。
     for (AWEInnerPushCommonView *common in gCommonViews.allObjects) {
         DKGlassApplyInkText(common, clear, style);
     }
@@ -146,7 +147,6 @@ static void DKNotiApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAI
 
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
-        glass.alpha = 1.0;
         if (DKNotiGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -168,7 +168,7 @@ static void DKNotiObserveStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
     if (!scene || scene == gObservedScene) return;
     gObservedScene = scene;
     [scene registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
-                       withHandler:^(UIWindowScene *changed, __unused UITraitCollection *previous) {
+                       withHandler:^(__unused UIWindowScene *changed, __unused UITraitCollection *previous) {
         DKNotiApplyStyle(DKPluginInterfaceStyle(nil), YES);
     }];
 }
@@ -589,8 +589,10 @@ static void DKNotiHideHintLabel(UILabel *label) {
 
 #pragma mark - 迟到的文字色
 
-// 副标题文案与颜色写入晚于同步，在 UILabel 写入点立即补改 ink 色。
-// 优先按 AWEInnerNotificationWindow 快速过滤，未入窗时退回活跃横幅计数判断。
+// 副标题的文案和色值在同步之后才写进去：横幅首帧只有用户名变了色，正文要拖一下
+// （拖动触发 layout 才重新扫）才跟上。这里在写入点当场补，不等下一次布局。
+// 全应用的 UILabel 都会走到：横幅住在自己那个 999 窗口里，一次 window 判定就挡掉绝大多数；
+// 还没挂进窗口的横幅取不到 window，退回「当前有没有横幅在场」再细查。
 static void DKNotiReapplyInk(UILabel *label) {
     if (gInkReapplying) return;
     if (![label.window isKindOfClass:%c(AWEInnerNotificationWindow)]
@@ -600,7 +602,7 @@ static void DKNotiReapplyInk(UILabel *label) {
     if (!DKNotiEnabled()) return;
 
     for (UIView *node = label; node; node = node.superview) {
-        // 跳过 UIControl 内部 label，避免与 UIButtonConfiguration 冲突。
+        // 按钮标题由 UIButtonConfiguration 管，写 textColor 会被配置刷掉，两边打架。
         if ([node isKindOfClass:UIControl.class]) return;
         if (![node isKindOfClass:%c(AWEInnerNotificationContainerView)]) continue;
         gInkReapplying = YES;
@@ -699,7 +701,7 @@ static void DKNotiSyncContainer(AWEInnerNotificationContainerView *container)
     [CATransaction setDisableActions:YES];
     UIVisualEffectView *card = DKNotiAttachCard(container, slot);
     DKNotiSyncCommon(DKNotiCommonIn(container, 0));
-    // 从槽位起补扫文字，覆盖不含 AWEInnerPushCommonView 的通知类型。
+    // 从白槽起走一遍：点赞、评论、直播这类不带 AWEInnerPushCommonView 的横幅也覆盖到。
     DKGlassApplyInkText(slot, DKNotiUsesClear(), style);
     [CATransaction commit];
 
@@ -767,7 +769,7 @@ static void DKNotiRefreshVisible(void) {
 
 %end
 
-// 副标题文案写入晚于布局，在写入点即时隐藏提示前缀并同步文字颜色。
+// 文案在布局之后才写入；只靠 layoutSubviews 会首帧漏藏，拖一下才消失。
 %hook UILabel
 
 - (void)setText:(NSString *)text {
@@ -817,10 +819,7 @@ static void DKNotiRefreshVisible(void) {
         AWESettingItemModel *item = DKMakeGlassChoice(DKKeyInnerNotiGlass, DKKeyInnerNotiGlassClear, @"消息通知液态玻璃", ^{
             void (^refresh)(void) = ^{
                 if (@available(iOS 26.0, *)) {
-                    UIUserInterfaceStyle style = gGlassStyle;
-                    if (style == UIUserInterfaceStyleUnspecified) {
-                        style = DKPluginInterfaceStyle(nil);
-                    }
+                    UIUserInterfaceStyle style = DKPluginInterfaceStyle(nil);
                     DKNotiApplyStyle(style, YES);
                     DKNotiRefreshVisible();
                 }
@@ -830,10 +829,6 @@ static void DKNotiRefreshVisible(void) {
         });
         return DKSettingsWithInfo(item,
             @"应用内通知横幅的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
-    });
-    DKSettingsRegister(DKKeyInnerNotiGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyInnerNotiGlassOpacity, @"消息通知玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { if (@available(iOS 26.0, *)) { DKNotiApplyStyle(DKPluginInterfaceStyle(nil), YES); DKNotiRefreshVisible(); } });
-        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     DKSettingsRegister(DKKeyInnerNotiCorner, ^AWESettingItemModel *{
@@ -851,5 +846,14 @@ static void DKNotiRefreshVisible(void) {
 
     if (DKGlassOSAvailable()) {
         %init(DKInnerNotificationGlassHooks);
+        [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
+                                                        object:nil
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(__unused NSNotification *note) {
+            if (@available(iOS 26.0, *)) {
+                DKNotiApplyStyle(DKPluginInterfaceStyle(nil), YES);
+                DKNotiRefreshVisible();
+            }
+        }];
     }
 }

@@ -1,4 +1,10 @@
-// DKPlaybackCleanSettings.xm — 播放页精简的设置项登记（昵称上方标签与底部相关栏目在各自目录子页登记）。
+//
+//  DKPlaybackCleanSettings.xm
+//  DYKiller
+//
+//  播放页精简各项的设置登记：三档单选（显示 / 隐藏 / 移除），改值后立即刷新当前页面。
+//  昵称上方标签与底部相关栏目在各自目录子页登记。
+//
 
 #import "DKPlaybackClean.h"
 #import "DKKeys.h"
@@ -11,6 +17,18 @@ static AWESettingItemModel *DKCleanSettingItem(NSString *key, NSString *title, N
 }
 
 %ctor {
+    DKSettingsRegister(DKKeyPlaybackHideVideoAIEntrance, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeInvertedSwitch(DKKeyPlaybackHideVideoAIEntrance, @"显示视频右侧 AI 按钮",
+            @"控制视频播放页右侧、头像上方的 AI 入口。关闭后移除按钮和点击区域。");
+        return DKSettingsOnChange(item, ^{ DKPlaybackCleanRefresh(); });
+    });
+
+    DKSettingsRegister(DKKeyPlaybackHidePauseRecognition, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeInvertedSwitch(DKKeyPlaybackHidePauseRecognition, @"暂停时显示「识别画面」",
+            @"开启时跟随抖音原生显示。关闭后隐藏暂停画面上的识别入口及其点击区域，不影响播放键和右侧 AI 按钮。");
+        return DKSettingsOnChange(item, ^{ DKPlaybackCleanRefresh(); });
+    });
+
     NSArray<NSArray<NSString *> *> *items = @[
         // 播放页元素
         @[ DKKeyPlaybackFullscreenMode, @"全屏观看",

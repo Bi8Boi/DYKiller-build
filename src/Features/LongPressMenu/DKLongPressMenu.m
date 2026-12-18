@@ -1,4 +1,7 @@
-// DKLongPressMenu.m — 菜单项目录、移除开关键、宫格列数、分组复制与诊断摘要。
+//
+//  DKLongPressMenu.m
+//  长按菜单：菜单项目录、移除开关键、宫格列数、分组复制与诊断摘要。
+//
 
 #import "DKLongPressMenu.h"
 #import "DouyinHeaders.h"
@@ -19,19 +22,12 @@ static NSString *DKEntryID(id entry) {
     return [itemID isKindOfClass:NSString.class] && [itemID length] ? itemID : nil;
 }
 
-// 作品菜单的「分享给」好友横排整行是一个菜单项，自身文案是行尾「更多」按钮的字，目录里按整行命名。
-static NSDictionary *DKCatalogEntry(DKLongPressMenuKind kind, NSDictionary *entry) {
-    NSString *itemID = DKEntryID(entry);
-    if (kind != DKLongPressMenuFeed || ![itemID isEqualToString:@"more_friends"]) return entry;
-    return @{ DKLongPressMenuFieldID: itemID, DKLongPressMenuFieldTitle: @"分享给（好友整行）" };
-}
-
 NSArray<NSDictionary *> *DKLongPressMenuCatalog(DKLongPressMenuKind kind) {
     id stored = [NSUserDefaults.standardUserDefaults objectForKey:DKCatalogKey(kind)];
     if (![stored isKindOfClass:NSArray.class]) return @[];
     NSMutableArray *catalog = [NSMutableArray array];
     for (id entry in stored) {
-        if (DKEntryID(entry)) [catalog addObject:DKCatalogEntry(kind, entry)];
+        if (DKEntryID(entry)) [catalog addObject:entry];
     }
     return catalog;
 }
@@ -77,15 +73,6 @@ NSInteger DKLongPressMenuColumns(DKLongPressMenuKind kind) {
     NSString *key = kind == DKLongPressMenuComment ? DKKeyCommentMenuColumns : DKKeyFeedMenuColumns;
     NSInteger index = DKPrefInteger(key);
     return MIN(4, MAX(1, index + 1));
-}
-
-// 原生分组类型（+[AWELongPressPanelViewGroupModel getGroupModelTypeOfType:]）：0 默认、2 share、6 feedback_control
-// 三类每项一行设置 cell；1 interactive（分享好友横排）、3 share_outside 等其余类型由专属 cell 绘制。
-BOOL DKFeedMenuIsListGroup(id group) {
-    Class cls = NSClassFromString(@"AWELongPressPanelViewGroupModel");
-    if (!cls || ![group isKindOfClass:cls]) return NO;
-    unsigned long long type = ((AWELongPressPanelViewGroupModel *)group).groupType;
-    return type == 0 || type == 2 || type == 6;
 }
 
 id DKFeedMenuCopyGroup(id source, NSArray *items) {
@@ -144,4 +131,55 @@ NSString *DKLongPressMenuStatus(void) {
     [out appendFormat:@"复制评论移除用户名：%@\n",
      DKPrefBool(DKKeyCommentCopyWithoutName) ? @"开" : @"关"];
     return out;
+}
+
+#pragma mark - 插件扩展项提供者
+
+static NSMutableArray<NSString *> *DKProviderOrder(void) {
+    static NSMutableArray *order;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ order = [NSMutableArray array]; });
+    return order;
+}
+
+static NSMutableDictionary<NSString *, DKFeedLongPressItemsProvider> *DKProviderMap(void) {
+    static NSMutableDictionary *map;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ map = [NSMutableDictionary dictionary]; });
+    return map;
+}
+
+void DKLongPressMenuRegisterFeedProvider(NSString *identifier, DKFeedLongPressItemsProvider provider) {
+    if (!identifier.length || !provider) return;
+    @synchronized (DKProviderMap()) {
+        if (!DKProviderMap()[identifier]) [DKProviderOrder() addObject:[identifier copy]];
+        DKProviderMap()[identifier] = [provider copy];
+    }
+}
+
+NSArray *DKLongPressMenuCollectFeedProviderItems(id aweme, id panel, NSString **signatureOut) {
+    NSArray<NSString *> *order;
+    NSDictionary<NSString *, DKFeedLongPressItemsProvider> *map;
+    @synchronized (DKProviderMap()) {
+        order = [DKProviderOrder() copy];
+        map = [DKProviderMap() copy];
+    }
+    if (!order.count) {
+        if (signatureOut) *signatureOut = @"";
+        return @[];
+    }
+    NSMutableArray *items = [NSMutableArray array];
+    NSMutableArray<NSString *> *sigs = [NSMutableArray arrayWithCapacity:order.count];
+    for (NSString *identifier in order) {
+        DKFeedLongPressItemsProvider provider = map[identifier];
+        if (!provider) continue;
+        NSString *part = nil;
+        NSArray *provided = provider(aweme, panel, &part);
+        [sigs addObject:part ?: @""];
+        if ([provided isKindOfClass:NSArray.class] && provided.count) {
+            [items addObjectsFromArray:provided];
+        }
+    }
+    if (signatureOut) *signatureOut = [sigs componentsJoinedByString:@"|"];
+    return items;
 }

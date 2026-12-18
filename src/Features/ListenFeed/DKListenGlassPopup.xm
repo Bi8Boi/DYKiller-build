@@ -1,7 +1,12 @@
-// DKListenGlassPopup.xm — 听抖音倍速与定时弹层的内容区玻璃卡片，材质固定为模糊玻璃。
+//
+//  DKListenGlassPopup.xm
+//  DYKiller
+//
+//  听抖音倍速与定时弹层：内容区换成悬浮玻璃卡片。弹层是一次性视图，开关只能在弹层关闭时改动，不做就地还原。
+//  卡片下面是密集的控制区，清透材质会让文字和控件叠在一起，材质固定为模糊玻璃。
+//
 
 #import "DKListenGlass.h"
-#import "DKKeys.h"
 #import "DouyinHeaders.h"
 
 static const CGFloat kDKListenPopupRadius = 28.0;
@@ -9,7 +14,6 @@ static const CGFloat kDKListenPopupEdge = 8.0;
 
 %group DKListenGlassPopupHooks
 
-// 弹层是一次性视图，开关只在弹层关闭时改动，不做就地还原；卡片下是密集控制区，材质固定模糊以免文字叠加。
 %hook AWEListenFeedValueAdjustPopupView
 
 - (void)layoutSubviews {
@@ -20,7 +24,6 @@ static const CGFloat kDKListenPopupEdge = 8.0;
         if (!content) return;
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:self create:YES];
         if (store.syncing) return;
-        store.opacityKey = DKKeyListenFeedGlassOpacity;
         [store beginWithClear:NO style:UIUserInterfaceStyleDark];
         [store clearBackingOfView:content];
         // 原生用形状遮罩裁出顶部圆角，玻璃卡片不需要，而且上沿要越出内容区留出边距。

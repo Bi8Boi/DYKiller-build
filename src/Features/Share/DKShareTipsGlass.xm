@@ -1,5 +1,9 @@
-// DKShareTipsGlass.xm — 分享成功提示卡片（AWEIMBottomShareTipsView）的液态玻璃替换，共用分享面板材质设置。
-// 不接管头像；黑系文字按材质与系统深浅改色，彩色文字保持原生。
+//
+//  DKShareTipsGlass.xm
+//  分享成功提示液态玻璃：把「已私信给 xxx」那张白卡片换成系统液态玻璃。
+//  头像不接管；黑系文字按材质与系统深浅改色，彩色文字不动。
+//  与分享面板共用材质设置（DYKillerSharePanelGlass / DYKillerSharePanelGlassClear）。
+//
 
 #import "DouyinHeaders.h"
 #import "DKGlassFlexView.h"
@@ -44,17 +48,15 @@ static BOOL DKTipsColorOpaque(UIColor *color) {
 static UIUserInterfaceStyle DKTipsStyleForView(UIView *view) {
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
-    if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
 }
 
 static UIUserInterfaceStyle DKTipsOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return style;
+    return clear ? UIUserInterfaceStyleUnspecified : style;
 }
 
 static UIColor *DKTipsTint(BOOL clear, UIUserInterfaceStyle style) {
-    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
-                              DKPrefFraction(DKKeySharePanelGlassOpacity, 100));
+    return clear ? DKGlassTintForStyle(style) : nil;
 }
 
 static UIGlassEffect *DKTipsMakeEffect(BOOL clear, UIUserInterfaceStyle style)
@@ -84,7 +86,6 @@ static void DKTipsRunAnimation(BOOL animated, void (^changes)(void)) {
 static void DKTipsInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = DKTipsMakeEffect(clear, style);
-    glass.alpha = 1.0;
     objc_setAssociatedObject(glass, &kGlassClearKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
@@ -117,7 +118,6 @@ static void DKTipsApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAI
 
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
-        glass.alpha = 1.0;
         if (DKTipsGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -139,8 +139,8 @@ static void DKTipsObserveStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
     if (!scene || scene == gObservedScene) return;
     gObservedScene = scene;
     [scene registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
-                       withHandler:^(UIWindowScene *changed, __unused UITraitCollection *previous) {
-        DKTipsApplyStyle(changed.traitCollection.userInterfaceStyle, YES);
+                       withHandler:^(__unused UIWindowScene *changed, __unused UITraitCollection *previous) {
+        DKTipsApplyStyle(DKPluginInterfaceStyle(nil), YES);
     }];
 }
 
@@ -368,5 +368,13 @@ static void DKTipsSync(AWEIMBottomTipsContainerView *container) API_AVAILABLE(io
 
     if (DKGlassOSAvailable()) {
         %init(DKShareTipsGlassHooks);
+        [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
+                                                        object:nil
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(__unused NSNotification *note) {
+            if (@available(iOS 26.0, *)) {
+                DKTipsApplyStyle(DKPluginInterfaceStyle(nil), YES);
+            }
+        }];
     }
 }

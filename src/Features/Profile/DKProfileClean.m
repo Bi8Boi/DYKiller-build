@@ -1,4 +1,9 @@
-// DKProfileClean.m — 个人主页精简的诊断汇总。
+//
+//  DKProfileClean.m
+//  DYKiller
+//
+//  个人主页精简的诊断汇总。
+//
 
 #import "DKProfileClean.h"
 #import "DKKeys.h"

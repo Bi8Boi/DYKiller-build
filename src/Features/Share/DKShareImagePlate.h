@@ -1,4 +1,3 @@
-// DKShareImagePlate.h — 图片中性底板剥离接口。
 #ifndef DKShareImagePlate_h
 #define DKShareImagePlate_h
 

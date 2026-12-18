@@ -1,4 +1,10 @@
-// DKStoryProgressHooks.xm — 图片指示器 / 剧集分段条 AWEStoryProgressContainerView 的统一布局入口（清屏页与交互层互不重叠）。
+//
+//  DKStoryProgressHooks.xm
+//  DYKiller
+//
+//  图片指示器 / 剧集分段条 AWEStoryProgressContainerView 的统一布局入口：清屏页让位与图片指示器上移共用。
+//  两者作用于不同页面里的实例（清屏页 / 播放交互层），同一视图只由一方叠 transform。
+//
 
 #import "DouyinHeaders.h"
 #import "DKPlaybackOverlay.h"
@@ -20,3 +26,31 @@
 }
 
 %end
+
+// In the photo pager, changing the current segment can rebind collection
+// cells without another layout pass on their outer touch container.
+%group DKStorySegmentIndex
+%hook AWEStoryProgressSlideView
+- (void)setCurrentProgressIndex:(NSUInteger)index {
+    NSUInteger previous = self.currentProgressIndex;
+    %orig;
+    if (previous != index && self.window) DKStorySegmentDidBind(self);
+}
+%end
+%end
+
+%hook AWEStoryProgressCell
+- (void)didMoveToWindow {
+    %orig;
+    if (self.window) DKStorySegmentDidBind(self);
+}
+%end
+
+%ctor {
+    %init;
+    Class slide = NSClassFromString(@"AWEStoryProgressSlideView");
+    if ([slide instancesRespondToSelector:@selector(currentProgressIndex)] &&
+        [slide instancesRespondToSelector:@selector(setCurrentProgressIndex:)]) {
+        %init(DKStorySegmentIndex);
+    }
+}

@@ -1,4 +1,3 @@
-// DKNoteDetailGlassShared.h — 图文详情页顶栏/底栏玻璃共用的尺寸常量、命中登记与内容溢出接口。
 #pragma once
 
 #import <UIKit/UIKit.h>
@@ -20,18 +19,16 @@ extern const CGFloat kDKNoteNamePadding;
 
 BOOL DKNoteGlassEnabled(void);
 void DKNoteRefresh(void);
+UIUserInterfaceStyle DKNotePageStyle(UIView *bar);
+void DKNoteStyleGlass(UIVisualEffectView *glass, UIView *bar, CGFloat radius);
 void DKNoteSetGlassHits(UIView *bar, NSArray<DKNoteGlassHit *> *hits);
 UIView *DKNoteGlassTargetAtPoint(UIView *bar, CGPoint point);
 UIScrollView *DKNoteScrollerForBar(UIView *bar);
 void DKNoteSetContentOverflow(UIView *bar, BOOL overflow);
+void DKNoteRefreshNativeTopBars(void);
+void DKNoteRefreshNativeBottomBars(void);
 void DKNoteSetSegmentedOverflow(UIView *bar, BOOL enabled);
-// 原生顶栏最近一次同步读到的标题态标签；未同步过返回 nil。
-UILabel *DKNoteNativeTitleLabel(UIView *bar);
-// 单分页图文详情页的列表已吸顶；顶栏同步时据此淡出正文、让评论通铺到顶栏下。
-BOOL DKNoteSingleTabCollapsed(UIView *bar);
-void DKNoteResetSingleTab(UIView *bar);
-// 登记有标题态的顶栏类：单分页吸顶时切到标题态并显示该分页名称。
-void DKNoteEnableSingleTabTitle(Class barClass);
+void DKNoteInstallSegmentedOverflowHooks(void);
 
 #ifdef __cplusplus
 }

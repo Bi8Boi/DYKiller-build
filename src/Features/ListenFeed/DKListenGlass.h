@@ -1,4 +1,7 @@
-// DKListenGlass.h — 听抖音页液态玻璃的模块间接口：开关与材质入口、导航同步、裁剪与刷新。
+//
+//  DKListenGlass.h
+//  听抖音页液态玻璃的模块间接口。
+//
 
 #ifndef DKListenGlass_h
 #define DKListenGlass_h
@@ -13,11 +16,12 @@ static inline BOOL DKListenGlassOn(void) {
     return DKGlassOSAvailable() && DKPrefBool(DKKeyListenFeedGlass);
 }
 
-// 听抖音页的文字恒为白色，玻璃固定按深色配置。
+// 听抖音页：开启透明液态玻璃时跟随系统真实深浅色（浅色模式为无底色液态玻璃，深色模式为暗底液态玻璃）；常规磨砂保持深色适配白字。
 API_AVAILABLE(ios(26.0))
 static inline void DKListenGlassBegin(DKChatGlassStore *store) {
-    store.opacityKey = DKKeyListenFeedGlassOpacity;
-        [store beginWithClear:DKPrefBool(DKKeyListenFeedGlassClear) style:UIUserInterfaceStyleDark];
+    BOOL clear = DKPrefBool(DKKeyListenFeedGlassClear);
+    UIUserInterfaceStyle style = clear ? DKPluginInterfaceStyle(nil) : UIUserInterfaceStyleDark;
+    [store beginWithClear:clear style:style];
 }
 
 #ifdef __cplusplus

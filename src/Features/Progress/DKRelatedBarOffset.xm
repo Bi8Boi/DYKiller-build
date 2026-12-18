@@ -1,4 +1,4 @@
-// DKRelatedBarOffset.xm — 通过原生底部容器归属定位底部相关栏目，叠加 transform 上移，命中区域随栏目移动。
+// 通过原生底部容器归属定位栏目，叠加 transform，命中区域随栏目移动。
 #import "DKRelatedBarOffset.h"
 #import "DKProgressOffset.h"
 #import "DKPlaybackOverlay.h"
@@ -13,6 +13,15 @@
 static NSHashTable<UIView *> *gDKRelatedBarStacks;
 static char kDKRelatedBarOffsetOwnedKey;
 
+static void DKRelatedBarApplyLift(UIView *stack) {
+    CGFloat offset = DKAdjustValue(DKKeyRelatedBarOffset);
+    BOOL owned = objc_getAssociatedObject(stack, &kDKRelatedBarOffsetOwnedKey) != nil;
+    if (offset == 0 && !owned) return;
+    DKAdjustTransform(stack, CGAffineTransformMakeTranslation(0, -offset));
+    objc_setAssociatedObject(stack, &kDKRelatedBarOffsetOwnedKey, offset != 0 ? @YES : nil,
+                             OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 void DKRelatedBarOffsetApplyStack(UIView *stack) {
     AWEPlayInteractionViewController *controller = (id)DKPlayInteractionControllerForView(stack);
     BOOL target = controller && controller.bottomContainerView == stack && !DKPlaybackOverlayIsPureControl(stack);
@@ -26,22 +35,23 @@ void DKRelatedBarOffsetApplyStack(UIView *stack) {
     }
     if (!gDKRelatedBarStacks) gDKRelatedBarStacks = [NSHashTable weakObjectsHashTable];
     [gDKRelatedBarStacks addObject:stack];
-    CGFloat offset = DKAdjustValue(DKKeyRelatedBarOffset);
-    if (offset == 0 && !owned) return;
-    DKAdjustTransform(stack, CGAffineTransformMakeTranslation(0, -offset));
-    objc_setAssociatedObject(stack, &kDKRelatedBarOffsetOwnedKey, offset != 0 ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    DKRelatedBarApplyLift(stack);
 }
 
 static void DKRelatedBarOffsetRefresh(void) {
-    for (UIView *stack in gDKRelatedBarStacks.allObjects) DKRelatedBarOffsetApplyStack(stack);
+    for (UIView *stack in gDKRelatedBarStacks.allObjects) {
+        DKRelatedBarOffsetApplyStack(stack);
+        DKProgressOffsetStackDidLayout(stack);
+    }
 }
 
 NSString *DKRelatedBarOffsetStatus(void) {
     NSMutableString *text = [NSMutableString stringWithFormat:@"底部相关栏目上移=%ldpt 已见容器=%lu\n",
         (long)DKAdjustValue(DKKeyRelatedBarOffset), (unsigned long)gDKRelatedBarStacks.allObjects.count];
     for (UIView *stack in gDKRelatedBarStacks.allObjects) {
-        if (stack.window) [text appendFormat:@"  底部栏目 frame=%@ ty=%.1f\n",
-            NSStringFromCGRect([stack convertRect:stack.bounds toView:nil]), stack.transform.ty];
+        if (stack.window) [text appendFormat:@"  底部栏目 frame=%@ ty=%.1f 自动上移=%.2fpt\n",
+            NSStringFromCGRect([stack convertRect:stack.bounds toView:nil]), stack.transform.ty,
+            -DKAdjustDockTranslation(stack)];
     }
     return text;
 }

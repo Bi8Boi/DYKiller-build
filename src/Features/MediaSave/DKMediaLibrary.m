@@ -1,4 +1,3 @@
-// DKMediaLibrary.m — 相册写入、音频合成与系统分享面板。
 #import "DKMediaLibrary.h"
 #import "DKPrompt.h"
 #import <AVFoundation/AVFoundation.h>

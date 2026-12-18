@@ -1,5 +1,6 @@
-// DKMediaResolver.m — 把抖音的作品、评论与表情模型摊平成选址用的字典。
 #import "DKMediaResolver.h"
+#import "DKVideoQualityRuntime.h"
+#import "DKOriginalVideoService.h"
 
 id DKMediaValue(id object, NSString *key) {
     if (!object || !key.length) return nil;
@@ -18,47 +19,138 @@ static NSArray<NSString *> *DKStrings(id value) {
     return out;
 }
 
-static NSDictionary *DKURLModel(id model) {
+static NSDictionary *DKURLModelAllowEmpty(id model, BOOL allowEmptyURLs) {
     if (!model) return nil;
     NSArray<NSString *> *urls = DKStrings(DKMediaValue(model, @"originURLList"));
-    if (!urls.count) return nil;
+    if (!urls.count && !allowEmptyURLs) return nil;
     NSMutableDictionary *dict = [@{@"urls": urls} mutableCopy];
     id key = DKMediaValue(model, @"URLKey");
     if ([key isKindOfClass:NSString.class]) dict[@"key"] = key;
+    id uri = DKMediaValue(model, @"URI");
+    if ([uri isKindOfClass:NSString.class] && [uri length]) dict[@"uri"] = uri;
     id width = DKMediaValue(model, @"imageWidth"), height = DKMediaValue(model, @"imageHeight");
     if ([width isKindOfClass:NSNumber.class]) dict[@"w"] = width;
     if ([height isKindOfClass:NSNumber.class]) dict[@"h"] = height;
+    id bytes = DKMediaValue(model, @"sizeByte") ?: DKMediaValue(model, @"dataSize");
+    if ([bytes respondsToSelector:@selector(longLongValue)]) dict[@"bytes"] = @([bytes longLongValue]);
     return dict;
+}
+
+static NSDictionary *DKURLModel(id model) { return DKURLModelAllowEmpty(model, NO); }
+
+static NSNumber *DKMediaHDRValue(id value) {
+    if ([value isKindOfClass:NSNumber.class]) return @([value integerValue] > 0);
+    if (![value isKindOfClass:NSString.class]) return nil;
+    NSString *text = [value lowercaseString];
+    if ([text isEqualToString:@"0"] || [text isEqualToString:@"sdr"]) return @NO;
+    if ([text containsString:@"hdr"] || [text containsString:@"hlg"] || [text containsString:@"pq"] ||
+        [text containsString:@"dolby"] || text.integerValue > 0) return @YES;
+    return nil;
+}
+
+static NSDictionary *DKRawVideoAddress(id value, BOOL allowEmptyURLs) {
+    if (![value isKindOfClass:NSDictionary.class]) return nil;
+    NSDictionary *raw = value;
+    NSArray *urls = DKStrings(raw[@"url_list"] ?: raw[@"originURLList"]);
+    if (!urls.count && !allowEmptyURLs) return nil;
+    NSMutableDictionary *address = [@{@"urls": urls} mutableCopy];
+    NSDictionary *mapping = @{@"key": @[@"url_key", @"URLKey"], @"uri": @[@"uri", @"URI"],
+                              @"w": @[@"width", @"imageWidth"], @"h": @[@"height", @"imageHeight"],
+                              @"bytes": @[@"data_size", @"sizeByte"]};
+    for (NSString *target in mapping) {
+        for (NSString *source in mapping[target]) {
+            id field = raw[source];
+            if ([field isKindOfClass:NSString.class] || [field isKindOfClass:NSNumber.class]) { address[target] = field; break; }
+        }
+    }
+    return address;
 }
 
 static NSDictionary *DKVideo(id video) {
     if (!video) return nil;
+    // 读取媒体保存候选时绕过默认播放画质 Hook，确保拿到全部原始档位供编码筛选与回退。
+    DKVideoQualityBypassBegin();
     NSMutableDictionary *dict = [NSMutableDictionary dictionary];
     NSMutableArray *gears = [NSMutableArray array];
-    id models = DKMediaValue(video, @"bitrateModels");
-    for (id model in [models isKindOfClass:NSArray.class] ? models : @[]) {
-        NSDictionary *addr = DKURLModel(DKMediaValue(model, @"playAddr"));
-        if (!addr) continue;
-        NSMutableDictionary *gear = [@{@"addr": addr} mutableCopy];
+    NSMutableArray *models = [NSMutableArray array];
+    for (NSString *key in @[@"bitrateModels", @"manualBitrateModels"]) {
+        id list = DKMediaValue(video, key);
+        if ([list isKindOfClass:NSArray.class]) [models addObjectsFromArray:list];
+    }
+    for (id model in models) {
+        NSString *fmt = DKMediaValue(model, @"format");
+        BOOL separate = [fmt isKindOfClass:NSString.class] && [fmt caseInsensitiveCompare:@"dash"] == NSOrderedSame;
+        NSDictionary *addr = DKURLModelAllowEmpty(DKMediaValue(model, @"playAddr"), separate);
+        if (!addr && !separate) continue;
+        NSMutableDictionary *gear = [@{@"addr": addr ?: @{@"urls": @[]}} mutableCopy];
+        // DASH 可能是唯一的 4K/高帧率声明。保留作质量下限，由下载选址排除单轨流。
+        if ([fmt isKindOfClass:NSString.class]) gear[@"format"] = fmt.lowercaseString;
         id codec = DKMediaValue(model, @"isH265"), bitrate = DKMediaValue(model, @"bitrate"), name = DKMediaValue(model, @"gearName");
+        id fps = DKMediaValue(model, @"FPS") ?: DKMediaValue(model, @"fps");
+        id qtype = DKMediaValue(model, @"qualityType");
+        id hdr = DKMediaValue(model, @"HDRType") ?: DKMediaValue(model, @"hdrType");
         if (codec) gear[@"codec"] = codec;
         if (bitrate) gear[@"bitrate"] = bitrate;
         if ([name isKindOfClass:NSString.class]) gear[@"gear"] = name;
+        if (fps) gear[@"fps"] = fps;
+        if (qtype) gear[@"qtype"] = qtype;
+        NSNumber *hdrValue = DKMediaHDRValue(hdr);
+        if (hdrValue) gear[@"hdr"] = hdrValue;
+        [gears addObject:gear];
+    }
+    // 某些宿主版本仅在 raw data 中下发高档元数据，不能因 model getter 缺项而忽略。
+    id rawGears = DKMediaValue(video, @"bitrateRawData");
+    for (id value in [rawGears isKindOfClass:NSArray.class] ? rawGears : @[]) {
+        if (![value isKindOfClass:NSDictionary.class]) continue;
+        NSDictionary *raw = value;
+        BOOL separate = [raw[@"format"] isKindOfClass:NSString.class] && [raw[@"format"] caseInsensitiveCompare:@"dash"] == NSOrderedSame;
+        NSDictionary *addr = DKRawVideoAddress(raw[@"play_addr"] ?: raw[@"playAddr"], separate);
+        if (!addr && !separate) continue;
+        NSMutableDictionary *gear = [@{@"addr": addr ?: @{@"urls": @[]}} mutableCopy];
+        if ([raw[@"format"] isKindOfClass:NSString.class]) gear[@"format"] = [raw[@"format"] lowercaseString];
+        NSDictionary *mapping = @{@"codec": @[@"is_h265", @"isH265"], @"bitrate": @[@"bit_rate", @"bitrate"],
+                                  @"gear": @[@"gear_name", @"gearName"], @"fps": @[@"FPS", @"fps"],
+                                  @"qtype": @[@"quality_type", @"qualityType"]};
+        for (NSString *target in mapping) {
+            for (NSString *source in mapping[target]) {
+                id field = raw[source];
+                if ([field isKindOfClass:NSString.class] || [field isKindOfClass:NSNumber.class]) { gear[target] = field; break; }
+            }
+        }
+        if (!gear[@"codec"] && [raw[@"is_bytevc1"] boolValue]) gear[@"codec"] = @1;
+        NSNumber *hdr = DKMediaHDRValue(raw[@"HDR_type"] ?: raw[@"hdrType"]);
+        if (hdr) gear[@"hdr"] = hdr;
         [gears addObject:gear];
     }
     dict[@"bitrates"] = gears;
+    // 只记录宿主独立 DASH 模型是否存在；不猜测其 manifest/音视频私有字段。
+    dict[@"dashModelPresent"] = @(DKMediaValue(video, @"dashVideoModel") != nil);
     NSDictionary *h264 = DKURLModel(DKMediaValue(video, @"h264URL"));
     NSDictionary *play = DKURLModel(DKMediaValue(video, @"playURL"));
     NSDictionary *cover = DKURLModel(DKMediaValue(video, @"coverURL"));
     if (h264) dict[@"h264"] = h264;
     if (play) dict[@"play"] = play;
     if (cover) dict[@"cover"] = cover;
+    NSString *vid = DKVideoQualityExtractVideoIDFromAddrDict(play)
+        ?: DKVideoQualityExtractVideoIDFromAddrDict(h264);
+    if (!vid.length) {
+        for (NSDictionary *gear in gears) {
+            vid = DKVideoQualityExtractVideoIDFromAddrDict(gear[@"addr"]);
+            if (vid.length) break;
+        }
+    }
+    if (vid.length) dict[@"vid"] = vid;
+    DKVideoQualityBypassEnd();
     return dict;
 }
 
 NSDictionary *DKResolveAweme(id aweme) {
     if (!aweme) return @{};
     NSMutableDictionary *dict = [NSMutableDictionary dictionary];
+    NSString *awemeID = DKVideoQualityAwemeID(aweme);
+    if (awemeID.length) dict[@"awemeID"] = awemeID;
+    NSString *share = DKVideoQualityPublicShareURL(aweme);
+    if (share.length) dict[@"shareURL"] = share;
     id type = DKMediaValue(aweme, @"awemeType"), index = DKMediaValue(aweme, @"currentImageIndex");
     if (type) dict[@"type"] = type;
     if (index) dict[@"currentIndex"] = index;

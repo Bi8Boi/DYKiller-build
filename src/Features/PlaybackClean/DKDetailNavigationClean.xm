@@ -1,15 +1,17 @@
-// DKDetailNavigationClean.xm — 作品详情顶部返回与搜索的三档显隐，保留导航布局和原生评论开合行为。
+// 作品详情顶部返回与搜索的三档显隐；保留导航布局和原生评论开合行为。
 
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
 #import "DKSettings.h"
+#import "DKSmartClean.h"
+#import "DKSmartCleanPolicy.h"
 #import "DKUtils.h"
 #import "DKViewAdjust.h"
 #import <objc/runtime.h>
 
 static NSHashTable<UIView *> *gDKDetailNavigationViews;
 static char kDKDetailNavigationAppliedKey;
-static char kDKDetailNavigationDisabledKey;
+static char kDKDetailNavigationSmartHiddenKey;
 
 static BOOL DKDetailIsKind(id object, NSString *name) {
     Class cls = NSClassFromString(name);
@@ -46,7 +48,8 @@ static NSString *DKDetailNavigationKey(UIView *view) {
 static void DKDetailNavigationApply(UIView *view) {
     NSString *key = DKDetailNavigationKey(view);
     BOOL applied = objc_getAssociatedObject(view, &kDKDetailNavigationAppliedKey) != nil;
-    if (!key && !applied) return;
+    BOOL wasSmartHidden = objc_getAssociatedObject(view, &kDKDetailNavigationSmartHiddenKey) != nil;
+    if (!key && !applied && !wasSmartHidden) return;
     if (key) {
         if (!gDKDetailNavigationViews) gDKDetailNavigationViews = [NSHashTable weakObjectsHashTable];
         [gDKDetailNavigationViews addObject:view];
@@ -57,15 +60,36 @@ static void DKDetailNavigationApply(UIView *view) {
         objc_setAssociatedObject(view, &kDKDetailNavigationAppliedKey,
                                  mode == DKDisplayModeShow ? nil : @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    BOOL disabled = objc_getAssociatedObject(view, &kDKDetailNavigationDisabledKey) != nil;
-    if (mode == DKDisplayModeRemove) {
-        if (view.userInteractionEnabled) {
-            view.userInteractionEnabled = NO;
-            objc_setAssociatedObject(view, &kDKDetailNavigationDisabledKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    BOOL smartHide = NO;
+    BOOL halfScreenComment = DKDetailIsKind(view, @"AWESearchEntryHalfScreenElement");
+    if (view.window && [key isEqualToString:DKKeyDetailSearchMode]) {
+        DKSmartCleanRule rule = halfScreenComment
+            ? DKSmartCleanRuleForOwnedView(view, DKSmartCleanSceneComments, @"detail.search")
+            : DKSmartCleanRuleForView(view, @"detail.search");
+        smartHide = rule.visibility == DKSmartCleanVisibilityHide;
+    }
+    if (smartHide || wasSmartHidden) {
+        DKAdjustPresentationAlphaForOwner(view, @"feed.detail-navigation", smartHide ? 0.0 : 1.0);
+        if (smartHide != wasSmartHidden) {
+            objc_setAssociatedObject(view, &kDKDetailNavigationSmartHiddenKey, smartHide ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
-    } else if (disabled) {
-        view.userInteractionEnabled = YES;
-        objc_setAssociatedObject(view, &kDKDetailNavigationDisabledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    DKSmartCleanSetPassthroughForOwner(view, @"feed.detail-navigation", smartHide || mode == DKDisplayModeRemove);
+    if (view.window && [key isEqualToString:DKKeyDetailSearchMode]) {
+        BOOL alreadyHidden = view.isHidden || mode != DKDisplayModeShow;
+        DKSmartCleanScene reportScene = halfScreenComment ? DKSmartCleanSceneComments : DKSmartCleanSceneUnknown;
+        DKSmartCleanOutcomeKind outcome = DKSmartCleanOutcomeRestored;
+        if (smartHide) {
+            outcome = alreadyHidden ? DKSmartCleanOutcomeAlreadyHiddenByHostOrIndependent
+                                    : DKSmartCleanOutcomeHiddenBySmart;
+        } else if (!halfScreenComment && DKSmartCleanEnabled()
+                   && DKSmartCleanCurrentMode() == DKSmartCleanModeImmersive
+                   && DKSmartCleanComponentIsImmersiveCore(DKSmartCleanCurrentScene(), @"detail.search")
+                   && !DKSmartCleanIsImmersiveCoreActiveForView(view)) {
+            outcome = DKSmartCleanOutcomeDeferredByGuard;
+        }
+        DKSmartCleanReportOutcome(view, reportScene, @"detail.search", @"feed.detail-navigation",
+                                  outcome, NSStringFromClass(view.class), @"detail.search", @"");
     }
 }
 
@@ -111,6 +135,7 @@ static void DKDetailNavigationRefresh(void) {
 
 %ctor {
     %init;
+    DKSmartCleanRegisterRefresh(@"feed.detail-navigation", ^{ DKDetailNavigationRefresh(); });
     NSArray *modes = @[ @"显示", @"隐藏", @"移除" ];
     DKSettingsRegister(DKKeyDetailReturnMode, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeyDetailReturnMode, @"返回按钮", modes);

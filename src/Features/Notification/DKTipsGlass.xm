@@ -1,4 +1,4 @@
-// DKTipsGlass.xm — 收藏成功与取消收藏提示共用的玻璃底板，保留原生内容、按钮和展示时序。
+// 收藏成功与取消收藏提示共用的玻璃底板，保留原生内容、按钮和展示时序。
 #import "DouyinHeaders.h"
 #import "DKGlassFlexView.h"
 #import "DKGlassGuard.h"
@@ -17,7 +17,6 @@
 @property (nonatomic) CGFloat borderWidth;
 @property (nonatomic) CGFloat radius;
 @property (nonatomic) BOOL clear;
-@property (nonatomic) CGFloat opacity;
 @property (nonatomic) UIUserInterfaceStyle style;
 @end
 @implementation DKTipsGlassState
@@ -91,8 +90,6 @@ static void DKTipsGlassSync(UIView *host) API_AVAILABLE(ios(26.0)) {
         }];
     }
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(host);
-    if (style == UIUserInterfaceStyleUnspecified) style = host.traitCollection.userInterfaceStyle;
-    if (style == UIUserInterfaceStyleUnspecified) style = UIUserInterfaceStyleLight;
     BOOL clear = DKPrefBool(DKKeyTipsGlassClear);
     BOOL fresh = state == nil;
     if (fresh) {
@@ -130,19 +127,16 @@ static void DKTipsGlassSync(UIView *host) API_AVAILABLE(ios(26.0)) {
         state.glass.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:
             [UICornerRadius fixedRadius:radius]];
     }
-    CGFloat opacity = DKPrefFraction(DKKeyTipsGlassOpacity, 100);
-    if (fresh || state.clear != clear || state.style != style || state.opacity != opacity) {
+    if (fresh || state.clear != clear || state.style != style) {
         state.clear = clear;
         state.style = style;
-        state.opacity = opacity;
-        state.glass.overrideUserInterfaceStyle = style;
+        state.glass.overrideUserInterfaceStyle = clear ? UIUserInterfaceStyleUnspecified : style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
             clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-        effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style, opacity);
+        if (clear) effect.tintColor = DKGlassTintForStyle(style);
         effect.interactive = YES;
         state.glass.effect = effect;
     }
-    state.glass.alpha = 1.0;
     DKGlassApplyInkText(plate, clear, style);
     [CATransaction commit];
 }
@@ -202,11 +196,13 @@ static void DKTipsGlassRefresh(void) {
         return DKSettingsWithInfo(item,
             @"收藏成功与取消收藏提示的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后画面细节。保留提示中的原生操作按钮。");
     });
-    DKSettingsRegister(DKKeyTipsGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyTipsGlassOpacity, @"提示信息玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { DKTipsGlassRefresh(); });
-        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
-    });
     if (DKGlassOSAvailable()) {
         %init(DKTipsGlassHooks);
+        [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
+                                                        object:nil
+                                                         queue:NSOperationQueue.mainQueue
+                                                    usingBlock:^(__unused NSNotification *note) {
+            DKTipsGlassRefresh();
+        }];
     }
 }

@@ -4,9 +4,13 @@
 
 #include <math.h>
 
-// Keep symmetric breathing room above and below the track while staying
-// outside the Dock's tightened 6pt top touch margin and preventing high float.
-static const double DKProgressDockGap = 8.0;
+// Keep compact symmetric breathing room above and below the track while staying
+// outside the Dock's top touch margin and eliminating excessive caption-to-dock gaps.
+static const double DKProgressDockGap = 5.0;
+
+// Balanced breathing room above and below the video progress track on detail pages
+// (AWEAwemeDetailTableViewController) sitting above the bottom comment input bar.
+static const double DKDetailProgressGap = 8.0;
 
 // A vertical fade on the playback HUD must not drop its caption toward
 // the speed hint. Horizontal transitions and upward shifts keep their path.
@@ -14,9 +18,22 @@ static inline int DKProgressHoldCaptionOnFade(double x, double y, double alpha) 
     return fabs(x) <= 0.01 && y > 0.01 && alpha < 0.99;
 }
 
+// A paging cell is already moving with the table. Suppress the host's
+// short vertical HUD offset even on the fully opaque first/last frame.
+static inline int DKProgressHoldPagingHUD(double x, double y, int paging, int comments) {
+    return paging && !comments && fabs(x) <= 0.01 && fabs(y) > 0.01 && fabs(y) <= 20.0;
+}
+
 // A search detail HUD already ends above the native input bar.
 static inline double DKSearchAuthorBottom(double hudHeight, double rowHeight) {
     return fmin(hudHeight, rowHeight) - 2.0 * DKProgressDockGap - 3.0;
+}
+
+// Detail-page author card bottom baseline reserving symmetric DKDetailProgressGap
+// above and below the progress bar (3pt nominal track reserve keeps 2pt normal
+// and 4pt paused/scrubbing tracks evenly balanced without jumping).
+static inline double DKDetailAuthorBottom(double bottomAnchorTop) {
+    return bottomAnchorTop - 2.0 * DKDetailProgressGap - 3.0;
 }
 
 // The host may round its slider or revise its native inset after the first
@@ -136,17 +153,18 @@ typedef struct {
 // Automatic geometry reserves the same gap above and below the actual track.
 // User lifts are applied AFTER that geometry and remain independent: a user
 // can intentionally move just the progress line or just the related content.
-static inline DKProgressDockGeometry DKProgressDockSolve(
+static inline DKProgressDockGeometry DKProgressDockSolveWithGap(
     double nativeProgressBottom, double nativeProgressHeight, double dockTop,
-    double upperContentBottom, double explicitProgressLift, double relatedLift) {
+    double upperContentBottom, double explicitProgressLift, double relatedLift, double gap) {
     DKProgressDockGeometry out = {0};
     if (!isfinite(nativeProgressBottom) || !isfinite(nativeProgressHeight)
         || nativeProgressHeight <= 0.0 || !isfinite(dockTop)
         || !isfinite(explicitProgressLift) || !isfinite(relatedLift)
+        || !isfinite(gap) || gap < 0.0
         || (!isnan(upperContentBottom) && !isfinite(upperContentBottom))) return out;
 
-    double automaticBottom = dockTop - DKProgressDockGap;
-    double automaticUpperBottom = automaticBottom - nativeProgressHeight - DKProgressDockGap;
+    double automaticBottom = dockTop - gap;
+    double automaticUpperBottom = automaticBottom - nativeProgressHeight - gap;
     out.automaticProgressLift = nativeProgressBottom - automaticBottom;
     out.progressLift = out.automaticProgressLift + explicitProgressLift;
     out.progressBottom = automaticBottom - explicitProgressLift;
@@ -167,6 +185,22 @@ static inline DKProgressDockGeometry DKProgressDockSolve(
     }
     out.valid = 1;
     return out;
+}
+
+static inline DKProgressDockGeometry DKProgressDockSolve(
+    double nativeProgressBottom, double nativeProgressHeight, double dockTop,
+    double upperContentBottom, double explicitProgressLift, double relatedLift) {
+    return DKProgressDockSolveWithGap(nativeProgressBottom, nativeProgressHeight, dockTop,
+                                      upperContentBottom, explicitProgressLift, relatedLift,
+                                      DKProgressDockGap);
+}
+
+static inline DKProgressDockGeometry DKDetailProgressSolve(
+    double nativeProgressBottom, double nativeProgressHeight, double bottomAnchorTop,
+    double upperContentBottom, double explicitProgressLift, double relatedLift) {
+    return DKProgressDockSolveWithGap(nativeProgressBottom, nativeProgressHeight, bottomAnchorTop,
+                                      upperContentBottom, explicitProgressLift, relatedLift,
+                                      DKDetailProgressGap);
 }
 
 

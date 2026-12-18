@@ -1,5 +1,3 @@
-// DKNoteSegmentedOverflow.xm — 分页吸顶时让正文与评论列表在顶栏玻璃下方继续滚动（关闭裁剪并抬高层级）。
-#import "DKGlassGuard.h"
 #import "DKNoteDetailGlassShared.h"
 #import "DKViewAdjust.h"
 
@@ -126,8 +124,7 @@ void DKNoteSetSegmentedOverflow(UIView *bar, BOOL enabled) {
 %end
 %end
 
-%ctor {
-    if (!DKGlassOSAvailable()) return;
+void DKNoteInstallSegmentedOverflowHooks(void) {
     Class pager = objc_getClass("AWETabListTabContainerScrollView");
     Class holder = objc_getClass("AWETabListInnerViewHolder");
     if (pager && class_getInstanceMethod(UICollectionView.class, @selector(_visibleBounds))
