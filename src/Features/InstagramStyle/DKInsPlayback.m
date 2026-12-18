@@ -509,6 +509,7 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
     [self.alternateTimer invalidate];
     self.alternateTimer = nil;
     if (self.window) {
+        [self setNeedsLayout];
         __weak __typeof(self) weakSelf = self;
         self.alternateTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES
             block:^(__unused NSTimer *timer) { [weakSelf alternateMoreMusicSlot]; }];
@@ -799,9 +800,19 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
     UIViewController *vc = self.interactionVC;
     if ([vc respondsToSelector:@selector(rightContainerView)]) {
         UIView *right = [(AWEPlayInteractionViewController *)vc rightContainerView];
-        if (right && right.superview) {
-            CGRect frame = [right.superview convertRect:right.frame toView:self];
-            if (CGRectGetHeight(frame) > 40) anchorBottom = CGRectGetMaxY(frame);
+        if (right && right.superview && vc.viewIfLoaded) {
+            // 锚点必须在交互层本地坐标里算：convertRect:toView:self 在
+            // overlay 尚未入层级/ cell 在屏外时走窗口坐标，cell 的滚动
+            // 偏移会把底边拉到屏幕上半部（实机右侧栏飘到右上、评论键
+            // 被顶栏遮住正是这个）。先转到 vc.view 本地，再减 overlay
+            // 在 vc.view 中的原点，与滚动位置无关。
+            CGRect frame = [right.superview convertRect:right.frame
+                                                 toView:vc.viewIfLoaded];
+            CGFloat bottom = CGRectGetMaxY(frame) - CGRectGetMinY(self.frame);
+            if (CGRectGetHeight(frame) > 40 && bottom > height * 0.5 &&
+                bottom <= height + 1) {
+                anchorBottom = bottom;
+            }
         }
     }
 
@@ -962,7 +973,32 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
         }
         default: {
             UIView *row = [self nativeRowForKind:button.kind];
-            if (row && !DKInsInvokeNativeTapOnView(row)) {
+            // AWEFeedVideoButton 的点击是 block 驱动（touchUpInsideBlock /
+            // _onTouchUpInside，调试包类头证据），没有注册 target 时
+            // sendActions 静默无反应——收藏/分享无效正是这个。优先直接
+            // 调原生按钮的 _onTouchUpInside，祖先 hidden 不影响它。
+            BOOL fired = NO;
+            NSMutableArray<UIView *> *scan =
+                row ? [NSMutableArray arrayWithObject:row] : nil;
+            while (scan.count && !fired) {
+                UIView *view = scan.firstObject;
+                [scan removeObjectAtIndex:0];
+                if ([view isKindOfClass:NSClassFromString(@"AWEFeedVideoButton")] &&
+                    [view respondsToSelector:NSSelectorFromString(@"_onTouchUpInside")]) {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+                    [view performSelector:NSSelectorFromString(@"_onTouchUpInside")];
+#pragma clang diagnostic pop
+                    fired = YES;
+                    break;
+                }
+                [scan addObjectsFromArray:view.subviews];
+            }
+            if (DKPrefBool(DKKeyInsMoreMenuDebug)) {
+                NSLog(@"[DKInsPlayback] tap kind=%ld row=%@ fired=%d",
+                      (long)button.kind, row, fired);
+            }
+            if (row && !fired && !DKInsInvokeNativeTapOnView(row)) {
                 // 桥接只查一层子视图；原生按钮可能再深一层，递归兜底。
                 NSMutableArray<UIView *> *queue =
                     [NSMutableArray arrayWithArray:row.subviews];
