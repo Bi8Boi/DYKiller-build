@@ -10,6 +10,7 @@
 #import "DKInstagramStyle.h"
 #import "DKKeys.h"
 #import "DKUtils.h"
+#import "DKInsPlayback.h"
 
 DKFeedStyleMode DKFeedStyleCurrentMode(void) {
     return DKPrefInteger(DKKeyFeedStyleMode) == DKFeedStyleModeInstagram
@@ -34,12 +35,13 @@ void DKInstagramStyleRefresh(void) {
         return;
     }
     DKInstagramProfileRefresh();
+    DKInsPlaybackRefreshAll();
 }
 
 NSString *DKInstagramStyleStatus(void) {
-    return [NSString stringWithFormat:@"风格=%@ · INS主页=%d（播放页模块已移除）",
+    return [NSString stringWithFormat:@"风格=%@ · INS主页=%d · INS播放页=%d",
         DKInstagramStyleEnabled() ? @"Instagram风" : @"原生",
-        DKInstagramProfileUIActive()];
+        DKInstagramProfileUIActive(), DKInsPlaybackActive()];
 }
 
 #pragma mark - 已移除播放页模块：恒关判定与空刷新
@@ -49,27 +51,27 @@ BOOL DKInstagramMovesPublishToTopLeft(void) { return NO; }
 BOOL DKInstagramHidesTopSearch(void) { return NO; }
 BOOL DKInstagramTopBarAutoHideActive(void) { return NO; }
 BOOL DKInstagramVideoFullscreenActive(void) { return NO; }
-BOOL DKInstagramBottomBlurMaskActive(void) { return NO; }
+BOOL DKInstagramBottomBlurMaskActive(void) { return DKInsPlaybackBottomBlurActive(); }
 DKInsDockBackdropMode DKInstagramDockBackdropMode(void) { return DKInsDockBackdropDefault; }
 BOOL DKInstagramDockNoBackdropActive(void) { return NO; }
-BOOL DKInstagramShowsCommentGrabber(void) { return NO; }
-BOOL DKInstagramRightIconsActive(void) { return NO; }
-BOOL DKInstagramShowsRightLike(void) { return NO; }
-BOOL DKInstagramShowsRightComment(void) { return NO; }
-BOOL DKInstagramShowsRightRepost(void) { return NO; }
-BOOL DKInstagramShowsRightShare(void) { return NO; }
-BOOL DKInstagramShowsRightFavorite(void) { return NO; }
-BOOL DKInstagramShowsRightMore(void) { return NO; }
-BOOL DKInstagramCleansRightAvatarMusic(void) { return NO; }
-BOOL DKInstagramAuthorOverlayActive(void) { return NO; }
-BOOL DKInstagramShowsFollowButton(void) { return NO; }
+BOOL DKInstagramShowsCommentGrabber(void) { return DKInsPlaybackCommentSheetActive() && !DKPrefBool(DKKeyInsCommentGrabber); }
+BOOL DKInstagramRightIconsActive(void) { return DKInsPlaybackRightRailActive(); }
+BOOL DKInstagramShowsRightLike(void) { return DKInsPlaybackRightRailActive() && !DKPrefBool(DKKeyInsBtnLike); }
+BOOL DKInstagramShowsRightComment(void) { return DKInsPlaybackRightRailActive() && !DKPrefBool(DKKeyInsBtnComment); }
+BOOL DKInstagramShowsRightRepost(void) { return DKInsPlaybackRightRailActive() && !DKPrefBool(DKKeyInsPlaybackRepost); }
+BOOL DKInstagramShowsRightShare(void) { return DKInsPlaybackRightRailActive() && !DKPrefBool(DKKeyInsBtnShare); }
+BOOL DKInstagramShowsRightFavorite(void) { return DKInsPlaybackRightRailActive() && !DKPrefBool(DKKeyInsBtnFavorite); }
+BOOL DKInstagramShowsRightMore(void) { return DKInsPlaybackRightRailActive() && !DKPrefBool(DKKeyInsBtnMore); }
+BOOL DKInstagramCleansRightAvatarMusic(void) { return DKInsPlaybackRightRailActive() && !DKPrefBool(DKKeyInsRightCleanAvatarMusic); }
+BOOL DKInstagramAuthorOverlayActive(void) { return DKInsPlaybackAuthorActive(); }
+BOOL DKInstagramShowsFollowButton(void) { return DKInsPlaybackAuthorActive() && !DKPrefBool(DKKeyInsShowFollowButton); }
 BOOL DKInstagramShowsRelatedBar(void) { return YES; }
 BOOL DKInstagramBottomDockActive(void) { return NO; }
-BOOL DKInstagramPlayerControlsActive(void) { return NO; }
+BOOL DKInstagramPlayerControlsActive(void) { return DKInsPlaybackToggleActive(); }
 BOOL DKInstagramHomeFeedActive(void) { return NO; }
 DKInsHomeTabTarget DKInstagramHomeTabTarget(void) { return DKInsHomeTabTargetDefault; }
 BOOL DKInstagramMessagesUIActive(void) { return NO; }
-BOOL DKInstagramLikeAnimationActive(void) { return NO; }
+BOOL DKInstagramLikeAnimationActive(void) { return DKInsPlaybackLikeAnimActive(); }
 BOOL DKPlayerMuteButtonEnabled(void) { return NO; }
 BOOL DKPlayerMuteRememberEnabled(void) { return NO; }
 
@@ -97,12 +99,12 @@ void DKInstagramVideoLayoutRefresh(void) {}
 void DKInstagramTopBarSyncHDR(void) {}
 CGFloat DKInstagramSceneHDRExposureForInteractionVC(UIViewController *interactionVC) { return 1.0; }
 CGFloat DKInstagramCurrentGlobalHDRExposure(void) { return 1.0; }
-void DKInstagramRightRailRefresh(void) {}
-void DKInstagramAuthorOverlayRefresh(void) {}
+void DKInstagramRightRailRefresh(void) { DKInsPlaybackRefreshAll(); }
+void DKInstagramAuthorOverlayRefresh(void) { DKInsPlaybackRefreshAll(); }
 void DKInstagramAuthorPublishInfoRefresh(void) {}
 void DKInstagramAuthorSyncLayoutForPage(UIViewController *page) {}
 void DKInstagramAuthorSyncLayoutForPageWithDockTop(UIViewController *page, CGFloat dockTop) {}
 CGFloat DKInstagramAuthorSyncLiveDockTopForPage(UIViewController *page, CGFloat dockTop) { return dockTop; }
 void DKInstagramAuthorEnsurePopulatedForPage(UIViewController *page) {}
 CGFloat DKInstagramAuthorTargetAvatarTopForPage(UIViewController *page, CGFloat dockTop) { return 0; }
-void DKInstagramPlayerControlsRefresh(void) {}
+void DKInstagramPlayerControlsRefresh(void) { DKInsPlaybackRefreshAll(); }

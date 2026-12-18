@@ -561,7 +561,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
     ]);
 
     DKSettingsPage *insStyle = DKNotedPage(@"Instagram 风格", @"ic_magic_outlined_20", nil,
-                        @"选择「Instagram风」仅将个人主页与作者主页切换为 Instagram 风格（提纯自 DYe，播放页保持原生）；下方各项默认全部开启，可按需单独关闭。切回「原生」后立即还原。", @[
+                        @"选择「Instagram风」将个人主页、作者主页与播放页切换为 Instagram 风格；下方各项默认开启，可按需单独关闭。切回「原生」后立即还原，播放页分享/更多面板与底栏始终保持原生。", @[
                 DKSection(@"界面风格", @[
                     DKRow(DKKeyFeedStyleMode, @"ic_magic_outlined_20"),
                     DKRow(DKKeyForceGlobalDarkMode, @"ic_magic_outlined_20"),
@@ -577,6 +577,34 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyInsProfileFollowBtnColor, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsMoreMenuStyle, @"ic_rectangleportraitmagic_outlined_20"),
                     DKRow(DKKeyInsProfileInfoPopoverStyle, @"ic_rectangleportraitmagic_outlined_20"),
+                ]),
+                DKSectionWithFooter(@"Instagram 播放页", @"仅在上方选择「Instagram风」后生效。右侧栏元素可逐个隐藏；更多按钮与音乐封面约 2 秒交替；双指点按播放页可切换清屏。", @[
+                    DKRow(DKKeyInsPlaybackUI, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsRightIcons, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsBtnLike, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsBtnComment, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlaybackRepost, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsBtnShare, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsBtnFavorite, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsBtnMore, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlaybackMusicSquare, @"ic_quaver_outlined_20"),
+                    DKRow(DKKeyInsRightCleanAvatarMusic, @"ic_personcircleclean_outlined_20"),
+                    DKRow(DKKeyInsAuthorOverlay, @"ic_personcircleclean_outlined_20"),
+                    DKRow(DKKeyInsShowFollowButton, @"ic_userplus_outlined_20"),
+                    DKRow(DKKeyInsBottomBlurMask, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlayerControls, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsLikeAnimation, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlaybackHideNativeLikeFX, @"ic_eyeslash_outlined_20"),
+                    DKRow(DKKeyInsPlaybackProgress, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlaybackSpeedGlass, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlaybackCommentSheet, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsCommentGrabber, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlaybackLongPressGlass, @"ic_magic_outlined_20"),
+                    DKRow(DKKeyInsPlaybackCleanScreen, @"ic_eyeslash_outlined_20"),
+                    DKRow(DKKeyInsRightStackScale, @"ic_fullscreen_outlined_16"),
+                    DKRow(DKKeyInsRightStackSpacing, @"ic_fullscreen_outlined_16"),
+                    DKRow(DKKeyInsRightStackOffsetX, @"ic_fullscreen_outlined_16"),
+                    DKRow(DKKeyInsRightStackAlpha, @"ic_magic_outlined_20"),
                 ]),
             ]);
 

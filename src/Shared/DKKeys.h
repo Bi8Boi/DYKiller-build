@@ -596,6 +596,22 @@ static NSString *const DKKeyInsTopBarAutoHide = @"DYKillerInsDisableTopBarAutoHi
 static NSString *const DKKeyInsTopBarLayout = @"DYKillerInsDisableTopBarLayout";
 static NSString *const DKKeyInsTopLeftPublish = @"DYKillerInsDisableTopLeftPublish";
 static NSString *const DKKeyInsVideoFullscreen = @"DYKillerInsDisableVideoFullscreen";
+// Instagram 播放页（test2）：子开关均为反转存储（Disable 前缀，默认开启），
+// 仅在「Instagram风」下生效；清屏为普通开关默认关。
+static NSString *const DKKeyInsPlaybackUI = @"DYKillerInsDisablePlaybackUI";
+static NSString *const DKKeyInsPlaybackRepost = @"DYKillerInsDisablePlaybackRepost";
+static NSString *const DKKeyInsPlaybackProgress = @"DYKillerInsDisablePlaybackProgress";
+static NSString *const DKKeyInsPlaybackSpeedGlass = @"DYKillerInsDisablePlaybackSpeedGlass";
+static NSString *const DKKeyInsPlaybackLongPressGlass = @"DYKillerInsDisablePlaybackLongPressGlass";
+static NSString *const DKKeyInsPlaybackCommentSheet = @"DYKillerInsDisablePlaybackCommentSheet";
+static NSString *const DKKeyInsPlaybackMusicSquare = @"DYKillerInsDisablePlaybackMusicSquare";
+static NSString *const DKKeyInsPlaybackCleanScreen = @"DYKillerInsPlaybackCleanScreen";
+static NSString *const DKKeyInsPlaybackHideNativeLikeFX = @"DYKillerInsDisablePlaybackHideNativeLikeFX";
+// 右侧栏微调（百分比滑杆）：缩放 / 间距 / 横移 / 不透明度，未写入时取默认值。
+static NSString *const DKKeyInsRightStackScale = @"DYKillerInsRightStackScale";
+static NSString *const DKKeyInsRightStackSpacing = @"DYKillerInsRightStackSpacing";
+static NSString *const DKKeyInsRightStackOffsetX = @"DYKillerInsRightStackOffsetX";
+static NSString *const DKKeyInsRightStackAlpha = @"DYKillerInsRightStackAlpha";
 static NSString *const DKKeyLeftSwipeProfileDefaultWorks = @"DYKillerLeftSwipeProfileDefaultWorks";
 static NSString *const DKKeyPlayerMuteButtonEnabled = @"DYKillerDisablePlayerMuteButton";
 static NSString *const DKKeyPlayerMuteRemember = @"DYKillerPlayerMuteRemember";
