@@ -1,9 +1,23 @@
-// DKChatGlassStore.h — 聊天页玻璃槽位仓库：声明式同步玻璃、被清的底色与 mask，并可完整还原。
+//
+//  DKChatGlassStore.h
+//  DYKiller
+//
+//  聊天页玻璃的槽位仓库：每个宿主对象一份，
+//  记下本模块建的玻璃、清掉的原生底色与阴影、挂上的 mask。每轮同步在 begin / end 之间声明“本轮需要什么”，
+//  end 时撤掉没再声明的部分并还原原生值。玻璃的材质只由本仓库写入，外部 setEffect: 不生效。
+//
 
 #ifndef DKChatGlassStore_h
 #define DKChatGlassStore_h
 
 #import <UIKit/UIKit.h>
+#import "DKGlassFlexView.h"
+
+// 仓库建的玻璃，材质只经 applyEffect: 写入。
+// 抖音在输入区主题重载与 didAddSubview: 时会对子树里的 effect view 调 setEffect: 重设材质，这类写入不生效。
+@interface DKChatGlassView : DKGlassFlexView
+- (void)applyEffect:(UIVisualEffect *)effect;
+@end
 
 /// 玻璃的四角形状。
 typedef NS_ENUM(NSInteger, DKChatGlassShape) {
@@ -19,9 +33,6 @@ API_AVAILABLE(ios(26.0))
 
 /// 还原并移除宿主上的仓库。
 + (void)removeStoreForOwner:(id)owner;
-
-/// 透明度偏好 key（0–100，未写入按 100）；begin 前设置，玻璃 alpha 随之。
-@property (nonatomic, copy) NSString *opacityKey;
 
 /// 处于 begin / end 之间；本模块写视图引发的宿主回调据此跳过重入。
 @property (nonatomic, readonly) BOOL syncing;
@@ -67,9 +78,7 @@ API_AVAILABLE(ios(26.0))
 /// 在动画轮次将玻璃移向指定矩形，同时撤去材质，动画结束后移除。
 - (void)retireGlassFor:(UIView *)source toFrame:(CGRect)frame;
 
-/// 声明一块由约束定位的玻璃：挂在 carrier 最底层，之后随宿主布局与动画同步移动。
-/// constraints 在 glass 已挂到 carrier 后调用，只在约束尚未生效时激活。
-/// 约束涉及的视图必须已在同一层级内。
+/// 声明一块由约束定位的玻璃：挂在 carrier 最底层，constraints 在 glass 已挂到 carrier 后调用，只在约束尚未生效时激活，之后随宿主布局与动画同步移动。约束涉及的视图必须已在同一层级内。
 - (UIVisualEffectView *)pinGlassFor:(UIView *)source
                                  in:(UIView *)carrier
                               shape:(DKChatGlassShape)shape

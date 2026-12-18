@@ -1,7 +1,17 @@
-// DKDebugExport.m — 不可变采集结果的序列化、类元数据导出与 ZIP 打包。
-
+//
+//  DKDebugExport.m
+//  DYKiller
+//
+//  只处理不可变采集结果的序列化、类元数据导出与 ZIP 打包。
+//
+//  两条硬规矩：
+//  · 收集到的文件数有上限，超了就截断并在 manifest 标记，不把失败留给打包那一步。
+//  · 打包失败时保留工作目录并把路径回传，错误信息里带上 underlying —— 唯一能
+//    解释失败原因的东西不能跟着失败一起消失。
+//
 
 #import "DKDebugExport.h"
+#import "DKDebugSession.h"
 #import "DKAudioProbe.h"
 #import "DKClassDump.h"
 #import "DKKeys.h"
@@ -11,7 +21,8 @@ NSString *const DKDebugExportWorkingDirectoryKey = @"DKDebugExportWorkingDirecto
 
 static NSString *const DKExportErrorDomain = @"com.dykiller.debug-export";
 
-// 单个导出包的文件数上限：页面导出约 200 个、音频导出约 15 个，这道闸门防止写出失控的循环。
+// 单个导出包的文件数上限。页面导出约 200 个、音频导出约 15 个，
+// 这道闸门只用来防止将来某处再写出失控的循环。
 static const NSUInteger kDKMaxExportFiles = 8000;
 
 @implementation DKDebugExportResult
@@ -19,7 +30,8 @@ static const NSUInteger kDKMaxExportFiles = 8000;
 
 #pragma mark - 写入汇集器
 
-// 把文件清单、错误清单、关键失败标记与截断计数收在一起，免得每个写入函数都拖着四个 out 参数。
+// 把「文件清单 + 错误清单 + 关键失败标记 + 截断计数」收在一起，
+// 免得每个写入函数都拖着四个 out 参数。
 @interface DKExportSink : NSObject
 @property (nonatomic, copy) NSString *rootDir;
 @property (nonatomic, strong) NSMutableArray<NSString *> *files;
@@ -113,21 +125,25 @@ static BOOL DKWriteData(DKExportSink *sink, NSString *relativePath, NSData *data
 }
 
 static BOOL DKWriteString(DKExportSink *sink, NSString *relativePath, NSString *string, BOOL critical) {
-    return DKWriteData(sink, relativePath, [(string ?: @"") dataUsingEncoding:NSUTF8StringEncoding], critical);
+    @autoreleasepool {
+        return DKWriteData(sink, relativePath, [(string ?: @"") dataUsingEncoding:NSUTF8StringEncoding], critical);
+    }
 }
 
 static BOOL DKWriteJSON(DKExportSink *sink, NSString *relativePath, id object, BOOL critical) {
-    NSError *jsonError = nil;
-    NSData *data = [NSJSONSerialization dataWithJSONObject:object ?: @{}
-                                                   options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys
-                                                     error:&jsonError];
-    if (!data) {
-        DKRecordError(sink, relativePath, @"json",
-                      jsonError ?: DKMakeExportError(11, @"JSON 序列化失败", nil), critical);
-        if (critical) sink.criticalFailed = YES;
-        return NO;
+    @autoreleasepool {
+        NSError *jsonError = nil;
+        NSData *data = [NSJSONSerialization dataWithJSONObject:object ?: @{}
+                                                       options:NSJSONWritingPrettyPrinted | NSJSONWritingSortedKeys
+                                                         error:&jsonError];
+        if (!data) {
+            DKRecordError(sink, relativePath, @"json",
+                          jsonError ?: DKMakeExportError(11, @"JSON 序列化失败", nil), critical);
+            if (critical) sink.criticalFailed = YES;
+            return NO;
+        }
+        return DKWriteData(sink, relativePath, data, critical);
     }
-    return DKWriteData(sink, relativePath, data, critical);
 }
 
 static NSString *DKModeName(DKDebugExportMode mode) {
@@ -138,9 +154,9 @@ static NSString *DKModeName(DKDebugExportMode mode) {
 
 static NSString *DKReadme(DKDebugExportContext *context, DKDebugExportMode mode) {
     NSMutableString *text = [NSMutableString string];
-    [text appendString:@"DYKiller Debug Export\n"];
+    [text appendString:@"Dye Debug Export\n"];
     [text appendFormat:@"Generated: %@\n", context.metadata[@"generatedAt"] ?: @""];
-    [text appendFormat:@"DYKiller: %@\n", DK_VERSION];
+    [text appendFormat:@"Dye: %@\n", DK_VERSION];
     [text appendFormat:@"Bundle: %@\n", context.metadata[@"bundleIdentifier"] ?: @""];
     [text appendFormat:@"App: %@ %@ (%@)\n",
      context.metadata[@"bundleName"] ?: @"", context.metadata[@"appVersion"] ?: @"",
@@ -148,6 +164,7 @@ static NSString *DKReadme(DKDebugExportContext *context, DKDebugExportMode mode)
     [text appendFormat:@"System: %@ %@\n", context.metadata[@"systemName"] ?: @"",
      context.metadata[@"systemVersion"] ?: @""];
     [text appendFormat:@"Mode: %@\n\n", DKModeName(mode)];
+    [text appendString:@"diagnostics/crash-session.json 包含最近会话和系统提供的崩溃报告。前台会话缺少结束回调时只标记为中断，原因需由系统报告确认。\n\n"];
 
     if (mode == DKDebugExportModeAudio) {
         DKAudioProbeCapture *capture = context.audioCapture;
@@ -213,8 +230,8 @@ static void DKWriteAudioFiles(DKExportSink *sink,
                               DKAudioProbeCapture *capture,
                               void (^progress)(NSString *text)) {
     if (progress) progress(@"写入音频采集结果...");
-    // 这九项是音频导出的全部意义所在：任何一项写不出去都必须让导出失败，
-    // 不能交出一个看起来成功、其实缺内容的包。
+    // 这九项是音频导出的全部意义所在，任何一项写不出去都该让导出失败，
+    // 而不是交出一个看起来成功、其实缺内容的包。
     DKWriteString(sink, @"probe/audio-summary.txt", capture.summaryText, YES);
     DKWriteJSON(sink, @"audio/session.json", capture.sessionJSON ?: @{}, YES);
     DKWriteJSON(sink, @"audio/backends.json", capture.backendsJSON ?: @[], YES);
@@ -247,7 +264,7 @@ DKDebugExportResult *DKDebugCreateExport(DKDebugExportContext *context,
 
     NSString *state = mode == DKDebugExportModeAudio ? (context.audioCapture.declaredState ?: @"unknown") : @"";
     NSString *suffix = state.length ? [NSString stringWithFormat:@"-%@", DKSafeFileName(state)] : @"";
-    NSString *rootName = [NSString stringWithFormat:@"DYKiller-Debug-%@%@-%@-%lld",
+    NSString *rootName = [NSString stringWithFormat:@"Dye-Debug-%@%@-%@-%lld",
                           DKModeName(mode), suffix, NSBundle.mainBundle.bundleIdentifier ?: @"Aweme",
                           (long long)NSDate.date.timeIntervalSince1970];
     NSString *temporary = NSTemporaryDirectory();
@@ -267,6 +284,7 @@ DKDebugExportResult *DKDebugCreateExport(DKDebugExportContext *context,
     DKWriteString(sink, @"README.txt", DKReadme(context, mode), mode == DKDebugExportModeAudio);
     DKWriteData(sink, @"ui/screenshot.png", context.screenshotPNG, NO);
     DKWriteString(sink, @"probe/tabbar.txt", context.probeText, NO);
+    DKWriteJSON(sink, @"diagnostics/crash-session.json", DKDebugSessionSnapshot(), NO);
 
     if (mode == DKDebugExportModeAudio) {
         DKWriteAudioFiles(sink, context.audioCapture, progress);
@@ -277,6 +295,7 @@ DKDebugExportResult *DKDebugCreateExport(DKDebugExportContext *context,
     NSDictionary *manifest = @{
         @"schemaVersion": mode == DKDebugExportModeAudio ? @"dykiller.audio-probe.v2" : @"dykiller.debug.v2",
         @"mode": DKModeName(mode),
+        @"pluginName": @"Dye",
         @"dykillerVersion": DK_VERSION,
         @"device": context.metadata ?: @{},
         @"declaredState": context.audioCapture.declaredState ?: @"not-applicable",

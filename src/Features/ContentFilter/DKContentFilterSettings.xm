@@ -1,4 +1,4 @@
-// DKContentFilterSettings.xm — 内容过滤开关、特殊卡类别与精确整数阈值输入。
+// 内容过滤开关、特殊卡类别与精确整数阈值输入。
 #import "DKContentFilter.h"
 #import "DKKeys.h"
 #import "DKSettings.h"
@@ -56,6 +56,7 @@ static AWESettingItemModel *DKFilterThresholdItem(void) {
         objc_setAssociatedObject(alert, &kDKFilterNumberInputKey, input, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [alert.textFields.firstObject addTarget:input action:@selector(changed:) forControlEvents:UIControlEventEditingChanged];
         [input changed:alert.textFields.firstObject];
+        DKSettingsApplyAppearance(alert, presenter);
         [presenter presentViewController:alert animated:YES completion:nil];
     });
     DKSettingsWithValues(threshold, @[ [DKSettingsValue integerWithKey:DKKeyMinimumLikes minimum:0 maximum:LLONG_MAX] ],

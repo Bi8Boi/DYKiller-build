@@ -1,4 +1,7 @@
-// DKDebugInspector.h — 全局扳手浮层的安装与刷新入口。
+//
+//  DKDebugInspector.h
+//  DYKiller
+//
 
 #ifndef DKDebugInspector_h
 #define DKDebugInspector_h
@@ -9,8 +12,8 @@
 extern "C" {
 #endif
 
-void DKDebugInspectorInstall(void);
 void DKDebugInspectorRefreshOverlay(void);
+void DKDebugInspectorUpdateWrench(void);
 
 #ifdef __cplusplus
 }

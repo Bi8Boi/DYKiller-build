@@ -1,4 +1,7 @@
-// DKChatGlassStore.m — 聊天页玻璃槽位仓库实现：接管底色、材质、阴影与 mask，按轮次声明同步并完整还原。
+//
+//  DKChatGlassStore.m
+//  DYKiller
+//
 
 #import "DKChatGlassStore.h"
 #import "DKGlassFlexView.h"
@@ -32,11 +35,6 @@ static char kDKChatGlassStoreKey;
 @implementation DKChatGlassShadowBacking
 @end
 
-// 仓库建的玻璃，材质只经 applyEffect: 写入。
-// 抖音在输入区主题重载与 didAddSubview: 时会对子树里的 effect view 调 setEffect: 重设材质，这类写入不生效。
-@interface DKChatGlassView : DKGlassFlexView
-- (void)applyEffect:(UIVisualEffect *)effect;
-@end
 @implementation DKChatGlassView
 - (void)setEffect:(UIVisualEffect *)effect {}
 - (void)applyEffect:(UIVisualEffect *)effect {
@@ -52,7 +50,6 @@ static char kDKChatGlassStoreKey;
 @property (nonatomic) CGFloat radius;
 @property (nonatomic) BOOL interactive;
 @property (nonatomic, strong) UIColor *tint;
-@property (nonatomic) CGFloat opacity;
 @property (nonatomic) BOOL clear;
 @property (nonatomic) UIUserInterfaceStyle style;
 @property (nonatomic) BOOL configured;
@@ -411,26 +408,21 @@ static BOOL DKChatGlassSitsAtBack(UIView *glass, UIView *carrier) {
             : [UICornerConfiguration configurationWithUniformRadius:fixed];
     }
     BOOL tintChanged = slot.tint != tint && ![slot.tint isEqual:tint];
-    CGFloat opacity = _opacityKey ? DKPrefFraction(_opacityKey, 100) : 1.0;
-    if (!slot.configured || slot.clear != _clear || slot.style != _style || slot.interactive != interactive || tintChanged
-        || slot.opacity != opacity) {
-        slot.opacity = opacity;
+    if (!slot.configured || slot.clear != _clear || slot.style != _style || slot.interactive != interactive || tintChanged) {
         slot.clear = _clear;
         slot.style = _style;
         slot.interactive = interactive;
         slot.tint = tint;
-        glass.overrideUserInterfaceStyle = _style;
+        glass.overrideUserInterfaceStyle = _clear ? UIUserInterfaceStyleUnspecified : _style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:_clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
         effect.interactive = interactive;
-        effect.tintColor = DKGlassOpacityTint(tint ?: (_clear ? DKGlassTintForStyle(_style) : nil),
-                                              _clear, _style, opacity);
+        effect.tintColor = tint ?: (_clear ? DKGlassTintForStyle(_style) : nil);
         if (_animateSlotChanges && !slot.configured) {
             [glass applyEffect:effect];
         } else {
             [UIView performWithoutAnimation:^{ [glass applyEffect:effect]; }];
         }
     }
-    glass.alpha = 1.0;
     slot.configured = YES;
 }
 

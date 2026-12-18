@@ -1,4 +1,10 @@
-// DKClassDump.m — ObjC 运行时类头文件生成与安全内省过滤。
+//
+//  DKClassDump.m
+//  DYKiller
+//
+//  基于 ObjC 运行时生成类头文件文本。
+//  DKClassIsSafe 用于限制可内省类集合。
+//
 
 #import "DKClassDump.h"
 #import <CoreFoundation/CoreFoundation.h>
@@ -18,12 +24,11 @@ static NSString *DKCString(const char *value) {
 
 #pragma mark - 安全内省检查
 
-// 不安全类集合：CFSet 用 NULL 回调按指针身份比较。
+// 用 CFSet + NULL 回调按指针身份比较，用于跳过不安全类。
 static CFSetRef DKUnsafeClassSet;
 static Class DKcNSObject;
 static Class DKcNSProxy;
 
-__attribute__((constructor))
 static void DKClassDumpInit(void) {
     DKcNSObject = [NSObject class];
     DKcNSProxy = [NSProxy class];
@@ -48,6 +53,8 @@ static void DKClassDumpInit(void) {
 
 BOOL DKClassIsSafe(Class cls) {
     if (!cls) return NO;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ DKClassDumpInit(); });
     if (DKUnsafeClassSet && CFSetContainsValue(DKUnsafeClassSet, (__bridge const void *)cls)) return NO;
     // 无父类者只有 NSObject / NSProxy 两个已知根类是安全的
     if (!class_getSuperclass(cls)) {
@@ -205,7 +212,7 @@ static NSString *DKHeaderForClass(Class cls, NSString *imageName) {
 
         NSMutableString *h = [NSMutableString string];
         [h appendString:@"//\n"];
-        [h appendString:@"// Dumped by DYKiller DKClassDump\n"];
+        [h appendString:@"// Dumped by Dye DKClassDump\n"];
         [h appendFormat:@"// Bundle: %@\n", NSBundle.mainBundle.bundleIdentifier ?: @"Unknown"];
         [h appendFormat:@"// Image: %@\n", imageName ?: @"Unknown"];
         [h appendString:@"//\n\n"];

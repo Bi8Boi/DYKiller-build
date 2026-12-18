@@ -1,6 +1,13 @@
-// DKDebugInspector.m — 全局扳手浮层：独立高层级 window 承载调试按钮并驱动调试导出。
+//
+//  DKDebugInspector.m
+//  DYKiller
+//
+//  全局扳手入口：独立高层级 window 承载调试按钮，点选页面元素后复用
+//  DKDebugCapture / DKDebugExport 生成导出包。
+//
 
 #import "DKDebugInspector.h"
+#import "DKSmartClean.h"
 #import "DKKeys.h"
 #import "DKUtils.h"
 #import "DKDebugCapture.h"
@@ -40,6 +47,7 @@
                                                ? (DKDebugOverlayViewController *)self.rootViewController
                                                : nil;
     if ([controller capturesOverlayTouches]) return [super pointInside:point withEvent:event];
+    if (!controller.wrenchButton.userInteractionEnabled) return NO;
     CGPoint p = [controller.wrenchButton convertPoint:point fromView:self];
     return [controller.wrenchButton pointInside:p withEvent:event];
 }
@@ -58,7 +66,8 @@
 
 static DKDebugOverlayWindow *DKDebugWindow;
 static DKDebugOverlayViewController *DKDebugController;
-static BOOL DKDebugInstalled;
+static NSArray *DKDebugObservers;
+static BOOL DKDebugRefreshQueued;
 static BOOL DKDebugExportBusy;
 
 #pragma mark - UI 工具
@@ -127,7 +136,7 @@ static NSDictionary *DKAudioStampedMediaSnapshot(double plannedSecond) {
     snapshot[@"plannedSecond"] = @(plannedSecond);
     snapshot[@"actualStartSecond"] = @(started);
     snapshot[@"actualEndSecond"] = @(DKAudioProbeCurrentCaptureSecond());
-    // 抖音的静音若是压系统输出音量，三个时刻放在一起就能看出来。
+    // 抖音的静音若是压系统输出音量，三个时刻的读数放在一起就能看出来。
     snapshot[@"outputVolume"] = DKAudioProbeSessionSnapshot()[@"outputVolume"] ?: @(-1);
     return snapshot;
 }
@@ -141,16 +150,20 @@ static void DKCreateExportInBackground(DKDebugExportContext *context,
         return;
     }
 
+    UIView *sourceView = context.sourceView;
     dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
         NSError *exportError = nil;
-        DKDebugExportResult *result = DKDebugCreateExport(context, mode, ^(NSString *text) {
-            DKSetProgress(progressAlert, text);
-        }, &exportError);
+        DKDebugExportResult *result;
+        @autoreleasepool {
+            result = DKDebugCreateExport(context, mode, ^(NSString *text) {
+                DKSetProgress(progressAlert, text);
+            }, &exportError);
+        }
         dispatch_async(dispatch_get_main_queue(), ^{
             DKDebugExportBusy = NO;
             [progressAlert dismissViewControllerAnimated:YES completion:^{
                 if (result) {
-                    DKShareExport(result, presenter, context.sourceView ?: presenter.view);
+                    DKShareExport(result, presenter, sourceView ?: presenter.view);
                 } else {
                     DKPresentError(presenter, DKExportErrorMessage(exportError, @"没有生成 ZIP 文件"));
                 }
@@ -171,7 +184,7 @@ static void DKStartExport(DKDebugExportContext *context, DKDebugExportMode mode)
     // 探针读 UIKit，必须在主线程生成后塞进上下文；后台任务只做序列化与压缩。
     context.probeText = DKTabBarProbeReport() ?: @"";
 
-    UIAlertController *progressAlert = [UIAlertController alertControllerWithTitle:@"DYKiller"
+    UIAlertController *progressAlert = [UIAlertController alertControllerWithTitle:@"Dye"
                                                                            message:@"准备导出..."
                                                                     preferredStyle:UIAlertControllerStyleAlert];
     [presenter presentViewController:progressAlert animated:YES completion:^{
@@ -244,7 +257,7 @@ static void DKEnsureDebugWindow(void) {
     self.wrenchButton.layer.shadowOpacity = 0.24;
     self.wrenchButton.layer.shadowRadius = 8;
     self.wrenchButton.layer.shadowOffset = CGSizeMake(0, 2);
-    self.wrenchButton.accessibilityLabel = @"DYKiller Debug";
+    self.wrenchButton.accessibilityLabel = @"Dye Debug";
 
     UIImage *image = nil;
     if ([UIImage respondsToSelector:@selector(systemImageNamed:)]) image = [UIImage systemImageNamed:@"wrench.fill"];
@@ -259,6 +272,7 @@ static void DKEnsureDebugWindow(void) {
 
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handleWrenchPan:)];
     [self.wrenchButton addGestureRecognizer:pan];
+    DKDebugInspectorUpdateWrench();
 }
 
 - (void)viewDidLayoutSubviews {
@@ -298,7 +312,7 @@ static void DKEnsureDebugWindow(void) {
 - (void)showDebugMenu {
     if (!DKPrefBool(DKKeyDebugInspectorEnabled)) return;
 
-    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"DYKiller Debug"
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Dye Debug"
                                                                    message:nil
                                                             preferredStyle:UIAlertControllerStyleActionSheet];
     [alert addAction:[UIAlertAction actionWithTitle:@"导出本页 zip"
@@ -320,6 +334,10 @@ static void DKEnsureDebugWindow(void) {
 }
 
 - (void)exportWholePage {
+    if (DKDebugExportBusy) {
+        DKPresentError(self, @"已有调试采集或导出正在进行");
+        return;
+    }
     UIWindow *targetWindow = DKDebugTargetWindow();
     if (!targetWindow) {
         DKPresentError(self, @"没有找到可导出的 App 窗口");
@@ -327,10 +345,12 @@ static void DKEnsureDebugWindow(void) {
     }
 
     // 调试浮层始终置顶、无需选元素：直接快照整页（selectedView=nil 即整窗）。
-    DKDebugExportContext *context = DKDebugCaptureContext(targetWindow, CGPointZero, nil);
-    context.presenter = self;
-    context.sourceView = self.wrenchButton;
-    DKStartExport(context, DKDebugExportModePage);
+    @autoreleasepool {
+        DKDebugExportContext *context = DKDebugCaptureContext(targetWindow, CGPointZero, nil);
+        context.presenter = self;
+        context.sourceView = self.wrenchButton;
+        DKStartExport(context, DKDebugExportModePage);
+    }
 }
 
 - (void)showAudioStateMenu {
@@ -339,7 +359,7 @@ static void DKEnsureDebugWindow(void) {
         return;
     }
     if (!DKAudioProbeHasLaunchCoverage()) {
-        DKPresentError(self, @"本进程没有启动期音频覆盖。请保持“调试工具”开启，彻底退出并重新启动抖音后再导出。");
+        DKPresentError(self, @"本进程没有启动期音频覆盖。请开启“音频专项诊断”和“调试工具”，彻底退出并重新启动抖音后再导出。");
         return;
     }
 
@@ -389,7 +409,7 @@ static void DKEnsureDebugWindow(void) {
     NSMutableArray<NSDictionary *> *snapshots = [NSMutableArray arrayWithCapacity:3];
     [snapshots addObject:DKAudioStampedMediaSnapshot(0)];
 
-    UIAlertController *progressAlert = [UIAlertController alertControllerWithTitle:@"DYKiller 音频探针"
+    UIAlertController *progressAlert = [UIAlertController alertControllerWithTitle:@"Dye 音频探针"
                                                                            message:@"0/5 秒：稳定期，请保持当前播放状态"
                                                                     preferredStyle:UIAlertControllerStyleAlert];
     [self presentViewController:progressAlert animated:YES completion:nil];
@@ -452,41 +472,56 @@ static void DKEnsureDebugWindow(void) {
 
 #pragma mark - 对外入口
 
+void DKDebugInspectorUpdateWrench(void) {
+    UIButton *wrench = DKDebugController.wrenchButton;
+    if (!wrench) return;
+    UIViewController *page = DKSmartCleanActivePlaybackPage();
+    BOOL hide = DKSmartCleanIsImmersiveCoreActiveForPage(page) || DKSmartCleanIsQuickClearActiveForPage(page);
+    wrench.userInteractionEnabled = !hide;
+    wrench.alpha = hide ? 0.0 : 1.0;
+}
+
 void DKDebugInspectorRefreshOverlay(void) {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ DKDebugInspectorRefreshOverlay(); });
+        return;
+    }
+    if (DKDebugRefreshQueued) return;
+    DKDebugRefreshQueued = YES;
     dispatch_async(dispatch_get_main_queue(), ^{
-        BOOL enabled = DKPrefBool(DKKeyDebugInspectorEnabled);
-        if (!enabled) {
+        DKDebugRefreshQueued = NO;
+        NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
+        if (!DKPrefBool(DKKeyDebugInspectorEnabled)) {
+            for (id observer in DKDebugObservers) [nc removeObserver:observer];
+            DKDebugObservers = nil;
             if (DKDebugWindow) {
+                BOOL wasKey = DKDebugWindow.isKeyWindow;
                 DKDebugWindow.hidden = YES;
-                [DKDebugTargetWindow() makeKeyWindow];
+                DKDebugWindow.rootViewController = nil;
+                DKDebugWindow = nil;
+                DKDebugController = nil;
+                if (wasKey) [DKDebugTargetWindow() makeKeyWindow];
             }
             return;
         }
 
-        DKEnsureDebugWindow();
-        DKDebugWindow.frame = DKDebugScreenBounds();
-        DKDebugWindow.hidden = NO;
-        UIWindow *targetWindow = DKDebugTargetWindow();
-        if (targetWindow && !targetWindow.isKeyWindow) [targetWindow makeKeyWindow];
-    });
-}
-
-void DKDebugInspectorInstall(void) {
-    dispatch_async(dispatch_get_main_queue(), ^{
-        if (DKDebugInstalled) {
-            DKDebugInspectorRefreshOverlay();
-            return;
+        if (!DKDebugObservers) {
+            NSOperationQueue *main = NSOperationQueue.mainQueue;
+            void (^windowChanged)(NSNotification *) = ^(NSNotification *note) {
+                if (!DKIsDebugOverlayWindow(note.object)) DKDebugInspectorRefreshOverlay();
+            };
+            DKDebugObservers = @[
+                [nc addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:main usingBlock:windowChanged],
+                [nc addObserverForName:UIWindowDidBecomeVisibleNotification object:nil queue:main usingBlock:windowChanged],
+                [nc addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:main usingBlock:^(__unused NSNotification *note) {
+                    DKDebugInspectorRefreshOverlay();
+                }],
+            ];
         }
-        DKDebugInstalled = YES;
-
-        NSNotificationCenter *nc = NSNotificationCenter.defaultCenter;
-        [nc addObserverForName:UIWindowDidBecomeKeyNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
-            if (DKIsDebugOverlayWindow((UIWindow *)note.object)) return;
-            DKDebugInspectorRefreshOverlay();
-        }];
-        [nc addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:NSOperationQueue.mainQueue usingBlock:^(__unused NSNotification *note) {
-            DKDebugInspectorRefreshOverlay();
-        }];
-        DKDebugInspectorRefreshOverlay();
+        DKEnsureDebugWindow();
+        DKDebugInspectorUpdateWrench();
+        CGRect frame = DKDebugScreenBounds();
+        if (!CGRectEqualToRect(DKDebugWindow.frame, frame)) DKDebugWindow.frame = frame;
+        if (DKDebugWindow.hidden) DKDebugWindow.hidden = NO;
     });
 }

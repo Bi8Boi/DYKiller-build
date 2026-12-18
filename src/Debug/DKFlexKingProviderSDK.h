@@ -1,4 +1,3 @@
-// DKFlexKingProviderSDK.h — FLEXKing Provider 的接口声明，供运行期动态注册诊断能力。
 #import <Foundation/Foundation.h>
 NS_ASSUME_NONNULL_BEGIN
 

@@ -1,0 +1,26 @@
+{
+  "code": 200,
+  "msg": "解析成功",
+  "data": {
+    "author": "第二测试作者",
+    "uid": 2468135790,
+    "sign": "非标画幅测试",
+    "avatar": "https://p3.douyinpic.com/aweme/100x100/aweme-avatar/redacted-avatar-2.jpeg",
+    "like": 933,
+    "height": 1380,
+    "width": 1920,
+    "quality": "origin",
+    "size": 289871859,
+    "time": "2026-12-10 08:30:00",
+    "title": "非标宽高原画样本",
+    "cover": "https://p3-sign.douyinpic.com/tos-cn-i-0813/redacted-cover-2.jpeg",
+    "images": [],
+    "url": "https://v5-dy-ov-experiment.zjcdn.com/redacted/6939878b/video/tos/cn/tos-cn-v-0015c001/redacted-second/",
+    "music": {
+      "title": "第二原声",
+      "author": "第二测试作者",
+      "avatar": "https://p3.douyinpic.com/aweme/100x100/aweme-avatar/redacted-music-2.jpeg",
+      "url": "https://sf6-cdn-tos.douyinstatic.com/obj/ies-music/redacted-audio-2.mp3"
+    }
+  }
+}

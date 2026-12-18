@@ -1,4 +1,4 @@
-// DKRecommendationFilter.xm — 推荐网络转换与冷启动缓存的批次入口。
+// 推荐网络转换与冷启动缓存的批次入口。
 #import "DKContentFilter.h"
 #import "DouyinHeaders.h"
 

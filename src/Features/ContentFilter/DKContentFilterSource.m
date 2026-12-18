@@ -1,4 +1,4 @@
-// DKContentFilterSource.m — 来源绑定按数据控制器保存，弱引用页面，避免跨页面共享的全局当前来源。
+// 来源绑定按数据控制器保存，弱引用页面，避免跨页面共享的全局当前来源。
 #import "DKContentFilter.h"
 #import <os/lock.h>
 
@@ -60,4 +60,25 @@ DKFilterSource DKFilterControllerSource(id controller) {
     if (other) return DKFilterSourceOther;
     if (recommended) return DKFilterSourceRecommended;
     return DKFilterSourceUnknown;
+}
+
+NSString *DKFilterControllerReferString(id controller) {
+    if (!controller) return nil;
+    os_unfair_lock_lock(&gDKSourceLock);
+    NSArray<DKFilterOwnerBinding *> *records = objc_getAssociatedObject(controller, &kDKFilterBindingsKey);
+    NSString *matched = nil;
+    BOOL conflict = NO;
+    for (DKFilterOwnerBinding *record in records) {
+        if (!record.owner || record.controller != controller) continue;
+        if (!record.source.length) continue;
+        if (!matched) {
+            matched = record.source;
+        } else if (![matched isEqualToString:record.source]) {
+            conflict = YES;
+            break;
+        }
+    }
+    NSString *result = conflict ? nil : [matched copy];
+    os_unfair_lock_unlock(&gDKSourceLock);
+    return result;
 }

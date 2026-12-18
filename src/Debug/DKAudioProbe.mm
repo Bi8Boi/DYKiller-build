@@ -1,4 +1,10 @@
-// DKAudioProbe.mm — 采样窗口编排与结果组装，实时取样在 DKAudioTap。
+//
+//  DKAudioProbe.mm
+//  DYKiller
+//
+//  采样窗口编排与结果组装。全部工作都在主线程或后台线程完成，
+//  实时路径见 DKAudioTap。
+//
 
 #import "DKAudioProbe.h"
 #import "DKAudioHooks.h"
@@ -83,10 +89,10 @@ static NSDictionary *DKNotificationDetails(NSNotification *notification) {
 #pragma mark - 生命周期
 
 void DKAudioProbeInstallIfEnabled(BOOL launchPhase) {
-    BOOL enabled = DKPrefBool(DKKeyDebugInspectorEnabled);
+    BOOL enabled = DKPrefBool(DKKeyDebugInspectorEnabled) && DKPrefBool(DKKeyDebugAudioProbeEnabled);
     DKProbeEnabled.store(enabled, std::memory_order_release);
 
-    // 符号包装是探针与音频可视化共用的，任一开着就装；导出通路仍然只看调试开关。
+    // 音频专项和音频可视化共用包装；仅使用页面导出时不启用它。
     // 包装只能在启动期装上，故这两个开关都是"打开后需重启抖音才生效"。
     if (!DKAudioSamplingWanted()) return;
     DKAudioTapInstall();
@@ -104,7 +110,9 @@ void DKAudioProbeInstallIfEnabled(BOOL launchPhase) {
                                            AVAudioSessionMediaServicesWereResetNotification,
                                            AVAudioSessionSilenceSecondaryAudioHintNotification ]) {
             [center addObserverForName:name object:nil queue:nil usingBlock:^(NSNotification *note) {
-                DKAudioProbeRecordObjectDetails(note.name, note.object, DKNotificationDetails(note));
+                if (DKAudioProbeIsEnabled()) {
+                    DKAudioProbeRecordObjectDetails(note.name, note.object, DKNotificationDetails(note));
+                }
             }];
         }
     }
@@ -112,15 +120,17 @@ void DKAudioProbeInstallIfEnabled(BOOL launchPhase) {
 }
 
 void DKAudioProbePreferenceDidChange(void) {
-    BOOL enabled = DKPrefBool(DKKeyDebugInspectorEnabled);
-    DKProbeEnabled.store(enabled, std::memory_order_release);
-    if (enabled && !DKAudioTapIsInstalled()) {
-        DKAudioProbeInstallIfEnabled(NO);
-        return;
-    }
+    BOOL enabled = DKPrefBool(DKKeyDebugInspectorEnabled) && DKPrefBool(DKKeyDebugAudioProbeEnabled);
+    DKProbeEnabled.store(enabled && DKLaunchCoverage.load(std::memory_order_acquire), std::memory_order_release);
     // 关掉调试开关不能顺手把包装器也关了——音频可视化可能正靠它取样。
     DKAudioTapSetEnabled(DKAudioSamplingWanted());
-    if (!enabled) DKLaunchCoverage.store(false, std::memory_order_release);
+    if (!enabled) {
+        DKLaunchCoverage.store(false, std::memory_order_release);
+        os_unfair_lock_lock(&DKObjectEventLock);
+        [DKObjectEvents removeAllObjects];
+        [DKObservedObjects removeAllObjects];
+        os_unfair_lock_unlock(&DKObjectEventLock);
+    }
 }
 
 BOOL DKAudioProbeHasLaunchCoverage(void) {
@@ -316,7 +326,9 @@ DKAudioProbeCapture *DKAudioProbeBuildCapture(NSArray *mediaSnapshots, NSDiction
     else if (callbackSources > 0) actualState = @"callbacks-without-pcm";
     else actualState = @"no-active-backend";
 
-    // 不可读帧优先于其余判定：有不可读帧说明 buffer 排布没被读对，此时录到的"信号"也是拼错的波形。
+    // 不可读帧优先于其余判定：有不可读帧就说明 buffer 排布没被读对，此时哪怕录到了"信号"
+    // 也是拼错的波形。beta2 就是在 unreadableFrames == 采样总帧数的情况下照样报
+    // linear-pcm-signal-recorded，把一份错数据当成好数据交了出去。
     uint64_t unreadableFrames = [counters[@"unreadableFrames"] unsignedLongLongValue];
     NSString *pcmDisposition = @"no-linear-pcm-output-observed";
     if (unreadableFrames > 0) pcmDisposition = @"layout-mismatch-frames-dropped";
@@ -397,7 +409,7 @@ DKAudioProbeCapture *DKAudioProbeBuildCapture(NSArray *mediaSnapshots, NSDiction
     capture.diagnosticsJSON = diagnostics;
     capture.pcmFiles = pcmFiles;
     capture.summaryText = [NSString stringWithFormat:
-        @"DYKiller 音频专项探针\n"
+        @"Dye 音频专项探针\n"
         @"声明状态: %@\n推断状态: %@\nPCM 结论: %@\n"
         @"后端源: %@，挂上只读旁路: %@\n"
         @"录到 PCM: %lu 路，导出 WAV: %lu 个\n"

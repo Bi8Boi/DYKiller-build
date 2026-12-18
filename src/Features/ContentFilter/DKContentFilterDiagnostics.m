@@ -1,5 +1,6 @@
-// DKContentFilterDiagnostics.m — 内容过滤诊断只保存计数、判据与类名。
+// 内容过滤诊断只保存计数、判据与类名。
 #import "DKContentFilter.h"
+#import "DKSmartFeedFilter.h"
 #import <os/lock.h>
 
 static os_unfair_lock gDKFilterStatsLock = OS_UNFAIR_LOCK_INIT;
@@ -72,6 +73,7 @@ static NSString *DKFilterOnOff(BOOL on) {
     return on ? @"开启" : @"关闭";
 }
 
+// 「热点=1 创作引导=0 …」；按类别固定顺序列出。
 static NSString *DKFilterCardCounts(const NSUInteger counts[DKFilterCardKindCount]) {
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
     for (NSUInteger kind = 0; kind < DKFilterCardKindCount; kind++) {
@@ -81,6 +83,7 @@ static NSString *DKFilterCardCounts(const NSUInteger counts[DKFilterCardKindCoun
     return [parts componentsJoinedByString:@" "];
 }
 
+// 生效中的特殊卡类别；全部类别时写「全部」。
 static NSString *DKFilterCardSwitches(NSUInteger cards) {
     if (cards == DKFilterCardAll) return @"全部";
     NSMutableArray<NSString *> *names = [NSMutableArray array];
@@ -126,5 +129,7 @@ NSString *DKContentFilterDiagnostics(void) {
     [out appendFormat:@"特殊卡插卡闸门取消：%@ 来源未确认保留=%lu\n",
         DKFilterCardCounts(insertCancels), (unsigned long)insertUnknown];
     [out appendString:@"判据位：1=作品标志 2=原始标志 4=广告载荷 8=内嵌广告\n"];
+    [out appendString:@"-- 智能内容过滤 (Smart Feed Filter) --\n"];
+    [out appendString:DKSmartFeedFilterDiagnostics()];
     return out;
 }

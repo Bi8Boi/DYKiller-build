@@ -1,4 +1,9 @@
-// DKDebugExport.h — 把主线程采集完成的调试上下文序列化并打包成 zip。
+//
+//  DKDebugExport.h
+//  DYKiller
+//
+//  把主线程采集完成的调试上下文序列化并打包。
+//
 
 #ifndef DKDebugExport_h
 #define DKDebugExport_h
@@ -11,7 +16,7 @@ typedef NS_ENUM(NSUInteger, DKDebugExportMode) {
     DKDebugExportModeAudio,
 };
 
-/// ZIP 生成失败时工作目录会被保留，路径放在 error.userInfo 的这个键上。
+/// ZIP 生成失败时，工作目录会被保留，路径放在 error.userInfo 的这个键上。
 extern NSString *const DKDebugExportWorkingDirectoryKey;
 
 @interface DKDebugExportResult : NSObject

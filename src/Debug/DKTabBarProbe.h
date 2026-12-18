@@ -1,4 +1,10 @@
-// DKTabBarProbe.h — 底栏探针：只读采集底栏与首页 feed 的运行时状态。
+//
+//  DKTabBarProbe.h
+//  DYKiller
+//
+//  底栏探针：采集抖音底栏与系统 UITabBar 的运行时状态，供玻璃底栏方案验证使用。
+//  验证结束后整文件删除。
+//
 
 #ifndef DKTabBarProbe_h
 #define DKTabBarProbe_h

@@ -1,4 +1,7 @@
-// DKChatTopBlur.m — 聊天页顶部渐变模糊视图的建立、几何同步与原生边缘效果还原。
+//
+//  DKChatTopBlur.m
+//  DYKiller
+//
 
 #import "DKChatTopBlur.h"
 #import <QuartzCore/QuartzCore.h>

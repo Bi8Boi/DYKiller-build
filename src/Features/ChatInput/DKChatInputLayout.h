@@ -1,4 +1,10 @@
-// DKChatInputLayout.h — 聊天输入区悬浮布局：行内槽位纯计算、文字区 inset 与收起态下沉的契约。
+//
+//  DKChatInputLayout.h
+//  DYKiller
+//
+//  聊天输入区的悬浮几何：行内槽位（左右圆钮 + 胶囊）的纯计算、按原生左右分组取按钮、
+//  输入框文字区的 contentInset、收起态输入行的下沉。同步入口 DKChatInputSync（声明在 DKChatInput.h）也在本模块实现。
+//
 
 #ifndef DKChatInputLayout_h
 #define DKChatInputLayout_h
@@ -55,8 +61,22 @@ CGRect DKChatInputFoldedFrame(id layout, CGRect native);
 /// 输入页所在场景：页面进出转场时输入页可能还未进入窗口，沿父控制器取第一个已在窗口中的场景。
 UIWindowScene *DKChatInputScene(UIViewController *input);
 
-/// 当前系统外观（场景优先），玻璃的深浅色与 Clear 染色按它取。
+/// 解析聊天页实际深浅外观（统一跟随插件全局「深浅色外观跟随」策略）。
+UIUserInterfaceStyle DKChatPageStyle(UIViewController *host, UIViewController *input);
+
+/// 当前聊天输入区玻璃深浅外观。
 UIUserInterfaceStyle DKChatInputStyle(UIViewController *input);
+
+/// 同步聊天详情页暗色背景/壁纸压暗层以及顶栏/底栏液态玻璃胶囊内的前景文字与单色图标极性。
+void DKChatSyncPageAppearance(UIViewController *host, UIViewController *input);
+
+/// 判定聊天消息气泡文本视图是否位于实色暗底气泡（如暗色「小火人」快捷回复深棕气泡）之上。
+BOOL DKChatBubbleHasDarkSolidBacking(UIView *label);
+
+/// 将实色暗底气泡内的 IESIMTextKitLabel / UILabel 深色文字与异步图层重映射为高对比亮白文字（不影响粉色/彩色皮肤与蓝底气泡）。
+void DKChatSyncDarkBubbleLabel(UIView *label, BOOL restoreOnly);
+void DKChatSyncDarkBubbleSubtree(UIView *root, BOOL restoreOnly);
+CGImageRef DKChatCreateWhiteBubbleTextCGImage(CGImageRef srcImage);
 
 #ifdef __cplusplus
 }

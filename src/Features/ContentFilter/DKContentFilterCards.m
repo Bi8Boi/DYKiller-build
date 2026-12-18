@@ -1,4 +1,4 @@
-// DKContentFilterCards.m — 特殊卡类别的业务判据、设置文案与偏好键。
+// 特殊卡类别的业务判据、设置文案与偏好键。
 #import "DKContentFilter.h"
 #import "DKKeys.h"
 

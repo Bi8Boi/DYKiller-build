@@ -1,4 +1,7 @@
-// DKChatTopCenter.m — 顶栏居中头像几何：头像、名称胶囊与两侧信息胶囊的位置、缩放计算。
+//
+//  DKChatTopCenter.m
+//  DYKiller
+//
 
 #import "DKChatTopCenter.h"
 

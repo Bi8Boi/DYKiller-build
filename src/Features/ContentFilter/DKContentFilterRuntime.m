@@ -1,4 +1,4 @@
-// DKContentFilterRuntime.m — 私有 getter 与 Hook 的 ABI 校验。
+// 私有 getter 与 Hook 的 ABI 校验。
 #import "DKContentFilter.h"
 #import <objc/message.h>
 #import <stdlib.h>
