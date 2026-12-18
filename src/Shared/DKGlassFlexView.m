@@ -1,4 +1,6 @@
-// DKGlassFlexView.m — 将 flex 交互动效的触摸源指向真正接收触摸的视图。
+//
+//  DKGlassFlexView.m
+//
 
 #import "DKGlassFlexView.h"
 

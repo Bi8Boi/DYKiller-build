@@ -1,5 +1,3 @@
-// DKPromptView.m — 提示卡片布局、材质与按钮交互的实现。
-
 #import "DKPromptView.h"
 #import "DKGlassFlexView.h"
 #import "DKGlassGuard.h"
@@ -104,7 +102,6 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 @property (nonatomic, strong) DKPromptTouchRecognizer *touchObserver;
 @property (nonatomic, strong) UIView *transitionSnapshot;
 @property (nonatomic) DKPromptMaterial materialKind;
-@property (nonatomic) CGFloat materialOpacity;
 @property (nonatomic) UIUserInterfaceStyle style;
 @property (nonatomic) BOOL presented;
 @property (nonatomic) BOOL hasCardAction;
@@ -289,7 +286,6 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 
 - (void)dk_configureMaterial {
     BOOL blur = self.materialKind == DKPromptMaterialBlur;
-    self.material.alpha = 1.0;
     self.material.overrideUserInterfaceStyle = self.materialKind == DKPromptMaterialClear ? UIUserInterfaceStyleUnspecified : self.style;
     self.material.layer.cornerRadius = blur ? 21.0 : 0.0;
     self.material.layer.cornerCurve = kCACornerCurveContinuous;
@@ -305,8 +301,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
         if (@available(iOS 26.0, *)) {
             BOOL clear = self.materialKind == DKPromptMaterialClear;
             UIGlassEffect *effect = [UIGlassEffect effectWithStyle:clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-            effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(self.style) : nil, clear,
-                                                  self.style, DKPrefFraction(DKKeyMediaSaveGlassOpacity, 100));
+            effect.tintColor = clear ? DKGlassTintForStyle(self.style) : nil;
             effect.interactive = YES;
             return effect;
         }
@@ -531,15 +526,11 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     } else self.glyph.image = content.icon;
     [self dk_updateActions];
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(window);
-    if (style == UIUserInterfaceStyleUnspecified) style = window.traitCollection.userInterfaceStyle;
-    if (style == UIUserInterfaceStyleUnspecified) style = UIUserInterfaceStyleLight;
     DKPromptMaterial kind = DKPromptMaterialBlur;
     if (DKGlassOSAvailable() && DKPrefBool(DKKeyMediaSaveGlass)) {
         kind = DKPrefBool(DKKeyMediaSaveGlassClear) ? DKPromptMaterialClear : DKPromptMaterialRegular;
     }
-    CGFloat opacity = DKPrefFraction(DKKeyMediaSaveGlassOpacity, 100);
-    BOOL materialChanged = kind != self.materialKind || style != self.style || opacity != self.materialOpacity;
-    self.materialOpacity = opacity;
+    BOOL materialChanged = kind != self.materialKind || style != self.style;
     self.materialKind = kind;
     self.style = style;
     [self dk_configureMaterial];

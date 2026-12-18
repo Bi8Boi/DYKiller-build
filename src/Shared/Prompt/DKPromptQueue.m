@@ -1,5 +1,3 @@
-// DKPromptQueue.m — 会话排队、可见时长与访客轮换的纯逻辑实现。
-
 #import "DKPromptQueue.h"
 #import <math.h>
 
@@ -79,7 +77,7 @@ static const NSTimeInterval kDKPromptSlice = 5.0;
         [self display:main];
         return;
     }
-    // 没有访客时主会话保持在屏；访客游标只在真正让位时前进。
+    // 没有访客就保持在屏；访客游标只在实际让位时移动。
     DKPromptQueueItem *guest = nil;
     for (DKPromptQueueItem *item in _items) {
         if (item != main && item.sequence > _guestSequence) { guest = item; break; }

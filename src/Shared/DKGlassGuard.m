@@ -1,4 +1,6 @@
-// DKGlassGuard.m — 守卫表与系统可用性判定：低系统清掉已持久化的受守卫键值。
+//
+//  DKGlassGuard.m
+//
 
 #import "DKGlassGuard.h"
 #import "DKKeys.h"
@@ -28,20 +30,33 @@ static NSSet<NSString *> *DKGlassGatedKeySet(void) {
                DKKeyChatTopOnlinePosition,
                DKKeyNoteDetailGlass,
                DKKeyNoteDetailGlassClear,
+               DKKeySearchBarGlassStyle,
+               DKKeyPureControlsGlassStyle,
                DKKeyListenFeedGlass,
                DKKeyListenFeedGlassClear,
                DKKeyTopBarGlass,
                DKKeyTopBarGlassClear,
+               DKKeyTopBarGlassMatte,
+               DKKeyTopBarGlassPinkMist,
+               DKKeyTopBarSelectedStyle,
                DKKeyTopBarGlassHeight,
                DKKeyTopBarGlassLength,
+               DKKeyTopBarGlassCollapse,
+               DKKeyTopBarSiriaiHideLine,
                DKKeyGlassTabBar,
                DKKeyGlassTabBarClear,
+               DKKeyGlassTabBarMatte,
+               DKKeyGlassTabBarPinkMist,
+               DKKeyGlassTabBarSelectedStyle,
+               DKKeyGlassTabBarSelectedInk,
                DKKeyGlassTabBarPadPosition,
                DKKeyGlassTabBarCapsuleHeight,
                DKKeyGlassTabBarCapsuleLength,
                DKKeyGlassTabBarPlusSize,
                DKKeyGlassTabBarCollapse,
                DKKeyGlassTabBarCollapseHideDot,
+               DKKeySiriaiHideLine,
+               DKKeyDockVelocityAdaptiveSpeed,
                DKKeyAudioVizPosition,
                DKKeyAudioVizStyle,
                DKKeyMediaSaveGlass,
@@ -69,7 +84,7 @@ BOOL DKGlassIsGatedKey(NSString *key) {
     return key.length && [DKGlassGatedKeySet() containsObject:key];
 }
 
-// 低系统清除已持久化的受守卫键值，避免设置项显示为开或在升级后自动激活。
+// 低系统清掉旧版留下的开值，设置项显示为关；升到 iOS 26 后按默认关。
 static void DKGlassResetPrefsIfUnsupported(void) {
     if (DKGlassOSAvailable()) return;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;

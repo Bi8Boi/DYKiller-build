@@ -1,4 +1,8 @@
-// DKKeys.h — 所有 NSUserDefaults 开关键与插件元信息（键值字符串发布后不可更改）。
+//
+//  DKKeys.h
+//  集中管理所有 NSUserDefaults 开关键与插件元信息。
+//  开关键字符串用于 NSUserDefaults 持久化。
+//
 
 #ifndef DKKeys_h
 #define DKKeys_h
@@ -9,17 +13,63 @@
 #error DK_VERSION must be injected by Makefile from control Version.
 #endif
 
+// 设置入口、页面与作者卡片共用构建版本标签。
+static inline BOOL DKVersionIsTestingBuild(void) {
+#if defined(DK_TEST_BUILD) && DK_TEST_BUILD
+    return YES;
+#else
+    NSString *normalized = [DK_VERSION lowercaseString];
+    return [normalized containsString:@"beta"] || [normalized containsString:@"test"];
+#endif
+}
+
+static inline NSString *DKVersionDisplayText(void) {
+    return [NSString stringWithFormat:@"%@ %@", DK_VERSION,
+            DKVersionIsTestingBuild() ? @"测试版" : @"正式版"];
+}
+
+#pragma mark - 功能组：全局深浅色外观跟随
+
+// 全局深浅色外观跟随（单选，整数，全插件唯一入口，作用于评论区、顶栏、底栏、Instagram风、通知、分享及所有插件界面）：
+// 0 跟随系统（默认）/ 1 跟随抖音。
+typedef NS_ENUM(NSInteger, DKAppearanceFollowMode) {
+    DKAppearanceFollowSystem = 0,
+    DKAppearanceFollowDouyin = 1,
+};
+static NSString *const DKKeyAppearanceFollowMode = @"DYKillerAppearanceFollowMode";
+
 #pragma mark - 功能组：视频全屏
 
 // 首页、朋友页、好友聊天页、搜索页、其他用户作品页统一由这一个开关控制。
 static NSString *const DKKeyVideoFullscreen = @"DYKillerVideoFullscreen";
 static NSString *const DKKeyBlockFeedNowPlaying = @"DYKillerBlockFeedNowPlaying";
 
+#pragma mark - 功能组：画质与编码
+
+// 默认播放画质（单选，整数）：0 跟随抖音 / 1 抖音最高档 / 2 原画直链。
+static NSString *const DKKeyVideoDefaultQuality   = @"DYKillerVideoDefaultQuality";
+// 原画仅 Wi-Fi（开关）：原画直链仅在非计费 Wi-Fi 下使用，移动/计费网络自动回退抖音最高档。
+static NSString *const DKKeyVideoOriginalWifiOnly = @"DYKillerVideoOriginalWifiOnly";
+// 下载视频编码格式（单选，整数）：0 默认 / 1 H264 / 2 H265 / 3 原画直链。
+static NSString *const DKKeyMediaSaveVideoCodec   = @"DYKillerMediaSaveVideoCodec";
+
 #pragma mark - 功能组：评论区
 
 // 评论区回复底栏（单选，整数）：0 显示 / 1 隐藏（原位置可点击回复）/ 2 移除（点击交给列表）；后两档列表均铺满。
 static NSString *const DKKeyCommentReplyBottomBarMode = @"DYKillerCommentReplyBottomBarMode";
+// 评论区悬浮发评论框（开关，默认关闭）：常驻态去除满宽底座与顶部分隔线，保留独立悬浮胶囊发评论框，列表延伸至底部。
+static NSString *const DKKeyCommentFloatingInputBar = @"DYKillerCommentFloatingInputBar";
+// 评论区悬浮评论输入框（开关，默认关闭）：键盘弹起输入/回复评论时，将输入区与快捷表情栏整合为圆角悬浮卡片。
+static NSString *const DKKeyCommentFloatingEditCard = @"DYKillerCommentFloatingEditCard";
+// Ins 红色发送键：评论输入区发送/发布按钮改为 Instagram 风格红色胶囊白字
+static NSString *const DKKeyCommentInsRedSendButton = @"DYKillerCommentInsRedSendButton";
 static NSString *const DKKeyCommentAIParseMode = @"DYKillerCommentAIParseMode";
+// 评论区 AI 解析独立总开关（正向存值，默认关闭=保留原样；开启关闭 AI 解析后同步隐藏「评论 xxx | AI 解析」顶部分页栏，保留下方评论列表）。
+static NSString *const DKKeyCommentDisableAIParse = @"DYKillerCommentDisableAIParse";
+// 评论区顶部「去汽水听」独立关闭开关（正向存值，默认关闭=保留原样；开启后直接移除并收拢顶部「去汽水听」栏位）。
+static NSString *const DKKeyCommentDisableLunaAnchor = @"DYKillerCommentDisableLunaAnchor";
+// 评论区顶部「xxx条评论」计数标题栏独立关闭开关（正向存值，默认关闭=保留原样；开启后隐藏并收拢单行评论数标题，自动采用 INS 顶部白条留白排版）。
+static NSString *const DKKeyCommentDisableCountHeader = @"DYKillerCommentDisableCountHeader";
 static NSString *const DKKeyCommentSearchAnchorMode = @"DYKillerCommentSearchAnchorMode";
 static NSString *const DKKeyCommentLunaAnchorMode = @"DYKillerCommentLunaAnchorMode";
 static NSString *const DKKeyCommentLocationMode = @"DYKillerCommentLocationMode";
@@ -31,35 +81,25 @@ static NSString *const DKKeyCommentDramaAnchorMode = @"DYKillerCommentDramaAncho
 static NSString *const DKKeyCommentDramaReviewMode = @"DYKillerCommentDramaReviewMode";
 static NSString *const DKKeyCommentRemoveAllTopTags = @"DYKillerCommentRemoveAllTopTags";
 static NSString *const DKKeyCommentRemoveAllTabs = @"DYKillerCommentRemoveAllTabs";
-// 顶部标签与分页的动态目录：目录记录运行时遇到的类型，逐项档位用前缀键，已有单项键的类型沿用单项键。
-static NSString *const DKKeyCommentHeaderPage = @"DYKillerCommentHeaderPage";
-static NSString *const DKKeyCommentHeaderRenamePage = @"DYKillerCommentHeaderRenamePage";
-static NSString *const DKKeyCommentTopTagCatalog = @"DYKillerCommentTopTagCatalog";
-static NSString *const DKKeyCommentTopTagModePrefix = @"DYKillerCommentTopTagMode.";
-static NSString *const DKKeyCommentTabCatalog = @"DYKillerCommentTabCatalog";
-static NSString *const DKKeyCommentTabModePrefix = @"DYKillerCommentTabMode.";
-// 自定义名称：前缀 + 编码后的身份 → 单行文字；进备份，目录本身不进。
-static NSString *const DKKeyCommentTopTagNamePrefix = @"DYKillerCommentTopTagName.";
-static NSString *const DKKeyCommentTabNamePrefix = @"DYKillerCommentTabName.";
+// 评论区右上角两个操作按钮独立隐藏开关（放大/全屏按钮 与 关闭×按钮，开启即隐藏，无需重启生效）。
+static NSString *const DKKeyCommentHideFullScreenButton = @"DYKillerCommentHideFullScreenButton";
+static NSString *const DKKeyCommentHideCloseButton = @"DYKillerCommentHideCloseButton";
 // 移除评论列表中的「评论氛围是否满意」评价卡片。
 static NSString *const DKKeyRemoveCommentSurvey = @"DYKillerRemoveCommentSurvey";
 static NSString *const DKKeyCommentMediaCleanBottomBar = @"DYKillerCommentMediaCleanBottomBar";
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyCommentGlass         = @"DYKillerCommentGlass";
 static NSString *const DKKeyCommentGlassClear    = @"DYKillerCommentGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyCommentGlassOpacity = @"DYKillerCommentGlassOpacity";
 
 #pragma mark - 功能组：分享
 
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeySharePanelGlass      = @"DYKillerSharePanelGlass";
 static NSString *const DKKeySharePanelGlassClear = @"DYKillerSharePanelGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeySharePanelGlassOpacity = @"DYKillerSharePanelGlassOpacity";
 // 分享面板精简：入口、累计功能目录、前缀 + shareType 的独立移除开关。
 static NSString *const DKKeyShareMenu            = @"DYKillerShareMenu";
 static NSString *const DKKeyShareMenuCatalog     = @"DYKillerShareMenuCatalog";
+static NSString *const DKKeyInsShareHideClose   = @"DYKillerInsShareHideClose";
 static NSString *const DKKeyShareMenuHidePrefix  = @"DYKillerHideShareMenu.";
 
 #pragma mark - 功能组：搜索页精简
@@ -69,6 +109,7 @@ static NSString *const DKKeySearchRemoveGuess = @"DYKillerSearchRemoveGuess";
 static NSString *const DKKeySearchRemoveAllRanks = @"DYKillerSearchRemoveAllRanks";
 static NSString *const DKKeySearchRemoveRankFooter = @"DYKillerSearchRemoveRankFooter";
 static NSString *const DKKeySearchRemoveVoice = @"DYKillerSearchRemoveVoice";
+static NSString *const DKKeySearchRemoveAIButton = @"DYKillerSearchRemoveAIButton";
 // 相机入口：0 显示 / 1 隐藏（保留位置与点击）/ 2 移除（原生布局收拢）。
 static NSString *const DKKeySearchCameraMode = @"DYKillerSearchCameraMode";
 
@@ -77,49 +118,64 @@ static NSString *const DKKeySearchCameraMode = @"DYKillerSearchCameraMode";
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyInnerNotiGlass      = @"DYKillerInnerNotiGlass";
 static NSString *const DKKeyInnerNotiGlassClear = @"DYKillerInnerNotiGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyInnerNotiGlassOpacity = @"DYKillerInnerNotiGlassOpacity";
 // 0–100：0 为抖音原圆角，100 为胶囊。未写入时按 100。
 static NSString *const DKKeyInnerNotiCorner     = @"DYKillerInnerNotiCorner";
 static NSString *const DKKeyTipsGlass          = @"DYKillerTipsGlass";
 static NSString *const DKKeyTipsGlassClear     = @"DYKillerTipsGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyTipsGlassOpacity = @"DYKillerTipsGlassOpacity";
 
 #pragma mark - 功能组：底栏
 
-// 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统默认磨砂。
-static NSString *const DKKeyGlassTabBar      = @"DYKillerGlassTabBar";
-static NSString *const DKKeyGlassTabBarClear = @"DYKillerGlassTabBarClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyGlassTabBarOpacity = @"DYKillerGlassTabBarOpacity";
-// iPad 玻璃底栏位置（单选）：0 默认居中 / 1 左端 / 2 右端；仅 iPad 生效。
+// 材质单选（DKMakeGlassChoiceWithMatte）：总开关 + 清透档 + 柔性粉雾 + 粉雾玻璃四个 BOOL，均为 NO 时关，仅总开关开为模糊玻璃。
+static NSString *const DKKeyGlassTabBar              = @"DYKillerGlassTabBar";
+static NSString *const DKKeyGlassTabBarClear         = @"DYKillerGlassTabBarClear";
+static NSString *const DKKeyGlassTabBarMatte         = @"DYKillerGlassTabBarMatte";
+static NSString *const DKKeyGlassTabBarPinkMist      = @"DYKillerGlassTabBarPinkMist";
+// 底栏选中色：0 默认 / 1 柔粉微光（视频同款选中色）。
+static NSString *const DKKeyGlassTabBarSelectedStyle = @"DYKillerGlassTabBarSelectedStyle";
+static NSString *const DKKeyGlassTabBarSelectedInk = @"DYKillerGlassTabBarSelectedInk";
+// iPad 玻璃底栏位置（单选）：0 默认居中 / 1 左端 / 2 右端；仅 iPad 生效（见 DKGlassPadElements.xm）。
 static NSString *const DKKeyGlassTabBarPadPosition = @"DYKillerGlassTabBarPadPosition";
-// 底栏动态收缩（单选）：0 关闭 / 1 左侧 / 2 右侧；仅 iPhone 生效。
+// iPad 底部控制项独立隐藏开关（连播 / 弹幕 / 倍速，仅 iPad 生效，开启即隐藏）。
+static NSString *const DKKeyPadHideAutoPlay = @"DYKillerPadHideAutoPlay";
+static NSString *const DKKeyPadHideDanmaku  = @"DYKillerPadHideDanmaku";
+static NSString *const DKKeyPadHideSpeed    = @"DYKillerPadHideSpeed";
+// 底栏动态收缩：0 关闭 / 1 左侧 / 2 右侧 / 3 中间 / 4 TikTok / 5 Siriai，仅 iPhone 生效。
 static NSString *const DKKeyGlassTabBarCollapse = @"DYKillerGlassTabBarCollapse";
 static NSString *const DKKeyGlassTabBarCollapseHideDot = @"DYKillerGlassTabBarCollapseHideDot";
+static NSString *const DKKeySiriaiHideLine = @"DYKillerGlassTabBarSiriaiHideLine";
+// TikTok / SiriAI 动态交互动画速率跟随手指滑动速度与幅度（正向存值，默认关闭）。
+static NSString *const DKKeyDockVelocityAdaptiveSpeed = @"DYKillerDockVelocityAdaptiveSpeed";
 // 悬浮玻璃底栏尺寸（百分比，100 为抖音默认效果）：胶囊等比缩放、胶囊长度、拍摄圆键直径，三者都以底边为锚。
-// 常规范围由 DKAdjustRange 登记，开启「扩展所有缩放与位移」后放宽。
+// 常规范围见 DKAdjustRange.m，开启「扩展所有缩放与位移」后放宽。
 static NSString *const DKKeyGlassTabBarCapsuleHeight = @"DYKillerGlassTabBarCapsuleHeight";
 static NSString *const DKKeyGlassTabBarCapsuleLength = @"DYKillerGlassTabBarCapsuleLength";
 static NSString *const DKKeyGlassTabBarPlusSize      = @"DYKillerGlassTabBarPlusSize";
-// 自定义拍摄图标：图片本体存文件，此键仅作设置项 identifier，不写 NSUserDefaults。
+// 底栏物理引擎开关（反向存值，未写入默认开启；关闭后彻底禁用 INS 底栏与悬浮玻璃底栏拖拽/果冻/滑动收缩物理引擎）。
+static NSString *const DKKeyDockPhysicsDisabled      = @"DYKillerDockPhysicsDisabled";
+// 全局 Dock 栏百分比尺寸（10–250，默认 100）：整体大小、长度（宽）、高度（高），INS 底栏、悬浮玻璃底栏与抖音原生底栏均生效。
+static NSString *const DKKeyDockScalePercent         = @"DYKillerDockScalePercent";
+static NSString *const DKKeyDockLengthPercent        = @"DYKillerDockLengthPercent";
+static NSString *const DKKeyDockHeightPercent        = @"DYKillerDockHeightPercent";
+// 自定义拍摄图标：图片本体存文件（见 DKPlusIcon.xm），这个键只作设置项 identifier，
+// NSUserDefaults 里不写值。是否使用由「拍摄按钮」（DKKeyPlusStyle）选「自定义图片」决定。
 static NSString *const DKKeyPlusIcon         = @"DYKillerPlusIcon";
-// 底栏项目移除：每项一个 BOOL 键，前缀 + 抖音 tabID。
+// 底栏项目移除：每项一个 BOOL 键，前缀 + 抖音 tabID（见 DKTabBarRemoval.xm）。
 static NSString *const DKKeyBottomBarHidePrefix = @"DYKillerHideBottomBar.";
 static NSString *const DKKeyHidePlusButton      = @"DYKillerHideBottomBar.homepage_publish";
-// 设置主页入口的 identifier，不写 NSUserDefaults。
+// 设置主页入口的 identifier，NSUserDefaults 里不写值。
 static NSString *const DKKeyBottomBar           = @"DYKillerBottomBar";
 
 #pragma mark - 功能组：外观定制
 
 // 底栏样式（单选，整数）：0 默认 / 1 单图标 / 2 图标+文字，作用于首页、朋友或商城、消息、我。
 static NSString *const DKKeyTabBarStyle = @"DYKillerTabBarStyle";
-// 底栏图标样式（单选，整数）：0 原版（与抖音设计稿一致的画法）/ 1 TikTok 风格（简洁描边）。
-// 只影响插件自绘的底栏图标出图（DKTabBarIconTemplate），「底栏样式」为单图标 / 图标+文字时与悬浮玻璃底栏里生效。
-static NSString *const DKKeyTabBarIconStyle = @"DYKillerTabBarIconStyle";
-static NSString *const DKKeyGlassTabBarMergedShrink = @"DYKillerGlassTabBarMergedShrink";
-// 拍摄按钮（单选，整数）：0 默认 / 1 新图标 / 2 新双色图标 / 3 自定义图片（图片本体存文件，由 DKKeyPlusIcon 标识）。
+// 底栏分页图标样式：每项一个整数键，前缀 + 抖音 tabID；0 为 Dye 默认图标，其余为可选图标样式。
+static NSString *const DKKeyTabIconPrefix       = @"DYKillerTabBarIconStyle.";
+static NSString *const DKKeyTabIconHome         = @"DYKillerTabBarIconStyle.homepage_home";
+static NSString *const DKKeyTabIconFriends      = @"DYKillerTabBarIconStyle.homepage_familiar";
+static NSString *const DKKeyTabIconNotification = @"DYKillerTabBarIconStyle.homepage_notification";
+static NSString *const DKKeyTabIconProfile      = @"DYKillerTabBarIconStyle.homepage_profile";
+// 拍摄按钮（单选，整数）：0 默认 / 1 新图标 / 2 新双色图标 / 3 自定义图片（图片本体见 DKKeyPlusIcon）。
 static NSString *const DKKeyPlusStyle   = @"DYKillerPlusStyle";
 // 底栏文字：每项一个字符串键，前缀 + 抖音 tabID；未设置即抖音默认文字。
 static NSString *const DKKeyTabTitlePrefix       = @"DYKillerTabBarTitle.";
@@ -128,6 +184,8 @@ static NSString *const DKKeyTabTitleFriends      = @"DYKillerTabBarTitle.homepag
 static NSString *const DKKeyTabTitleMall         = @"DYKillerTabBarTitle.homepage_mall";
 static NSString *const DKKeyTabTitleNotification = @"DYKillerTabBarTitle.homepage_notification";
 static NSString *const DKKeyTabTitleProfile      = @"DYKillerTabBarTitle.homepage_profile";
+// 关闭底栏点击震动反馈（BOOL，默认 NO；作用于 Instagram 风格底栏、悬浮液态玻璃底栏与抖音原生底栏）。
+static NSString *const DKKeyTabBarDisableHaptic  = @"DYKillerTabBarDisableHaptic";
 
 #pragma mark - 功能组：互动按钮
 
@@ -145,7 +203,7 @@ static NSString *const DKKeyInteractionShareIcon = @"DYKillerInteractionShareIco
 
 // 透明度：0–100，默认 100；缩放：常规 50–100，默认 100；
 // 显示方式：0 显示 / 1 隐藏（不显示、仍可点击）/ 2 移除（不显示、不可点击，所在行收拢）。
-// 缩放与上移的范围由 DKAdjustRange 登记，开启「扩展所有缩放与位移」后放宽。
+// 缩放与上移的范围登记在 DKAdjustRange.m，开启「扩展所有缩放与位移」后放宽。
 static NSString *const DKKeyInteractionIconAlpha  = @"DYKillerInteractionIconAlpha";
 static NSString *const DKKeyInteractionLabelAlpha = @"DYKillerInteractionLabelAlpha";
 static NSString *const DKKeyAvatarAlpha           = @"DYKillerAvatarAlpha";
@@ -156,8 +214,6 @@ static NSString *const DKKeyMusicScale             = @"DYKillerMusicScale";
 static NSString *const DKKeyInteractionDisplay    = @"DYKillerInteractionDisplay";
 static NSString *const DKKeyAvatarDisplay         = @"DYKillerAvatarDisplay";
 static NSString *const DKKeyMusicDisplay          = @"DYKillerMusicDisplay";
-// 头像外轮廓（直播、限时日常、头像装扮等抖音按外环优先级仲裁的装饰）：0 显示 / 1 隐藏（点击行为不变）/ 2 移除（按无外环处理）。
-static NSString *const DKKeyAvatarRingDisplay     = @"DYKillerAvatarRingDisplay";
 // 头像下方关注入口：0 显示 / 1 隐藏（仍可点击）/ 2 移除（与已关注作者时一致）。
 static NSString *const DKKeyFollowButtonDisplay   = @"DYKillerFollowButtonDisplayMode";
 // 互动区域上移：0–100 pt，默认 0（抖音原位）；头像、互动按钮、音乐整体上移。
@@ -166,7 +222,7 @@ static NSString *const DKKeyInteractionOffset     = @"DYKillerInteractionOffset"
 #pragma mark - 功能组：昵称文案
 
 // 视频左下昵称一行与文案及其余信息行。透明度：0–100，默认 100；缩放：常规 25–100，默认 100；
-// 上移：常规 0–100 pt，默认 0。缩放与上移的范围由 DKAdjustRange 登记。
+// 上移：常规 0–100 pt，默认 0。缩放与上移的范围登记在 DKAdjustRange.m。
 static NSString *const DKKeyNicknameAlpha    = @"DYKillerNicknameAlpha";
 static NSString *const DKKeyDescriptionAlpha = @"DYKillerDescriptionAlpha";
 static NSString *const DKKeyNicknameScale    = @"DYKillerNicknameScale";
@@ -175,11 +231,12 @@ static NSString *const DKKeyInfoOffset       = @"DYKillerInfoOffset";
 
 #pragma mark - 功能组：进度条与图片指示器位置
 
-// 视频进度条上移、图文图片指示器上移：常规 0–100 pt，默认 0，范围由 DKAdjustRange 登记。
+// 视频进度条上移、图文图片指示器上移：常规 0–100 pt，默认 0。范围登记在 DKAdjustRange.m。
 static NSString *const DKKeyProgressOffset       = @"DYKillerProgressOffset";
 static NSString *const DKKeyStoryIndicatorOffset = @"DYKillerStoryIndicatorOffset";
 static NSString *const DKKeyRelatedBarOffset = @"DYKillerRelatedBarOffset";
-// 运行时测量缓存（不进备份）：进度条与图片指示器底边到交互层底边的原生距离（pt，不含上移）。
+// 本机实测缓存（不进备份）：进度条底边、图片指示器底边到交互层底边的原生距离（pt，不含本插件的上移），
+// 供「位置同图片指示器」提示使用。
 static NSString *const DKKeyProgressBaseBottom       = @"DYKillerProgressBaseBottom";
 static NSString *const DKKeyStoryIndicatorBaseBottom = @"DYKillerStoryIndicatorBaseBottom";
 
@@ -200,14 +257,15 @@ static NSString *const DKKeyProfilePublishTime = @"DYKillerProfileShowPublishTim
 static NSString *const DKKeyProfilePublishLocation = @"DYKillerProfileShowPublishLocation";
 // 播放页文案下方一行：具体发布时间（作品创建时间，按设备时区）与发布地区（作品城市代码与国家地区码，不含作者自选地点）。
 static NSString *const DKKeyPublishTimeEnabled = @"DYKillerShowPublishTime";
+static NSString *const DKKeyPublishInsPosition = @"DYKillerPublishInsPosition";
 static NSString *const DKKeyPublishLocationEnabled = @"DYKillerShowPublishLocation";
-// 国外地名解析用的 GeoNames 用户名（空串为未填写）；两个网页入口只作行标识，不存值。
+// 国外地名解析用的 GeoNames 用户名；空串为未填写。两个网页入口只作行标识，不存值。
 static NSString *const DKKeyGeoNamesUsername = @"DYKillerGeoNamesUsername";
 static NSString *const DKKeyGeoNamesRegister = @"DYKillerGeoNamesRegister";
 static NSString *const DKKeyGeoNamesWebServices = @"DYKillerGeoNamesWebServices";
 // 「文字颜色」子页入口标识，不存值。
 static NSString *const DKKeyPublishTextColors = @"DYKillerPublishTextColors";
-// 时间、地区各一套颜色：改色开关、颜色模式（同弹幕改色六种）、固定颜色、十六进制入口与渐变颜色。
+// 时间、地区两段文字各一套颜色：改色开关 / 颜色模式（同弹幕改色六种）/ 固定颜色 / 十六进制入口 / 渐变颜色。
 static NSString *const DKKeyPublishTimeColorEnabled = @"DYKillerPublishTimeColor";
 static NSString *const DKKeyPublishTimeColorMode = @"DYKillerPublishTimeColorMode";
 static NSString *const DKKeyPublishTimeFixedColor = @"DYKillerPublishTimeFixedColor";
@@ -233,6 +291,9 @@ static NSString *const DKKeyDoubleTapOpenComment = @"DYKillerDoubleTapOpenCommen
 // 播放页长按左下昵称复制「@昵称」、长按文案复制作品完整文案。
 static NSString *const DKKeyLongPressCopyNickname = @"DYKillerLongPressCopyNickname";
 static NSString *const DKKeyLongPressCopyDescription = @"DYKillerLongPressCopyDescription";
+// 清屏播放工具条：0 跟随底栏，1 液态玻璃，2 模糊玻璃。
+static NSString *const DKKeyPureControlsGlassStyle = @"DYKillerPureControlsGlassStyle";
+static NSString *const DKKeySearchVideoInputStyle = @"DYKillerSearchVideoInputStyle";
 static NSString *const DKKeyDetailHideBottomBar = @"DYKillerHideChatVideoBottomBar";
 static NSString *const DKKeyDetailReturnMode = @"DYKillerDetailReturnMode";
 static NSString *const DKKeyDetailSearchMode = @"DYKillerDetailSearchMode";
@@ -240,41 +301,29 @@ static NSString *const DKKeyDetailSearchMode = @"DYKillerDetailSearchMode";
 static NSString *const DKKeyProgressAlwaysVisible = @"DYKillerProgressAlwaysVisible";
 // 进度条只显示已播部分：隐藏未播放的那段轨道，显隐仍按抖音原逻辑。
 static NSString *const DKKeyProgressPlayedOnly = @"DYKillerProgressPlayedOnly";
+static NSString *const DKKeyProgressHideThumb = @"DYKillerProgressHideThumb";
 // 进度条旁的已播 / 总时长：0 关闭 / 1 两端（与进度条同一行）/ 2 右端 · 上方 / 3 右端 · 下方 / 4 两端 · 上方 / 5 两端 · 下方
 static NSString *const DKKeyProgressTimeStyle = @"DYKillerProgressTimeStyle";
 
-#pragma mark - 功能组：倍速与自动连播
-
-// 自动连播：开启时保持抖音连播服务为开（含长按面板里已移除连播入口的情况）；长按面板关掉连播时随之关闭。
-static NSString *const DKKeyAutoPlay = @"DYKillerAutoPlay";
-// 连播遇到直播时的停留时长：0 3s / 1 5s / 2 10s（未写入按 10s）/ 3 15s。
-static NSString *const DKKeyAutoPlayLiveIdle = @"DYKillerAutoPlayLiveIdle";
-// 内部状态：抖音连播服务由插件打开，关闭插件开关时据此撤回；不进备份。
-static NSString *const DKKeyAutoPlayOwned = @"DYKillerAutoPlayOwned";
-// 原生倍速持续生效：长按面板选定的倍速在后续视频保持，直到选回 1.0x。
-static NSString *const DKKeySpeedForce = @"DYKillerSpeedForce";
-// 内部状态：持续生效开启时保持的倍速（double，未写入或 1 为不保持）；不进备份。
-static NSString *const DKKeySpeedSticky = @"DYKillerSpeedSticky";
-// 倍速悬浮按钮：总开关、独立持续生效开关、档位表（逗号分隔，未写入按默认档位）、自定义图标、
-// 按钮大小与透明度（范围由 DKAdjustRange 登记），以及按钮位置（内部状态，不进备份）。
-static NSString *const DKKeySpeedFloat = @"DYKillerSpeedFloat";
-static NSString *const DKKeySpeedFloatForce = @"DYKillerSpeedFloatForce";
-static NSString *const DKKeySpeedFloatList = @"DYKillerSpeedFloatList";
-static NSString *const DKKeySpeedFloatIcon = @"DYKillerSpeedFloatIcon";
-static NSString *const DKKeySpeedFloatScale = @"DYKillerSpeedFloatScale";
-static NSString *const DKKeySpeedFloatAlpha = @"DYKillerSpeedFloatAlpha";
-static NSString *const DKKeySpeedFloatPosition = @"DYKillerSpeedFloatPosition";
-
 #pragma mark - 功能组：播放页精简
 
-// 每项单选：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
+// 每项单选，存整数：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
 static NSString *const DKKeyPlaybackFullscreenMode         = @"DYKillerPlaybackFullscreenMode";
 static NSString *const DKKeyPlaybackDanmakuMode            = @"DYKillerPlaybackDanmakuMode";
-// 移除首页双列作品流右下角的 AI 按钮。
+static NSString *const DKKeyPlaybackClearButton = @"DYKillerPlaybackClearButton";
+static NSString *const DKKeyPlaybackClearKeepProgress = @"DYKillerPlaybackClearKeepProgress";
+static NSString *const DKKeyPlaybackClearButtonIcon = @"DYKillerPlaybackClearButtonIcon";
+static NSString *const DKKeyPlaybackRemoveTopicSticker = @"DYKillerPlaybackRemoveTopicSticker";
+static NSString *const DKKeyAutoPlay = @"DYKillerAutoPlay";
+static NSString *const DKKeyAutoPlayLiveIdle = @"DYKillerAutoPlayLiveIdle";
+static NSString *const DKKeyAutoPlayOwned = @"DYKillerAutoPlayOwned";
+
+static NSString *const DKKeyPlaybackHideVideoAIEntrance    = @"DYKillerPlaybackHideVideoAIEntrance";
+static NSString *const DKKeyPlaybackHidePauseRecognition   = @"DYKillerPlaybackHidePauseRecognition";
+// 开关：移除首页双列作品流右下角的 AI 按钮。
 static NSString *const DKKeyDoubleColumnRemoveCopilot      = @"DYKillerDoubleColumnRemoveCopilot";
-// 移除视频与图文播放页上悬浮的话题贴纸。
-static NSString *const DKKeyPlaybackRemoveTopicSticker      = @"DYKillerPlaybackRemoveTopicSticker";
-// 锚点标签按业务号区分：目录记录运行时遇到的类型，独立档位用前缀键，统一三档键另计。
+// 锚点标签：同一种锚点元素，按锚点业务号区分。
+// 旧 BOOL 键迁移为统一三档；目录只记录实际遇到的类型，独立档位沿用既有键或动态前缀。
 static NSString *const DKKeyPlaybackRemoveAllAnchors       = @"DYKillerPlaybackRemoveAllAnchors";
 static NSString *const DKKeyPlaybackAllAnchorsMode         = @"DYKillerPlaybackAllAnchorsMode";
 static NSString *const DKKeyPlaybackAnchorsPage            = @"DYKillerPlaybackAnchorsPage";
@@ -319,6 +368,9 @@ static NSString *const DKKeyPlaybackRelatedVideoMode       = @"DYKillerPlaybackR
 static NSString *const DKKeyPlaybackVideoCollectionMode    = @"DYKillerPlaybackVideoCollectionMode";
 static NSString *const DKKeyPlaybackHotspotMode            = @"DYKillerPlaybackHotspotMode";
 static NSString *const DKKeyPlaybackAppDownloadMode        = @"DYKillerPlaybackAppDownloadMode";
+// 直播预览控制按钮（反向存值，未写入默认显示；开启开关=显示，关闭开关=隐藏）：点击进入直播间按钮、旁侧旋转/横屏按钮。
+static NSString *const DKKeyLiveHideEnterRoomButton        = @"DYKillerLiveHideEnterRoomButton";
+static NSString *const DKKeyLiveHideRotateButton           = @"DYKillerLiveHideRotateButton";
 
 #pragma mark - 功能组：内容过滤
 
@@ -358,14 +410,22 @@ static NSString *const DKKeyTopBarSearchMode  = @"DYKillerTopBarSearchMode";
 static NSString *const DKKeyBlockSideBarSwipe = @"DYKillerBlockSideBarSwipe";
 // 顶栏透明度：0–100，默认 100；作用于左侧栏入口、全部频道与搜索图标。
 static NSString *const DKKeyTopBarAlpha       = @"DYKillerTopBarAlpha";
-// 顶栏液态玻璃的材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
-static NSString *const DKKeyTopBarGlass        = @"DYKillerTopBarGlass";
-static NSString *const DKKeyTopBarGlassClear   = @"DYKillerTopBarGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyTopBarGlassOpacity = @"DYKillerTopBarGlassOpacity";
+// 顶栏液态玻璃的材质单选（DKMakeGlassChoiceWithMatte）：总开关 + 清透档 + 柔性粉雾 + 粉雾玻璃四个 BOOL。
+static NSString *const DKKeyTopBarGlass         = @"DYKillerTopBarGlass";
+static NSString *const DKKeyTopBarGlassClear    = @"DYKillerTopBarGlassClear";
+static NSString *const DKKeyTopBarGlassMatte    = @"DYKillerTopBarGlassMatte";
+static NSString *const DKKeyTopBarGlassPinkMist = @"DYKillerTopBarGlassPinkMist";
+// 顶栏选中色：0 默认 / 1 柔粉微光（视频同款选中色）。
+static NSString *const DKKeyTopBarSelectedStyle = @"DYKillerTopBarSelectedStyle";
 // 顶栏液态玻璃尺寸：圆钮与胶囊的统一高度（百分比）、胶囊长度（百分比）。
 static NSString *const DKKeyTopBarGlassHeight  = @"DYKillerTopBarGlassHeight";
 static NSString *const DKKeyTopBarGlassLength  = @"DYKillerTopBarGlassLength";
+// 顶栏动态收缩（单选，整数）：0 关闭 / 1 跟随底栏 / 2 tiktok交互 / 3 Siriai交互；仅 iPhone 生效。
+static NSString *const DKKeyTopBarGlassCollapse = @"DYKillerTopBarGlassCollapse";
+// 顶栏 Siriai 收缩为顶部细条后自动隐藏短线（独立开关，跟随底栏时与底栏隐藏短线任一开启即生效）。
+static NSString *const DKKeyTopBarSiriaiHideLine = @"DYKillerTopBarSiriaiHideLine";
+// 默认隐藏顶部按钮（暂停时显示）：默认关闭；开启后播放期间自动隐藏顶部按钮，仅点击暂停视频时显现（原生与 Instagram风均生效）。
+static NSString *const DKKeyTopBarHideUntilPaused = @"DYKillerTopBarHideUntilPaused";
 
 #pragma mark - 功能组：未读红点
 
@@ -373,11 +433,10 @@ static NSString *const DKKeyTopBarGlassLength  = @"DYKillerTopBarGlassLength";
 static NSString *const DKKeyTabBarRemoveBadge  = @"DYKillerTabBarRemoveBadge";
 static NSString *const DKKeyTopBarRemoveBadge  = @"DYKillerTopBarRemoveBadge";
 static NSString *const DKKeySideBarRemoveBadge = @"DYKillerSideBarRemoveBadge";
-static NSString *const DKKeySideBarHideMiniApps = @"DYKillerSideBarHideMiniApps";
 
 #pragma mark - 功能组：朋友页精简
 
-// 每项单选：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
+// 每项单选，存整数：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
 // 顶栏：左上角头像和加号（日常相机）、中间「限时日常」胶囊（移除时天窗也不再展开）、右上角朋友按钮。
 static NSString *const DKKeyFriendAvatarEntryMode   = @"DYKillerFriendAvatarEntryMode";
 static NSString *const DKKeyFriendDailyMode         = @"DYKillerFriendDailyMode";
@@ -389,18 +448,19 @@ static NSString *const DKKeyFriendSendMessageMode   = @"DYKillerFriendSendMessag
 // 作品：昵称右侧「日常」标签、文案上方关注标签（你的关注 / 互相关注等关系文案）。
 static NSString *const DKKeyFriendStoryTagMode      = @"DYKillerFriendStoryTagMode";
 static NSString *const DKKeyFriendFollowTagMode     = @"DYKillerFriendFollowTagMode";
-// 移除朋友页内容流里的「看看朋友推荐的作品」卡片。
+// 内容：移除朋友页内容流里的「看看朋友推荐的作品」卡片（开关）。
 static NSString *const DKKeyFriendRemoveRecommendCard = @"DYKillerFriendRemoveRecommendCard";
 
 #pragma mark - 功能组：消息页精简
 
-// 每项单选：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
+// 每项单选，存整数：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
 // 顶栏
 static NSString *const DKKeyMessageSideBarMode      = @"DYKillerMessageSideBarMode";
 static NSString *const DKKeyMessageSlotMode         = @"DYKillerMessageSlotMode";
 static NSString *const DKKeyMessageSearchMode       = @"DYKillerMessageSearchMode";
 static NSString *const DKKeyMessagePlusMode         = @"DYKillerMessagePlusMode";
 // 列表顶部：头像行开头的业务入口、头像行里的好友头像、互动消息会话。
+static NSString *const DKKeyMessageHideAvatarRow    = @"DYKillerMessageHideAvatarRow";
 static NSString *const DKKeyMessageDailyMode        = @"DYKillerMessageDailyMode";
 static NSString *const DKKeyMessageFriendAvatarMode = @"DYKillerMessageFriendAvatarMode";
 static NSString *const DKKeyMessageInteractionMode  = @"DYKillerMessageInteractionMode";
@@ -412,18 +472,14 @@ static NSString *const DKKeyChatPlayEntryMode           = @"DYKillerChatPlayEntr
 static NSString *const DKKeyChatRemovePlusPhotos        = @"DYKillerChatRemovePlusPhotos";
 static NSString *const DKKeyChatInputGlass              = @"DYKillerChatInputGlass";
 static NSString *const DKKeyChatInputGlassClear         = @"DYKillerChatInputGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyChatInputGlassOpacity = @"DYKillerChatInputGlassOpacity";
 // 图文详情页液态玻璃的材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyNoteDetailGlass      = @"DYKillerNoteDetailGlass";
 static NSString *const DKKeyNoteDetailGlassClear = @"DYKillerNoteDetailGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyNoteDetailGlassOpacity = @"DYKillerNoteDetailGlassOpacity";
+// 搜索页左上角返回键 (<) 与顶部搜索框胶囊外观（单选，整数）：0 原生 / 1 液态玻璃 / 2 模糊玻璃（默认 0）。
+static NSString *const DKKeySearchBarGlassStyle = @"DYKillerSearchBarGlassStyle";
 // 听抖音页液态玻璃
 static NSString *const DKKeyListenFeedGlass      = @"DYKillerListenFeedGlass";
 static NSString *const DKKeyListenFeedGlassClear = @"DYKillerListenFeedGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyListenFeedGlassOpacity = @"DYKillerListenFeedGlassOpacity";
 static NSString *const DKKeyChatRemoveBack              = @"DYKillerChatRemoveBack";
 static NSString *const DKKeyChatRemoveUnread            = @"DYKillerChatRemoveUnread";
 static NSString *const DKKeyChatRemoveOnline            = @"DYKillerChatRemoveOnline";
@@ -445,7 +501,7 @@ static NSString *const DKKeyFeedMenuHidePrefix    = @"DYKillerHideFeedMenu.";
 static NSString *const DKKeyFeedMenuCatalog       = @"DYKillerFeedMenuCatalog";
 // 宫格排列（单选，整数）：0 每行 1 个（抖音原生列表）/ 1 每行 2 个 / 2 每行 3 个 / 3 每行 4 个。
 static NSString *const DKKeyFeedMenuColumns       = @"DYKillerFeedMenuColumns";
-// 设置子页入口的 identifier，不写 NSUserDefaults。
+// 设置子页入口的 identifier，NSUserDefaults 里不写值。
 static NSString *const DKKeyFeedMenu              = @"DYKillerFeedMenu";
 // 长按作品不弹出长按面板（BOOL）。
 static NSString *const DKKeyFeedMenuNoPanel       = @"DYKillerFeedMenuNoPanel";
@@ -457,8 +513,6 @@ static NSString *const DKKeyCommentMenu           = @"DYKillerCommentMenu";
 // 作品长按菜单的材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyFeedMenuGlass         = @"DYKillerFeedMenuGlass";
 static NSString *const DKKeyFeedMenuGlassClear    = @"DYKillerFeedMenuGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyFeedMenuGlassOpacity = @"DYKillerFeedMenuGlassOpacity";
 // 复制评论时去掉开头的「@用户名: 」，只复制评论内容。
 static NSString *const DKKeyCommentCopyWithoutName = @"DYKillerCommentCopyWithoutName";
 
@@ -467,7 +521,7 @@ static NSString *const DKKeyCommentCopyWithoutName = @"DYKillerCommentCopyWithou
 static NSString *const DKKeyProfileHideUGCGuide = @"DYKillerHideProfileUGCGuide";
 
 // 个人主页精简，只作用于自己的主页。
-// 每项单选：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
+// 每项单选，存整数：0 显示 / 1 隐藏（不显示、仍可点击，位置保留）/ 2 移除（不显示、不可点击，按抖音原生排布收拢）。
 // 顶栏：添加好友、访客、搜索图标、侧栏图标。
 static NSString *const DKKeyProfileAddFriendMode     = @"DYKillerProfileAddFriendMode";
 static NSString *const DKKeyProfileVisitorMode       = @"DYKillerProfileVisitorMode";
@@ -482,9 +536,13 @@ static NSString *const DKKeyProfileStatsMode         = @"DYKillerProfileStatsMod
 static NSString *const DKKeyProfileEditMode          = @"DYKillerProfileEditMode";
 // 内容：「记录下幸福瞬间」等发布引导横幅（按所在分区识别）。
 static NSString *const DKKeyProfileGuideBannerMode   = @"DYKillerProfileGuideBannerMode";
-// 移除观看历史、全部功能等入口所在的整行，不占位。
+// 功能区（开关）：移除观看历史、全部功能等入口所在的整行，不占位。
+static NSString *const DKKeyHomeDrawerHidePrefix    = @"DYKillerHomeDrawerHide.";
+static NSString *const DKKeyProfileDrawerHidePrefix = @"DYKillerProfileDrawerHide.";
+static NSString *const DKKeyProfileHidePrivateWorks = @"DYKillerProfileHidePrivateWorks";
+static NSString *const DKKeyProfileHideMixManager   = @"DYKillerProfileHideMixManager";
 static NSString *const DKKeyProfileRemoveServiceArea = @"DYKillerProfileRemoveServiceArea";
-// 分页开关：开启即移除对应分页。
+// 分页（开关）：开启即移除对应分页。
 static NSString *const DKKeyProfileRemovePostTab      = @"DYKillerProfileRemovePostTab";
 static NSString *const DKKeyProfileRemoveDailyTab     = @"DYKillerProfileRemoveDailyTab";
 static NSString *const DKKeyProfileRemoveFavoriteTab  = @"DYKillerProfileRemoveFavoriteTab";
@@ -512,22 +570,20 @@ static NSString *const DKKeyMediaSaveHaptic        = @"DYKillerMediaSaveHaptic";
 // 通用提示面板的材质单选：总开关关时为系统模糊，开时按清透档取 Regular / Clear。
 static NSString *const DKKeyMediaSaveGlass         = @"DYKillerMediaSaveGlass";
 static NSString *const DKKeyMediaSaveGlassClear    = @"DYKillerMediaSaveGlassClear";
-// 玻璃透明度 0–100，未写入按 100（现状）。
-static NSString *const DKKeyMediaSaveGlassOpacity = @"DYKillerMediaSaveGlassOpacity";
 
 #pragma mark - 功能组：备份工具
 
-// 备份工具页的四个动作行，只作设置项 identifier，不写 NSUserDefaults。
+// 备份工具页的四个动作行，只作设置项 identifier，NSUserDefaults 里不写值。
 static NSString *const DKKeyBackupExport  = @"DYKillerBackupExport";
 static NSString *const DKKeyBackupRestore = @"DYKillerBackupRestore";
 static NSString *const DKKeyBackupUndo    = @"DYKillerBackupUndo";
 static NSString *const DKKeyBackupReset   = @"DYKillerBackupReset";
-// 上次导出备份的时间（NSDate）；不属于任何设置项，不进备份、恢复默认也不清。
+// 上次导出备份的时间（NSDate）。不属于任何设置项：不进备份，恢复默认也不清。
 static NSString *const DKKeyBackupLastExportDate = @"DYKillerBackupLastExportDate";
 
 #pragma mark - 设置页
 
-// 「液态玻璃 (iOS26+)」子页入口的 identifier（不写值），供玻璃守卫在低系统灰显整个入口。
+// 「液态玻璃 (iOS26+)」子页入口的 identifier，供玻璃守卫在低系统灰显整个入口；不写值。
 static NSString *const DKKeySettingsPageGlass = @"DYKillerPageLiquidGlass";
 
 #pragma mark - 功能组：调整范围
@@ -544,61 +600,101 @@ static NSString *const DKKeyProfileSettingsEntryPosition = @"DYKillerProfileSett
 // 入口文字（单选，整数）：0「DYKiller」/ 1「插件设置」。
 static NSString *const DKKeyProfileSettingsEntryName = @"DYKillerProfileSettingsEntryName";
 
+#pragma mark - 功能组：刷新率与流畅度
+
+// 全局 120Hz（强制高刷）：默认关闭，独立于悬浮玻璃底栏与 iOS 26 玻璃能力门。
+static NSString *const DKKeyGlobalHighRefreshRate = @"DYKillerGlobalHighRefreshRate";
+// 视频上下滑动顺畅（信息流连续惯性滑）：默认关闭；开启后解除单页卡壳限制，猛滑松手可连续顺滑滑过多个视频并自动对齐落位播放。
+static NSString *const DKKeyFeedSmoothContinuousScroll = @"DYKillerFeedSmoothContinuousScroll";
+static NSString *const DKKeyInteractionAnimations     = @"DYKillerInteractionAnimations";
+// 自定义切换视频交互动画速度：默认关闭；开启后支持 0.00~3.00 秒（0.01 秒步进，以百分之一秒整数 0..300 存储）自定义上下切视频过渡耗时。
+static NSString *const DKKeyCustomVideoSwitchSpeedEnabled      = @"DYKillerCustomVideoSwitchSpeedEnabled";
+static NSString *const DKKeyCustomVideoSwitchSpeedCentiseconds = @"DYKillerCustomVideoSwitchSpeedCentiseconds";
+
+#pragma mark - 功能组：Instagram风
+
+// 刷视频界面风格（单选，整数）：0 原生 / 1 Instagram风。
+static NSString *const DKKeyFeedStyleMode            = @"DYKillerFeedStyleMode";
+// Instagram风子功能开关（反向存值，未写入默认开启，可在「Instagram风」设置页逐项单独开关）。
+static NSString *const DKKeyInsTopBarLayout          = @"DYKillerInsDisableTopBarLayout";
+// 顶部「Reels · 好友」界面允许自由左滑/滑出其他页面（正向存值，默认关闭：仅允许在顶部已显示的按钮之间左右滑动切换）。
+static NSString *const DKKeyInsTopBarFreeLeftSwipe   = @"DYKillerInsTopBarFreeLeftSwipe";
+static NSString *const DKKeyInsTopLeftPublish        = @"DYKillerInsDisableTopLeftPublish";
+static NSString *const DKKeyInsHideTopSearch         = @"DYKillerInsDisableHideTopSearch";
+static NSString *const DKKeyInsTopBarAutoHide        = @"DYKillerInsDisableTopBarAutoHide";
+static NSString *const DKKeyInsVideoFullscreen       = @"DYKillerInsDisableVideoFullscreen";
+static NSString *const DKKeyInsRightIcons            = @"DYKillerInsDisableRightIcons";
+static NSString *const DKKeyInsRightCleanAvatarMusic = @"DYKillerInsDisableRightCleanAvatarMusic";
+static NSString *const DKKeyInsAuthorOverlay         = @"DYKillerInsDisableAuthorOverlay";
+static NSString *const DKKeyInsShowAuthorAvatar      = @"DYKillerInsDisableAuthorAvatar";
+static NSString *const DKKeyInsShowFollowButton      = @"DYKillerInsDisableShowFollowButton";
+// Instagram风底部相关搜索栏（正向存值，默认关闭，开启后显示抖音原生「相关搜索」栏）。
+static NSString *const DKKeyInsShowRelatedBar        = @"DYKillerInsShowRelatedBar";
+// Instagram风半屏评论区顶部居中白色下拉短条（反向存值，未写入默认显示，关闭后隐藏并收紧顶部间距）。
+static NSString *const DKKeyInsCommentGrabber        = @"DYKillerInsDisableCommentGrabber";
+// 全局收藏提示开关（反向存值，未写入默认显示；关闭后原生与 Instagram风均不再弹出「收藏成功 · 去看看」与「取消收藏」提示）。
+static NSString *const DKKeyHideFavoriteSuccessToast = @"DYKillerHideFavoriteSuccessToast";
+// 关注页顶部「N 个直播 ▾」悬浮胶囊开关（正向存值，默认关闭；开启后隐藏该胶囊）。
+static NSString *const DKKeyHideFollowLiveCapsule    = @"DYKillerHideFollowLiveCapsule";
+// Instagram风右侧六键独立开关（反向存值，未写入默认开启）：点赞 / 评论 / 转发 / 分享 / 收藏 / 更多(=)。
+static NSString *const DKKeyInsBtnLike               = @"DYKillerInsDisableBtnLike";
+static NSString *const DKKeyInsBtnComment            = @"DYKillerInsDisableBtnComment";
+static NSString *const DKKeyInsBtnRepost             = @"DYKillerInsDisableBtnRepost";
+static NSString *const DKKeyInsBtnShare              = @"DYKillerInsDisableBtnShare";
+static NSString *const DKKeyInsBtnFavorite           = @"DYKillerInsDisableBtnFavorite";
+static NSString *const DKKeyInsMoreSheetStyle        = @"DYKillerInsMoreSheetStyle";
+static NSString *const DKKeyInsBtnMore               = @"DYKillerInsDisableBtnMore";
+static NSString *const DKKeyInsBottomDock            = @"DYKillerInsDisableBottomDock";
+// Instagram风底部五栏导航各按钮独立开关（反向存值，未写入默认开启）：首页 / Reels / 消息 / 搜索 / 我的。
+static NSString *const DKKeyInsDockHome              = @"DYKillerInsDisableDockHome";
+static NSString *const DKKeyInsDockReels             = @"DYKillerInsDisableDockReels";
+static NSString *const DKKeyInsDockDirect            = @"DYKillerInsDisableDockDirect";
+static NSString *const DKKeyInsDockSearch            = @"DYKillerInsDisableDockSearch";
+static NSString *const DKKeyInsDockProfile           = @"DYKillerInsDisableDockProfile";
+// Instagram风可选底部模糊遮罩（正向存值，默认关闭；开启后保持原生未裁切视频比例，底部叠加视频色模糊遮罩）。
+static NSString *const DKKeyInsBottomBlurMask        = @"DYKillerInsBottomBlurMask";
+// Instagram风底栏无底色（单选，整数）：0 关闭（INS 灰黑底）/ 1 始终无底色（清透）/ 2 跟随系统（深色暗黑底 / 浅色无底色）。
+static NSString *const DKKeyInsDockNoBackdrop        = @"DYKillerInsDockNoBackdrop";
+static NSString *const DKKeyInsPlayerControls        = @"DYKillerInsDisablePlayerControls";
+// Instagram风 首页 / 消息 / 我的 / 点赞动画 子开关（反向存值，开启 Instagram风 时默认全部启用，关闭 Instagram风 后零影响）。
+static NSString *const DKKeyInsHomeFeed              = @"DYKillerInsDisableHomeFeed";
+// Instagram风底栏最左首页（Home）按钮自定义接入页面（单选，整数）：
+// 0 默认（Instagram首页）/ 1 同城 / 2 关注 / 3 好友 / 4 热点 / 5 经验 / 6 团购 / 7 直播。
+static NSString *const DKKeyInsHomeTabTarget         = @"DYKillerInsHomeTabTarget";
+// 2.0.7：Instagram风首页信息流「仅推荐图文作品」（正向存值，默认关闭；开启后首页只填充图文/图集作品，过滤视频与直播）。
+static NSString *const DKKeyInsHomeFeedImageOnly     = @"DYKillerInsHomeFeedImageOnly";
+// 2.0.7：Instagram风个人主页隐藏头像左上角「打造你的专属空间…」便签气泡（正向存值，默认关闭）。
+static NSString *const DKKeyInsProfileHideNoteBubble = @"DYKillerInsProfileHideNoteBubble";
+// Instagram风个人主页点击名字「公开资料」弹窗外观（单选，整数）：0 原生 / 1 液态玻璃 / 2 模糊玻璃（默认 0）。
+static NSString *const DKKeyInsProfileInfoPopoverStyle = @"DYKillerInsProfileInfoPopoverStyle";
+// Instagram风消息页隐藏右上角新建消息按钮（正向存值，默认关闭）。
+static NSString *const DKKeyInsMessagesHideCompose     = @"DYKillerInsMessagesHideCompose";
+// Instagram风消息页隐藏列表上方左侧「消息」标题（正向存值，默认关闭）。
+static NSString *const DKKeyInsMessagesHideSectionTitle  = @"DYKillerInsMessagesHideSectionTitle";
+// Instagram风消息页隐藏列表上方右侧「陌生消息」按钮（正向存值，默认关闭）。
+static NSString *const DKKeyInsMessagesHideStrangerEntry = @"DYKillerInsMessagesHideStrangerEntry";
+// Instagram风个人主页隐藏头像旁重复名字（正向存值，默认关闭）。
+static NSString *const DKKeyInsProfileHideHeaderName   = @"DYKillerInsProfileHideHeaderName";
+static NSString *const DKKeyInsProfileHideAvatarPlus   = @"DYKillerInsProfileHideAvatarPlus";
+// Instagram风个人主页隐藏关注/发消息右侧推荐加好友按钮 (+👤)（正向存值，默认关闭）。
+static NSString *const DKKeyInsProfileHideAddFriendBtn = @"DYKillerInsProfileHideAddFriendBtn";
+// Instagram风作者主页未关注时「关注」按钮颜色（单选，整数）：0 原生（INS 蓝）/ 1 红色（抖音红 #FE2C55）。
+static NSString *const DKKeyInsProfileFollowBtnColor   = @"DYKillerInsProfileFollowBtnColor";
+static NSString *const DKKeyInsMessagesUI            = @"DYKillerInsDisableMessagesUI";
+static NSString *const DKKeyInsProfileUI             = @"DYKillerInsDisableProfileUI";
+static NSString *const DKKeyInsLikeAnimation         = @"DYKillerInsDisableLikeAnimation";
+
+// 播放器一键静音与记忆偏好（显示静音按钮默认开启，记忆静音状态默认关闭）。
+static NSString *const DKKeyPlayerMuteButtonEnabled  = @"DYKillerDisablePlayerMuteButton";
+static NSString *const DKKeyPlayerMuteRemember       = @"DYKillerPlayerMuteRemember";
+static NSString *const DKKeyPlayerMuteSavedState     = @"DYKillerPlayerMuteSavedState";
+
+// 作者主页：视频左滑进入作者主页时默认定位至作品页（而非商品橱窗），默认关闭。
+static NSString *const DKKeyLeftSwipeProfileDefaultWorks = @"DYKillerLeftSwipeProfileDefaultWorks";
+
 #pragma mark - 功能组：调试工具
 
 static NSString *const DKKeyDebugInspectorEnabled = @"DYKillerDebugInspectorEnabled";
-
-
-#pragma mark - 功能组：Instagram 风格（提纯自 SOLHK/DYe 2.6.8，MIT）
-
-static NSString *const DKKeyFeedStyleMode = @"DYKillerFeedStyleMode";
-// 深浅色外观跟随（单选，整数）：0「跟随系统」/ 1「跟随抖音」。提纯自 DYe 2.6.8，暗色体系未搬回，功能空转。
-static NSString *const DKKeyAppearanceFollowMode = @"DYKillerAppearanceFollowMode";
-// 强制全局暗色（开关，默认关）：与 INS 主页互相独立，只管深浅色不启用任何 INS 布局。
-static NSString *const DKKeyForceGlobalDarkMode = @"DYKillerForceGlobalDarkMode";
-static NSString *const DKKeyInsAuthorOverlay = @"DYKillerInsDisableAuthorOverlay";
-static NSString *const DKKeyInsBottomBlurMask = @"DYKillerInsBottomBlurMask";
-static NSString *const DKKeyInsBottomDock = @"DYKillerInsDisableBottomDock";
-static NSString *const DKKeyInsBtnComment = @"DYKillerInsDisableBtnComment";
-static NSString *const DKKeyInsBtnFavorite = @"DYKillerInsDisableBtnFavorite";
-static NSString *const DKKeyInsBtnLike = @"DYKillerInsDisableBtnLike";
-static NSString *const DKKeyInsBtnMore = @"DYKillerInsDisableBtnMore";
-static NSString *const DKKeyInsBtnRepost = @"DYKillerInsDisableBtnRepost";
-static NSString *const DKKeyInsBtnShare = @"DYKillerInsDisableBtnShare";
-static NSString *const DKKeyInsCommentGrabber = @"DYKillerInsDisableCommentGrabber";
-static NSString *const DKKeyInsDockNoBackdrop = @"DYKillerInsDockNoBackdrop";
-static NSString *const DKKeyInsHideTopSearch = @"DYKillerInsDisableHideTopSearch";
-static NSString *const DKKeyInsHomeFeed = @"DYKillerInsDisableHomeFeed";
-static NSString *const DKKeyInsHomeFeedImageOnly = @"DYKillerInsHomeFeedImageOnly";
-static NSString *const DKKeyInsHomeTabTarget = @"DYKillerInsHomeTabTarget";
-static NSString *const DKKeyInsLikeAnimation = @"DYKillerInsDisableLikeAnimation";
-static NSString *const DKKeyInsMessagesHideCompose = @"DYKillerInsMessagesHideCompose";
-static NSString *const DKKeyInsMessagesHideSectionTitle = @"DYKillerInsMessagesHideSectionTitle";
-static NSString *const DKKeyInsMessagesHideStrangerEntry = @"DYKillerInsMessagesHideStrangerEntry";
-static NSString *const DKKeyInsMessagesUI = @"DYKillerInsDisableMessagesUI";
-static NSString *const DKKeyInsPlayerControls = @"DYKillerInsDisablePlayerControls";
-static NSString *const DKKeyInsProfileFollowBtnColor = @"DYKillerInsProfileFollowBtnColor";
-static NSString *const DKKeyInsProfileHideAddFriendBtn = @"DYKillerInsProfileHideAddFriendBtn";
-static NSString *const DKKeyInsProfileHideOtherAddFriendBtn = @"DYKillerInsProfileHideOtherAddFriendBtn";
-static NSString *const DKKeyInsProfileHideAvatarPlus = @"DYKillerInsProfileHideAvatarPlus";
-static NSString *const DKKeyInsProfileHideHeaderName = @"DYKillerInsProfileHideHeaderName";
-static NSString *const DKKeyInsProfileHideNoteBubble = @"DYKillerInsProfileHideNoteBubble";
-static NSString *const DKKeyInsMoreMenuDebug = @"DYKillerInsMoreMenuDebug";
-static NSString *const DKKeyInsMoreMenuProbeCopy = @"DYKillerInsMoreMenuProbeCopy";
-static NSString *const DKKeyInsProfileInfoPopoverStyle = @"DYKillerInsProfileInfoPopoverStyle";
-static NSString *const DKKeyInsMoreMenuStyle = @"DYKillerInsMoreMenuStyle";
-static NSString *const DKKeyInsProfileUI = @"DYKillerInsDisableProfileUI";
-static NSString *const DKKeyInsRightCleanAvatarMusic = @"DYKillerInsDisableRightCleanAvatarMusic";
-static NSString *const DKKeyInsRightIcons = @"DYKillerInsDisableRightIcons";
-static NSString *const DKKeyInsShowFollowButton = @"DYKillerInsDisableShowFollowButton";
-static NSString *const DKKeyInsShowRelatedBar = @"DYKillerInsShowRelatedBar";
-static NSString *const DKKeyInsTopBarAutoHide = @"DYKillerInsDisableTopBarAutoHide";
-static NSString *const DKKeyInsTopBarLayout = @"DYKillerInsDisableTopBarLayout";
-static NSString *const DKKeyInsTopLeftPublish = @"DYKillerInsDisableTopLeftPublish";
-static NSString *const DKKeyInsVideoFullscreen = @"DYKillerInsDisableVideoFullscreen";
-static NSString *const DKKeyLeftSwipeProfileDefaultWorks = @"DYKillerLeftSwipeProfileDefaultWorks";
-static NSString *const DKKeyPlayerMuteButtonEnabled = @"DYKillerDisablePlayerMuteButton";
-static NSString *const DKKeyPlayerMuteRemember = @"DYKillerPlayerMuteRemember";
-static NSString *const DKKeyPlayerMuteSavedState = @"DYKillerPlayerMuteSavedState";
+static NSString *const DKKeyDebugAudioProbeEnabled = @"DYKillerDebugAudioProbeEnabled";
 
 #endif /* DKKeys_h */

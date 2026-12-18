@@ -1,13 +1,16 @@
-// DKUtils.m — 偏好读取、控制器查找、玻璃染色与文字改色的共享工具实现。
+//
+//  DKUtils.m
+//  作为普通 .m 编译一次、被各功能文件链接复用。
+//
 
 #import "DKUtils.h"
 #import "DKGlassGuard.h"
 #import "DKKeys.h"
 #import "DouyinHeaders.h"
 
+#import <objc/message.h>
 #import <objc/runtime.h>
 
-// 提纯自 DYe 2.6.8：全局外观变化广播通知名。
 NSString *const DKPluginAppearanceDidChangeNotification = @"DKPluginAppearanceDidChangeNotification";
 
 BOOL DKPrefBool(NSString *key) {
@@ -32,7 +35,98 @@ CGFloat DKPrefFraction(NSString *key, NSInteger defaultPercent) {
 }
 
 BOOL DKAudioSamplingWanted(void) {
-    return DKPrefBool(DKKeyDebugInspectorEnabled) || DKPrefInteger(DKKeyAudioVizPosition) != 0;
+    return DKPrefInteger(DKKeyAudioVizPosition) != 0
+        || (DKPrefBool(DKKeyDebugInspectorEnabled) && DKPrefBool(DKKeyDebugAudioProbeEnabled));
+}
+
+#pragma mark - 全局深浅色外观解析
+
+BOOL DKAppearanceFollowsDouyin(void) {
+    return [[NSUserDefaults standardUserDefaults] integerForKey:DKKeyAppearanceFollowMode] == DKAppearanceFollowDouyin;
+}
+
+UIUserInterfaceStyle DKSystemInterfaceStyle(UIView *refView) {
+    UIWindowScene *scene = refView.window.windowScene;
+    if (!scene) {
+        UIWindowScene *inactiveFallback = nil;
+        for (UIScene *s in UIApplication.sharedApplication.connectedScenes) {
+            if (![s isKindOfClass:UIWindowScene.class]) continue;
+            UIWindowScene *ws = (UIWindowScene *)s;
+            if (ws.activationState == UISceneActivationStateForegroundActive) {
+                scene = ws;
+                break;
+            }
+            if (!inactiveFallback && ws.activationState == UISceneActivationStateForegroundInactive) {
+                inactiveFallback = ws;
+            }
+        }
+        if (!scene) scene = inactiveFallback;
+    }
+    UIUserInterfaceStyle style = scene ? scene.traitCollection.userInterfaceStyle : UIUserInterfaceStyleUnspecified;
+    if (style == UIUserInterfaceStyleUnspecified) {
+        style = UIScreen.mainScreen.traitCollection.userInterfaceStyle;
+    }
+    return style == UIUserInterfaceStyleDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+}
+
+static __thread int sDKBypassDouyinThemeDepth = 0;
+
+BOOL DKBypassDouyinThemeOverride(void) {
+    return sDKBypassDouyinThemeDepth > 0;
+}
+
+void DKSetBypassDouyinThemeOverride(BOOL bypass) {
+    if (bypass) {
+        sDKBypassDouyinThemeDepth++;
+    } else if (sDKBypassDouyinThemeDepth > 0) {
+        sDKBypassDouyinThemeDepth--;
+    }
+}
+
+UIUserInterfaceStyle DKDouyinInterfaceStyle(UIView *refView) {
+    DKSetBypassDouyinThemeOverride(YES);
+    @try {
+        Class cls = NSClassFromString(@"AWEUIThemeManager");
+        if (cls) {
+            SEL sharedSel = NSSelectorFromString(@"sharedInstance");
+            SEL lightSel = NSSelectorFromString(@"isLightTheme");
+            if ([cls respondsToSelector:sharedSel]) {
+                id mgr = ((id (*)(id, SEL))objc_msgSend)(cls, sharedSel);
+                if (mgr && [mgr respondsToSelector:lightSel]) {
+                    BOOL isLight = ((BOOL (*)(id, SEL))objc_msgSend)(mgr, lightSel);
+                    return isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+                }
+            }
+            if ([cls respondsToSelector:lightSel]) {
+                BOOL isLight = ((BOOL (*)(id, SEL))objc_msgSend)(cls, lightSel);
+                return isLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+            }
+        }
+    } @catch (__unused NSException *e) {
+    } @finally {
+        DKSetBypassDouyinThemeOverride(NO);
+    }
+    return DKSystemInterfaceStyle(refView);
+}
+
+UIUserInterfaceStyle DKPluginInterfaceStyle(UIView *refView) {
+    return DKAppearanceFollowsDouyin() ? DKDouyinInterfaceStyle(refView) : DKSystemInterfaceStyle(refView);
+}
+
+static BOOL gDKAppearanceBroadcastPending = NO;
+
+void DKNotifyPluginAppearanceDidChange(void) {
+    void (^schedule)(void) = ^{
+        if (gDKAppearanceBroadcastPending) return;
+        gDKAppearanceBroadcastPending = YES;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            gDKAppearanceBroadcastPending = NO;
+            [NSNotificationCenter.defaultCenter postNotificationName:DKPluginAppearanceDidChangeNotification
+                                                              object:nil];
+        });
+    };
+    if (NSThread.isMainThread) schedule();
+    else dispatch_async(dispatch_get_main_queue(), schedule);
 }
 
 #pragma mark - 控制器查找
@@ -84,7 +178,8 @@ BOOL DKColorIsOpaqueBlack(UIColor *color) {
 
 #pragma mark - 液态玻璃染色
 
-// 深色档黑色染色强度，兼顾深色玻璃辨识度与背景细节透出。
+// 深色档的黑色染色强度：实测评论面板亮度比 0.90、底栏 platter 中位亮度 136.6 → 99.8，
+// 两处都明确是深色玻璃且背后细节完整。
 static const CGFloat kDKGlassDarkTintAlpha = 0.30;
 
 UIColor *DKGlassTintForStyle(UIUserInterfaceStyle style) {
@@ -92,28 +187,15 @@ UIColor *DKGlassTintForStyle(UIUserInterfaceStyle style) {
     return [UIColor colorWithWhite:0.0 alpha:kDKGlassDarkTintAlpha];
 }
 
-UIColor *DKGlassOpacityTint(UIColor *baseTint, BOOL clear, UIUserInterfaceStyle style, CGFloat fraction) {
-    fraction = MIN(MAX(fraction, 0.0), 1.0);
-    if (fraction >= 0.999) return baseTint;
-    if (baseTint) {
-        CGFloat alpha = 1.0;
-        if (![baseTint getRed:NULL green:NULL blue:NULL alpha:&alpha]
-            && ![baseTint getWhite:NULL alpha:&alpha]) alpha = 1.0;
-        return [baseTint colorWithAlphaComponent:alpha * fraction];
-    }
-    // 无染色档（浅色 Clear / Regular）：合成中性染色，alpha 随百分比走，0% 只剩模糊与边缘。
-    CGFloat base = clear ? 0.16 : 0.30;
-    return [UIColor colorWithWhite:(style == UIUserInterfaceStyleDark ? 0.0 : 1.0)
-                             alpha:base * fraction];
-}
-
 #pragma mark - 玻璃上的文字
 
-// 黑系文字判定阈值：按明度与饱和度区分近黑标题色（如 #161823）与高明度彩色文字。
+// 黑系判据的两个阈值：抖音标题色 #161823 明度 0.137、饱和度 0.37；
+// 同处的蓝色 #04498D 明度 0.553、粉色 #FE2C55 明度 0.996，按明度就能分开。
 static const CGFloat kDKGlassInkBrightness = 0.35;
 static const CGFloat kDKGlassInkSaturation = 0.50;
 
-// 遍历深度上限（覆盖通知横幅展开态的嵌套栈层级）。
+// 遍历深度：通知横幅最深处是白槽 → 栈 → CommonView → 容器 → 栈 → 栈 → 标题项 → 文字，
+// 展开态还会更深，留出余量。
 static const NSUInteger kDKGlassInkDepth = 10;
 
 static char kDKInkOriginalKey;
