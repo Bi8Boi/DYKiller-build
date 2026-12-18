@@ -633,6 +633,9 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyLongPressCopyDescription, @"ic_text_outlined_20"),
             DKRow(DKKeyLeftSwipeProfileDefaultWorks, @"ic_personcircleclean_outlined_20"),
         ]),
+        DKSection(@"长按菜单", @[
+            DKRow(DKKeyCommentMenu, @"ic_comment_outlined_20"),
+        ]),
         DKSection(@"评论区", @[
             DKRow(DKKeyCommentCopyWithoutName, @"ic_text_outlined_20"),
         ]),

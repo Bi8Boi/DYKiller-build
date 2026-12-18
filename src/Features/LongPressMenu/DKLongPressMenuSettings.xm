@@ -102,6 +102,6 @@ static void DKRegisterMenu(DKLongPressMenuKind kind, NSString *key, NSString *hi
 
 // test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    // 不注册作品/评论长按菜单设置入口，长按面板走抖音原生。
-    (void)DKRegisterMenu;
+    // 视频长按面板走抖音原生，不注册作品长按设置；评论长按保持 DYe 原样。
+    DKRegisterMenu(DKLongPressMenuComment, DKKeyCommentMenu, DKKeyCommentMenuHidePrefix);
 }

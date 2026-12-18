@@ -313,7 +313,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
         UIImage *img = [UIImage imageWithData:data];
         if (!img) return;
         dispatch_async(dispatch_get_main_queue(), ^{
-            __typeof__(weakSelf) strongSelf = weakSelf;
+            DKInsMoreRowView *strongSelf = weakSelf;
             if (strongSelf && [strongSelf->_coverURLLoaded isEqualToString:urlString]) {
                 strongSelf->_coverView.image = img;
             }

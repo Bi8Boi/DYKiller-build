@@ -395,12 +395,11 @@ static void DKGridResetCell(UIView *cell) {
 %end
 
 %ctor {
-    if (NO) %init(DKCommentMenuGridHooks); // test3 native panels: never installed
     Class section = NSClassFromString(kDKCommentNormalSectionClass);
     SEL size = @selector(sizeForItemAtIndex:model:collectionViewSize:);
     SEL config = @selector(configCell:index:model:);
     BOOL ready = section && NSClassFromString(@"CommentLongPressPanelNormalBaseCell")
         && class_getInstanceMethod(section, size) && class_getInstanceMethod(section, config)
         && class_getInstanceVariable(NSClassFromString(@"CommentLongPressPanelNormalBaseCell"), "contentShapeLayer");
-    (void)ready; // test3：不安装评论长按宫格 Hook，评论长按菜单走抖音原生排列。
+    if (ready) %init(DKCommentMenuGridHooks, DKCommentGridSection = section);
 }
