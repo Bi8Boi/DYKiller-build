@@ -1709,42 +1709,7 @@ static void DKShareRefreshVisible(void) {
 
 #pragma mark - 设置
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    gGlassCarriers = [NSHashTable weakObjectsHashTable];
-    gContainers = [NSHashTable weakObjectsHashTable];
-    gCells = [NSHashTable weakObjectsHashTable];
-    gCircleImages = [NSHashTable weakObjectsHashTable];
-    gCloseButtons = [NSHashTable weakObjectsHashTable];
-    gCommentSheets = [NSHashTable weakObjectsHashTable];
-    gCardCells = [NSHashTable weakObjectsHashTable];
-    gSendButtons = [NSHashTable weakObjectsHashTable];
-
-    DKSettingsRegister(DKKeySharePanelGlass, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeGlassChoice(DKKeySharePanelGlass, DKKeySharePanelGlassClear, @"分享面板液态玻璃", ^{
-            void (^refresh)(void) = ^{
-                if (@available(iOS 26.0, *)) {
-                    UIUserInterfaceStyle style = DKPluginInterfaceStyle(nil);
-                    DKShareApplyStyle(style, YES);
-                    DKShareRefreshVisible();
-                }
-            };
-            if (NSThread.isMainThread) refresh();
-            else dispatch_async(dispatch_get_main_queue(), refresh);
-        });
-        return DKSettingsWithInfo(item,
-            @"分享面板、分享评论面板与分享成功提示的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
-    });
-
-    if (DKGlassOSAvailable()) {
-        %init(DKSharePanelGlassHooks);
-        [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
-                                                        object:nil
-                                                         queue:NSOperationQueue.mainQueue
-                                                    usingBlock:^(__unused NSNotification *note) {
-            if (@available(iOS 26.0, *)) {
-                DKShareApplyStyle(DKPluginInterfaceStyle(nil), YES);
-                DKShareRefreshVisible();
-            }
-        }];
-    }
+    // 不注册设置、不安装 DKSharePanelGlassHooks，分享面板材质走抖音原生。
 }

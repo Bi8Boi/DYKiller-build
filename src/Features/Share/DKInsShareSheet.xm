@@ -1247,12 +1247,8 @@ static BOOL DKShareCellInInsGrid(UICollectionViewCell *cell) {
 %end
 %end
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    gShareContactWrapperClass = NSClassFromString(@"AWEIMShareImpl.ShareContactListView");
-    gShareRecipientCellClass = NSClassFromString(@"AWEIMShareImpl.ShareContactListTargetCell");
-    gShareRecentCellClass = NSClassFromString(@"AWEIMShareImpl.ShareContactListRecentShareCell");
-    %init(DKInsShareSheet);
-    if (gShareContactWrapperClass) { %init(DKInsShareWrapper, DKInsShareContacts = gShareContactWrapperClass); }
-    if (gShareRecipientCellClass) { %init(DKInsShareRecipientCell, DKInsShareContactCell = gShareRecipientCellClass); }
-    if (gShareRecentCellClass) { %init(DKInsShareRecentCell, DKInsShareContactCell = gShareRecentCellClass); }
+    // 不注册 DKInsShareSheet/DKInsShareWrapper/DKInsShareRecipientCell/DKInsShareRecentCell，
+    // 分享面板完全走抖音原生；DKInstagramShareSheetRefresh 因 gSharePanels 为空自然无操作。
 }

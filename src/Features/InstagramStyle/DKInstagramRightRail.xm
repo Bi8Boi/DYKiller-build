@@ -154,6 +154,71 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     [_iconView setPressed:NO];
 }
 
+- (void)dk_refreshCover {
+    UIViewController *vc = _interactionVC;
+    if (!vc) return;
+    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
+    if (snap.liveMusicCoverImage) {
+        _coverView.image = snap.liveMusicCoverImage;
+        _coverURLLoaded = snap.musicCoverURL;
+        return;
+    }
+    NSString *urlString = snap.musicCoverURL;
+    if (!urlString.length || [urlString isEqualToString:_coverURLLoaded]) return;
+    _coverURLLoaded = urlString;
+    NSURL *url = [NSURL URLWithString:urlString];
+    if (!url) return;
+    __weak __typeof__(self) weakSelf = self;
+    [[NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *data, __unused NSURLResponse *r, NSError *e) {
+        if (e || !data.length) return;
+        UIImage *img = [UIImage imageWithData:data];
+        if (!img) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            __typeof__(weakSelf) strongSelf = weakSelf;
+            if (strongSelf && [strongSelf->_coverURLLoaded isEqualToString:urlString]) {
+                strongSelf->_coverView.image = img;
+            }
+        });
+    }] resume];
+}
+
+- (void)dk_alternateTick {
+    if (!self.window || self.hidden) return;
+    [self dk_refreshCover];
+    if (!_coverView.image) {
+        // 无封面时保持 More 态，不闪空
+        if (_showingCover) {
+            _showingCover = NO;
+            _coverView.alpha = 0.0;
+            _iconView.alpha = 1.0;
+        }
+        return;
+    }
+    _showingCover = !_showingCover;
+    _hitButton.accessibilityLabel = _showingCover ? @"音乐" : @"更多选项";
+    [UIView animateWithDuration:0.35 delay:0.0 options:UIViewAnimationOptionCurveEaseInOut | UIViewAnimationOptionBeginFromCurrentState animations:^{
+        self->_coverView.alpha = self->_showingCover ? 1.0 : 0.0;
+        self->_iconView.alpha = self->_showingCover ? 0.0 : 1.0;
+    } completion:nil];
+}
+
+- (void)didMoveToWindow {
+    [super didMoveToWindow];
+    [_alternateTimer invalidate];
+    _alternateTimer = nil;
+    if (self.window) {
+        [self dk_refreshCover];
+        __weak __typeof__(self) weakSelf = self;
+        _alternateTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(__unused NSTimer *timer) {
+            [weakSelf dk_alternateTick];
+        }];
+    }
+}
+
+- (void)dealloc {
+    [_alternateTimer invalidate];
+}
+
 - (void)handleTap {
     [_iconView setPressed:NO];
     UIViewController *vc = _interactionVC;
@@ -185,6 +250,10 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 
 @implementation DKInsMoreRowView {
     NSLayoutConstraint *_heightConstraint;
+    UIImageView *_coverView;
+    NSTimer *_alternateTimer;
+    BOOL _showingCover;
+    NSString *_coverURLLoaded;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -212,6 +281,18 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
         _iconView = [[DKInstagramIconView alloc] initWithKind:DKInstagramIconKindMore];
         _iconView.userInteractionEnabled = NO;
         [_hitButton addSubview:_iconView];
+
+        // 音乐封面态：与 More 图标同尺寸（36x36）、同中心，仅 alpha 交叉淡入淡出，
+        // 行高/锚点/约束全程不变，交替时不跳动不错位。
+        _coverView = [[UIImageView alloc] initWithFrame:CGRectZero];
+        _coverView.contentMode = UIViewContentModeScaleAspectFill;
+        _coverView.clipsToBounds = YES;
+        _coverView.layer.cornerRadius = 8.0;
+        _coverView.layer.borderWidth = 1.0;
+        _coverView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
+        _coverView.userInteractionEnabled = NO;
+        _coverView.alpha = 0.0;
+        [_hitButton addSubview:_coverView];
         [self layoutSubviews];
     }
     return self;
@@ -253,7 +334,9 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     CGFloat btnW = MIN(w, 58.0);
     CGFloat btnX = MAX(0.0, w - btnW);
     _hitButton.frame = CGRectMake(btnX, -5.0, btnW, h + 10.0);
-    _iconView.frame = CGRectMake((btnW - 36.0) * 0.5, (CGRectGetHeight(_hitButton.bounds) - 36.0) * 0.5, 36.0, 36.0);
+    CGRect glyphFrame = CGRectMake((btnW - 36.0) * 0.5, (CGRectGetHeight(_hitButton.bounds) - 36.0) * 0.5, 36.0, 36.0);
+    _iconView.frame = glyphFrame;
+    _coverView.frame = glyphFrame;
 }
 
 - (void)handleDown {
@@ -270,6 +353,11 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     UIWindow *win = self.window ?: vc.viewIfLoaded.window;
     if (!vc || !win) return;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+
+    if (_showingCover) {
+        DKInsOpenMusicDetail(vc);
+        return;
+    }
 
     DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
     NSString *title = snap.musicTitle.length

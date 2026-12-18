@@ -385,20 +385,8 @@ NSString *DKFeedMenuGlassStatus(void) {
 
 %end
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
     gShells = [NSHashTable weakObjectsHashTable];
-    DKSettingsRegister(DKKeyFeedMenuGlass, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeGlassChoice(DKKeyFeedMenuGlass, DKKeyFeedMenuGlassClear, @"长按菜单液态玻璃", nil);
-        return DKSettingsWithInfo(item,
-            @"视频与图文长按菜单及弹幕设置的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。"
-            @"开启后菜单文字与图标跟随抖音的深浅色：浅色模式为黑色，深色模式为白色。"
-            @"下次打开长按菜单时生效。评论的长按菜单跟随「分享面板液态玻璃」。");
-    });
-    if (!DKGlassOSAvailable()) return;
-    %init(DKFeedMenuGlassHooks);
-    if ([UIView instancesRespondToSelector:@selector(awe_preferDarkTheme)]
-        && [UIView instancesRespondToSelector:@selector(awe_cancelPreferredTheme)]
-        && [UIView instancesRespondToSelector:@selector(awe_hasPreferredTheme)]) {
-        %init(DKFeedMenuThemeHooks);
-    }
+    // 不注册设置、不安装玻璃/主题 Hook，长按面板材质走抖音原生。
 }

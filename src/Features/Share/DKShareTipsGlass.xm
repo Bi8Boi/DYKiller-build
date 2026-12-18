@@ -362,19 +362,7 @@ static void DKTipsSync(AWEIMBottomTipsContainerView *container) API_AVAILABLE(io
 
 %end
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    gGlassCarriers = [NSHashTable weakObjectsHashTable];
-    gContainers = [NSHashTable weakObjectsHashTable];
-
-    if (DKGlassOSAvailable()) {
-        %init(DKShareTipsGlassHooks);
-        [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
-                                                        object:nil
-                                                         queue:NSOperationQueue.mainQueue
-                                                    usingBlock:^(__unused NSNotification *note) {
-            if (@available(iOS 26.0, *)) {
-                DKTipsApplyStyle(DKPluginInterfaceStyle(nil), YES);
-            }
-        }];
-    }
+    // 不安装 DKShareTipsGlassHooks，分享提示走抖音原生。
 }

@@ -401,5 +401,5 @@ static void DKGridResetCell(UIView *cell) {
     BOOL ready = section && NSClassFromString(@"CommentLongPressPanelNormalBaseCell")
         && class_getInstanceMethod(section, size) && class_getInstanceMethod(section, config)
         && class_getInstanceVariable(NSClassFromString(@"CommentLongPressPanelNormalBaseCell"), "contentShapeLayer");
-    if (ready) %init(DKCommentMenuGridHooks, DKCommentGridSection = section);
+    (void)ready; // test3：不安装评论长按宫格 Hook，评论长按菜单走抖音原生排列。
 }

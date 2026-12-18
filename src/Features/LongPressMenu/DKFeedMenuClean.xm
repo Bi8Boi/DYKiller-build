@@ -52,6 +52,9 @@ static id DKFeedMenuEmptyGroup(NSArray *groups) {
 }
 
 static NSArray *DKFeedMenuFilter(NSArray *groups) {
+    // test3：长按面板恢复抖音原生，不再按勾选移除菜单项（旧勾选值也不生效）；
+    // 原始分组拦截器保留，供 INS 更多菜单静默执行原生业务项。
+    return groups;
     if (![groups isKindOfClass:NSArray.class] || groups.count == 0) return groups;
 
     NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];

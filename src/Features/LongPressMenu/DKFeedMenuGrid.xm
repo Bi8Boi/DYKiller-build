@@ -339,6 +339,7 @@ static void DKFeedGridTilesWillAppear(AWELongPressPanelTableViewController *cont
 
 #pragma mark - 钩子
 
+%group DKFeedMenuGridHooks
 %hook AWELongPressPanelTableViewController
 
 - (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
@@ -392,6 +393,7 @@ static void DKFeedGridTilesWillAppear(AWELongPressPanelTableViewController *cont
 }
 
 %end
+%end
 
 %group DKFeedZoneHooks
 
@@ -410,9 +412,9 @@ static void DKFeedInstallZoneHooks(void) {
     if (panel && [panel instancesRespondToSelector:@selector(dataArray)]) %init(DKFeedZoneHooks);
 }
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    %init;
-    // 插件保存项在 dataArray 取值时插入（DKFeedLongPressSave.xm 的 %ctor 安装）；
-    // 分区钩子等所有 %ctor 跑完再装，套在它外面，看到的是已插入保存项的数据。
-    dispatch_async(dispatch_get_main_queue(), ^{ DKFeedInstallZoneHooks(); });
+    // 不安装宫格/分区 Hook，长按面板走抖音原生排列；
+    // 插件保存项仍由 DKFeedLongPressSave 插入原生面板。
+    (void)DKFeedInstallZoneHooks;
 }

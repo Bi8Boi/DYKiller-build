@@ -1,10 +1,12 @@
-// 作品分享面板：在原生数据装入时统一收录与过滤功能按钮。
+// 作品分享面板精简已停用：Hook 不注册，功能按钮完全走抖音原生。
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 #import "DouyinHeaders.h"
 #import "DKShareMenu.h"
 #import <objc/runtime.h>
 
 static char kDKShareMenuWorkContextKey;
 
+%group DKShareMenuCleanHooks
 %hook AWESharePanelFunctionsDataManager
 
 - (void)fetchSharePanelFunctionConfigWithScene:(id)scene shareContext:(AWEShareContext *)context
@@ -21,4 +23,5 @@ static char kDKShareMenuWorkContextKey;
     %orig(dataSource);
 }
 
+%end
 %end

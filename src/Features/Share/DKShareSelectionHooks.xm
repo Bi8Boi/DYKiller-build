@@ -84,20 +84,7 @@ NSString *DKShareSelectionHooksStatus(void) {
 %end
 %end
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    if (!DKGlassOSAvailable()) return;
-    gSelectionSectionClass = NSClassFromString(@"AWEIMShareImpl.ShareCommentHorizontalSectionController");
-    if (gSelectionSectionClass
-        && class_getInstanceMethod(gSelectionSectionClass,
-            @selector(createAdditionTextAndAppendToViewHierarchyWithShareContactList:))
-        && class_getInstanceMethod(gSelectionSectionClass,
-            @selector(shareContactList:stateDidChangeFromState:toState:))) {
-        %init(DKShareSelectionSectionHooks, DKShareCommentSelectionSection = gSelectionSectionClass);
-    } else {
-        gSelectionSectionClass = Nil;
-    }
-    gSendButtonClass = DKShareFindSendButtonClass();
-    if (gSendButtonClass) {
-        %init(DKShareSendButtonLayoutHooks, DKShareAdditionTextButton = gSendButtonClass);
-    }
+    // 不安装选人/发送按钮 Hook，分享面板选人走抖音原生。
 }

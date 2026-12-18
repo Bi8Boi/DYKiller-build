@@ -212,8 +212,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyCommentMediaCleanBottomBar, @"ic_image_outlined_20"),
                 ]),
             ]),
-            DKRow(DKKeyShareMenu, @"ic_share_outlined"),
-            DKRow(DKKeyInsShareHideClose, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"朋友页", @[
             DKPage(@"朋友页精简", @"ic_user_outlined_20", @[
@@ -524,9 +522,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"评论区", @[
             DKRow(DKKeyCommentGlass, @"ic_comment_outlined_20"),
         ]),
-        DKSection(@"分享面板", @[
-            DKRow(DKKeySharePanelGlass, @"ic_share_outlined"),
-        ]),
         DKSection(@"聊天页", @[
             DKRow(DKKeyChatInputGlass, @"ic_msg_outlined_20"),
             DKNotedPage(@"聊天页顶栏自定义", @"ic_rectangleportraitmagic_outlined_20", DKKeyChatTopCustomPage,
@@ -550,9 +545,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"听抖音", @[
             DKRow(DKKeyListenFeedGlass, @"ic_playbackquaver_outlined"),
-        ]),
-        DKSection(@"长按菜单", @[
-            DKRow(DKKeyFeedMenuGlass, @"ic_squaresplit_outlined_20"),
         ]),
         DKSection(@"应用内通知", @[
             DKRow(DKKeyInnerNotiGlass, @"ic_msg_outlined_20"),
@@ -640,11 +632,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyLongPressCopyNickname, @"ic_user_outlined_20"),
             DKRow(DKKeyLongPressCopyDescription, @"ic_text_outlined_20"),
             DKRow(DKKeyLeftSwipeProfileDefaultWorks, @"ic_personcircleclean_outlined_20"),
-        ]),
-        DKSection(@"长按菜单", @[
-            DKRow(DKKeyFeedMenuNoPanel, @"ic_eyeslash_outlined_20"),
-            DKRow(DKKeyFeedMenu, @"ic_video_outlined_20"),
-            DKRow(DKKeyCommentMenu, @"ic_comment_outlined_20"),
         ]),
         DKSection(@"评论区", @[
             DKRow(DKKeyCommentCopyWithoutName, @"ic_text_outlined_20"),
@@ -1027,7 +1014,6 @@ NSArray<DKSettingsBlocker *> *DKSettingsLayoutBlockers(NSString *key) {
             DKKeyFeedSmoothContinuousScroll: @[ DKBlockOn(DKKeyCustomVideoSwitchSpeedEnabled, @"已开启「自定义切换视频动画速度」") ],
             DKKeyCommentFloatingInputBar: @[ DKBlockNotEqual(DKKeyCommentReplyBottomBarMode, 0, @"需先将「评论区回复底栏」设为「显示」") ],
             DKKeyPlaybackBottomBarTransparent: @[ DKBlockNotEqual(DKKeyPlaybackAllBottomBarsMode, 0, @"已由「全部底栏相关」统一隐藏或移除") ],
-            DKKeyFeedMenu: @[ DKBlockOn(DKKeyFeedMenuNoPanel, @"已开启「长按不弹出长按面板」") ],
             DKKeyPlusStyle: @[ DKBlockOn(DKKeyHidePlusButton, removedPlus) ],
             DKKeyPlusIcon: @[ DKBlockNotEqual(DKKeyPlusStyle, 3, @"需先在「拍摄按钮」中选择「自定义图片」"),
                               DKBlockOn(DKKeyHidePlusButton, removedPlus) ],

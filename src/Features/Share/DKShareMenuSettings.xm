@@ -19,13 +19,14 @@ static void DKOpenShareMenuPage(UIViewController *presenter) {
                                @[ DKSettingsMakeSection(@"移除按钮", nil, rows) ]);
 }
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    DKSettingsRegister(DKKeyInsShareHideClose, ^AWESettingItemModel *{
+    if (0) DKSettingsRegister(DKKeyInsShareHideClose, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeInvertedSwitch(DKKeyInsShareHideClose, @"显示 Ins 分享面板关闭按钮",
             @"控制分享面板右上角的 ×。关闭后仍可下拉收起面板。");
         return DKSettingsOnChange(item, ^{ DKInstagramShareSheetRefresh(); });
     });
-    DKSettingsRegister(DKKeyShareMenu, ^AWESettingItemModel *{
+    if (0) DKSettingsRegister(DKKeyShareMenu, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeAction(DKKeyShareMenu, @"分享面板精简", nil,
             ^(__unused AWESettingItemModel *it, UIViewController *presenter) {
                 DKOpenShareMenuPage(presenter);

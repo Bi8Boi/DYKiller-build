@@ -38,14 +38,7 @@ BOOL DKFeedMenuNoPanelIsTemporarilyBypassed(void) {
 
 %end
 
+// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    DKSettingsRegister(DKKeyFeedMenuNoPanel, ^AWESettingItemModel *{
-        return DKMakeSwitch(DKKeyFeedMenuNoPanel, @"长按不弹出长按面板",
-                            @"开启后长按视频、图文或作品封面都不再弹出长按面板，iPad 播放页的「更多」按钮一并隐藏。屏幕两侧长按倍速不受影响。");
-    });
-
-    Class manager = NSClassFromString(@"AWELongPressPanelManager");
-    if ([manager instancesRespondToSelector:@selector(shouldShowPanelWhenUserDidLongPressWithModel:referString:scene:)]) {
-        %init(DKFeedMenuNoPanelHooks);
-    }
+    // 不注册设置、不安装 Hook，长按恒弹出抖音原生面板；临时放行函数保留给 INS 更多菜单。
 }

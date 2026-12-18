@@ -140,5 +140,5 @@ static NSArray *DKCommentFilterSections(NSArray *sections) {
     BOOL ready = DKCommentClass(kDKCommentListVMClass) && DKCommentClass(kDKCommentNormalSectionVMClass)
         && NSClassFromString(@"AWEBaseListViewModel") && NSClassFromString(@"AWEBaseListSectionViewModel")
         && class_getInstanceMethod(section, @selector(sizeForFooterWithCollectionViewSize:));
-    if (ready) %init(DKCommentMenuCleanHooks, DKCommentNormalSection = section);
+    (void)ready; // test3：不安装评论长按精简 Hook，评论长按菜单走抖音原生。
 }
