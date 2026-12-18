@@ -43,6 +43,7 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view);
 /// 交互层控制器出现/布局/消失时由 Hook 调用，维护覆盖层生命周期。
 void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC);
 void DKInsPlaybackDetachFromInteraction(UIViewController *interactionVC);
+void DKInsPlaybackHideAllOverlays(void);
 
 /// 双击点赞红心动画（在交互层视图中心偏上播放，自绘渐变红心）。
 void DKInsPlaybackPlayLikeHeart(UIViewController *interactionVC);

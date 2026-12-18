@@ -1131,6 +1131,15 @@ void DKInsPlaybackDetachFromInteraction(UIViewController *interactionVC) {
     overlay.hidden = YES;
 }
 
+void DKInsPlaybackHideAllOverlays(void) {
+    // 参考 DIInsEnhancedMore 的显隐闸门：切 tab / 导航 push-pop /
+    // present-dismiss 时先把全部覆盖层藏掉，回到播放页由 Attach
+    // 按窗口相交重新判定显示，杜绝串页残留。
+    for (DKInsPlaybackOverlay *overlay in [DKInsPlaybackLiveOverlays() allObjects]) {
+        overlay.hidden = YES;
+    }
+}
+
 void DKInsPlaybackRefreshAll(void) {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{ DKInsPlaybackRefreshAll(); });

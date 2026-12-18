@@ -51,6 +51,16 @@ static UIViewController *DKInsPlaybackInteractionForView(UIView *view) {
     %orig;
 }
 
+- (void)viewDidDisappear:(BOOL)animated {
+    if (DKInsPlaybackActive()) DKInsPlaybackDetachFromInteraction(self);
+    %orig;
+}
+
+- (void)viewDidAppear:(BOOL)animated {
+    %orig;
+    if (DKInsPlaybackActive()) DKInsPlaybackAttachToInteraction(self);
+}
+
 - (void)onPlayer:(id)player didDoubleClick:(id)event {
     %orig;
     if (DKInsPlaybackLikeAnimActive()) DKInsPlaybackPlayLikeHeart(self);
@@ -258,4 +268,46 @@ static UIViewController *DKInsPlaybackInteractionForView(UIView *view) {
     if (self.window) DKInsPlaybackStyleSnackBar(self);
 }
 
+%end
+
+#pragma mark - 串页显隐闸门（参考 DIInsEnhancedMore 的挂载点）
+
+// 参考包不靠播放页自身生命周期判断显隐，而是在切 tab、导航 push/pop、
+// present/dismiss 时统一收起覆盖层。我们之前缺这组闸门，切到主页/
+// 图文页时 feed cell 还在层级里，覆盖层就残留串页。
+%hook UITabBarController
+- (void)setSelectedIndex:(NSUInteger)index {
+    if (DKInsPlaybackActive()) DKInsPlaybackHideAllOverlays();
+    %orig;
+}
+- (void)setSelectedViewController:(UIViewController *)vc {
+    if (DKInsPlaybackActive()) DKInsPlaybackHideAllOverlays();
+    %orig;
+}
+%end
+
+%hook UINavigationController
+- (void)pushViewController:(UIViewController *)vc animated:(BOOL)animated {
+    if (DKInsPlaybackActive()) DKInsPlaybackHideAllOverlays();
+    %orig;
+}
+- (UIViewController *)popViewControllerAnimated:(BOOL)animated {
+    if (DKInsPlaybackActive()) DKInsPlaybackHideAllOverlays();
+    return %orig;
+}
+- (NSArray *)popToRootViewControllerAnimated:(BOOL)animated {
+    if (DKInsPlaybackActive()) DKInsPlaybackHideAllOverlays();
+    return %orig;
+}
+%end
+
+%hook UIViewController
+- (void)presentViewController:(UIViewController *)vc animated:(BOOL)animated completion:(void (^)(void))completion {
+    if (DKInsPlaybackActive()) DKInsPlaybackHideAllOverlays();
+    %orig;
+}
+- (void)dismissViewControllerAnimated:(BOOL)animated completion:(void (^)(void))completion {
+    if (DKInsPlaybackActive()) DKInsPlaybackHideAllOverlays();
+    %orig;
+}
 %end
