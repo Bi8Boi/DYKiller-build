@@ -1,7 +1,11 @@
-// DKSettingsColorEditors.m — 系统颜色选择器与单行十六进制输入页。
+//
+//  DKSettingsColorEditors.m
+//  系统颜色选择器与单行十六进制输入页。
+//  系统选色关闭时提交 #AARRGGBB；十六进制页保存时按样例的 alphaEditable 保留或移除 AA。
+//
 
 #import "DKSettingsColorEditors.h"
-#import "DKSettingsInternal.h"
+#import "DKSettings.h"
 #import "DKColorHex.h"
 #import <math.h>
 #import <objc/runtime.h>
@@ -59,8 +63,8 @@ static CGFloat DKSampleAlpha(DKColorSample *sample) {
 }
 
 static UIUserInterfaceStyle DKSettingsAppearanceStyle(UIViewController *presenter) {
-    UIView *view = presenter.viewIfLoaded ?: presenter.navigationController.viewIfLoaded;
-    return DKSettingsThemeStyle(view);
+    UIView *anchor = presenter.viewIfLoaded ?: presenter.navigationController.viewIfLoaded;
+    return DKSettingsEffectiveInterfaceStyle(anchor);
 }
 
 #pragma mark - 系统颜色选择器
@@ -75,14 +79,6 @@ static UIUserInterfaceStyle DKSettingsAppearanceStyle(UIViewController *presente
 @end
 
 @implementation DKSystemColorPickerProxy
-
-- (instancetype)init {
-    if ((self = [super init])) {
-        [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(updateAppearance)
-                                                   name:@"AWEUIThemeChangeNotification" object:nil];
-    }
-    return self;
-}
 
 - (void)colorPickerViewControllerDidFinish:(UIColorPickerViewController *)viewController {
     [self commit:viewController];
@@ -126,7 +122,6 @@ static UIUserInterfaceStyle DKSettingsAppearanceStyle(UIViewController *presente
 }
 
 - (void)dealloc {
-    [NSNotificationCenter.defaultCenter removeObserver:self];
     if (@available(iOS 17.0, *)) {
         if (self.traitRegistration && self.scene) [self.scene unregisterForTraitChanges:self.traitRegistration];
     }
@@ -150,8 +145,8 @@ void DKSettingsPresentSystemColorPicker(UIViewController *presenter, NSString *t
     proxy.allowsAlpha = allowsAlpha;
     picker.delegate = proxy;
     objc_setAssociatedObject(picker, &kDKSystemColorPickerProxyKey, proxy, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    [proxy updateAppearance];
     if (@available(iOS 17.0, *)) {
+        [proxy updateAppearance];
         [proxy observeScene:presenter.viewIfLoaded.window.windowScene ?: presenter.navigationController.viewIfLoaded.window.windowScene];
     }
     [presenter presentViewController:picker animated:YES completion:^{

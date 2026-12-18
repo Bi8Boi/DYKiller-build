@@ -1,4 +1,7 @@
-// DKTopChannelSettings.xm — 顶部频道移除的设置主页入口与按扫描目录逐项勾选的子页面。
+//
+//  DKTopChannelSettings.xm
+//  功能：顶部频道 —— 设置主页入口，以及按扫描目录逐个勾选的子页面。
+//
 
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
@@ -70,6 +73,7 @@ static void DKTopChannelOpen(AWESettingItemModel *entryItem, UIViewController *p
                                                                        message:@"打开首页后再进入。"
                                                                 preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleCancel handler:nil]];
+        DKSettingsApplyAppearance(alert, presenter);
         [presenter presentViewController:alert animated:YES completion:nil];
         return;
     }

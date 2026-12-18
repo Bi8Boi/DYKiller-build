@@ -1,6 +1,24 @@
-// DKTabBarAppearance.xm — 底栏外观定制：自定义文字、原生底栏图标模式与拍摄按钮覆盖层。
+//
+//  DKTabBarAppearance.xm
+//  功能：外观定制 —— 底栏文字、原生底栏的图标模式、原生拍摄按钮。
+//
+//  实现：
+//   - 文字：在 AWENormalModeTabBarTextView 的 layoutSubviews 之前按 label 同步。每个文字视图记两份：
+//     original（抖音给的原文）与 written（写进去的自定义文字）；label 不等于 written 即视为抖音给了新值，
+//     记为原文后再写自定义文字，%orig 按新文字排版。原文对外仍可读（currentTitleText / accessibilityLabel），
+//     其他按标题认人的逻辑不受影响。悬浮玻璃底栏读 label，自然跟随。
+//   - 图标模式：按钮里插一层不接收触摸的覆盖层（图标，图标+文字时另加一行小字），位于文字视图之上、角标之下；
+//     文字视图挂空 mask 隐藏，alpha / hidden 仍归抖音，抖音显示特殊内容（隐藏文字视图）时覆盖层随之让位。
+//     着色取抖音为该按钮算好的文字色，选中（status == 2）用实心图。
+//   - 文字色以文字视图的 config.textColor 为准：抖音切页时先改选中状态、再分发明暗进度，配置对象在这两步里
+//     同步写 textColor，label 要等绑定稍后同步才变。读 label 会停在上一页的颜色，故取 config，
+//     并在 config 的 setTextColor: 写入点刷新对应按钮。
+//   - 拍摄按钮：抖音的图片视图挂空 mask，上面放照相机或自定义图片；颜色取选中 tab 的文字色。
+//   - 悬浮玻璃底栏开启时抖音按钮整体透明，覆盖层不可见；关掉玻璃后原样露出，不需要额外切换。
+//
 
 #import "DKTabBarAppearance.h"
+#import "DKInstagramStyle.h"
 #import "DKTabBarIcons.h"
 #import "DKTabBarRemoval.h"
 #import "DKGlassTabBar.h"
@@ -11,20 +29,24 @@
 
 #import <objc/runtime.h>
 
+// 原生按钮里的图标尺寸：单图标 28，图标+文字 24 + 10pt 文字。
 static const CGFloat kDKIconOnlySide = 28.0;
 static const CGFloat kDKIconTextSide = 24.0;
 static const CGFloat kDKIconTextGap = 2.0;
 static const CGFloat kDKIconTextFontSize = 10.0;
 static const CGFloat kDKIconTextLineHeight = 12.0;
+// 原生拍摄按钮：照相机 34pt，自定义圆形图 36pt。
 static const CGFloat kDKPlusCameraSide = 34.0;
 static const CGFloat kDKPlusCustomSide = 36.0;
-// 抖音按钮选中态枚举值。
+// 抖音按钮的选中态。
 static const long long kDKSelectedStatus = 2;
 
 static char kDKTitleOriginalKey;
 static char kDKTitleWrittenKey;
 static char kDKOverlayKey;
 static char kDKMaskKey;
+static char kDKNativeDockScaledKey;
+static char kDKNativeDockSavedClipsKey;
 
 static __weak AWENormalModeTabBar *gAppearanceBar = nil;
 
@@ -57,6 +79,31 @@ NSString *DKTabBarCustomTitle(NSString *tabID) {
     if (![value isKindOfClass:NSString.class]) return nil;
     NSString *text = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     return text.length ? text : nil;
+}
+
+BOOL DKDockPhysicsEnabled(void) {
+    return !DKPrefBool(DKKeyDockPhysicsDisabled);
+}
+
+static CGFloat DKDockPercentFactor(NSString *key) {
+    id obj = [NSUserDefaults.standardUserDefaults objectForKey:key];
+    if (!obj || ![obj respondsToSelector:@selector(integerValue)]) return 1.0;
+    NSInteger v = [obj integerValue];
+    if (v < 10) v = 10;
+    if (v > 250) v = 250;
+    return (CGFloat)v / 100.0;
+}
+
+CGFloat DKDockScaleFactor(void) {
+    return DKDockPercentFactor(DKKeyDockScalePercent);
+}
+
+CGFloat DKDockLengthFactor(void) {
+    return DKDockPercentFactor(DKKeyDockLengthPercent);
+}
+
+CGFloat DKDockHeightFactor(void) {
+    return DKDockPercentFactor(DKKeyDockHeightPercent);
 }
 
 #pragma mark - 空 mask
@@ -154,7 +201,7 @@ static void DKSetFrame(UIView *view, CGRect frame) {
     if (!CGRectEqualToRect(view.frame, frame)) view.frame = frame;
 }
 
-// 优先读取同步更新的 config.textColor，label.textColor 仅作兜底。
+// 抖音为文字视图算好的文字色：config.textColor 是同步写入的源头，label 经绑定延后才跟上，只作兜底。
 static UIColor *DKInnerTitleColor(UIView *inner) {
     UIColor *color = DKAppearanceValue(DKAppearanceValue(inner, @"config"), @"textColor");
     if ([color isKindOfClass:UIColor.class]) return color;
@@ -298,6 +345,67 @@ static BOOL DKIsPlusButton(id button) {
            [DKTabBarButtonTabID(button) isEqualToString:@"homepage_publish"];
 }
 
+static void DKResetNativeDockTransforms(AWENormalModeTabBar *bar) {
+    if (!bar) return;
+    for (UIView *sub in bar.subviews) {
+        if ([objc_getAssociatedObject(sub, &kDKNativeDockScaledKey) boolValue]) {
+            if (!CGAffineTransformIsIdentity(sub.transform)) {
+                sub.transform = CGAffineTransformIdentity;
+            }
+            objc_setAssociatedObject(sub, &kDKNativeDockScaledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    }
+    NSNumber *savedClips = objc_getAssociatedObject(bar, &kDKNativeDockSavedClipsKey);
+    if (savedClips) {
+        bar.clipsToBounds = savedClips.boolValue;
+        objc_setAssociatedObject(bar, &kDKNativeDockSavedClipsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+static void DKApplyNativeDockSize(AWENormalModeTabBar *bar) {
+    if (!bar) return;
+    if (DKInstagramBottomDockActive() || DKGlassTabBarActive()) {
+        DKResetNativeDockTransforms(bar);
+        return;
+    }
+    CGFloat overall = DKDockScaleFactor();
+    CGFloat sx = overall * DKDockLengthFactor();
+    CGFloat sy = overall * DKDockHeightFactor();
+    if (fabs(sx - 1.0) <= 1e-4 && fabs(sy - 1.0) <= 1e-4) {
+        DKResetNativeDockTransforms(bar);
+        return;
+    }
+    CGFloat w = CGRectGetWidth(bar.bounds);
+    CGFloat h = CGRectGetHeight(bar.bounds);
+    if (w <= 1.0 || h <= 1.0) return;
+
+    if (!objc_getAssociatedObject(bar, &kDKNativeDockSavedClipsKey)) {
+        objc_setAssociatedObject(bar, &kDKNativeDockSavedClipsKey, @(bar.clipsToBounds), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    bar.clipsToBounds = NO;
+
+    UIView *insDock = DKInstagramDockViewCurrent();
+    UIView *glassHost = DKGlassBarHostCurrent();
+    UIView *plusKey = DKGlassPlusKeyCurrent();
+    UIView *coverView = DKAppearanceValue(bar, @"customCoverView");
+
+    CGFloat anchorX = w * 0.5;
+    CGFloat anchorY = MAX(0.0, h - bar.safeAreaInsets.bottom);
+    for (UIView *sub in bar.subviews) {
+        if (sub == insDock || sub == glassHost || sub == plusKey || (coverView && sub == coverView)) {
+            continue;
+        }
+        CGPoint c = sub.center;
+        CGFloat tx = (anchorX + (c.x - anchorX) * sx) - c.x;
+        CGFloat ty = (anchorY + (c.y - anchorY) * sy) - c.y;
+        CGAffineTransform t = CGAffineTransformScale(CGAffineTransformMakeTranslation(tx, ty), sx, sy);
+        if (!CGAffineTransformEqualToTransform(sub.transform, t)) {
+            sub.transform = t;
+        }
+        objc_setAssociatedObject(sub, &kDKNativeDockScaledKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
 static void DKApplyBar(AWENormalModeTabBar *bar) {
     if (!bar) return;
     for (id button in DKAppearanceValue(bar, @"tabBarButtons")) {
@@ -305,6 +413,7 @@ static void DKApplyBar(AWENormalModeTabBar *bar) {
         if (DKIsPlusButton(button)) DKApplyPlusOverlay(button, bar);
         else DKApplyIconOverlay(button);
     }
+    DKApplyNativeDockSize(bar);
 }
 
 // 某个文字配置换了颜色：刷新持有它的按钮；选中项的颜色还决定拍摄图标着色，拍摄按钮一并刷新。
@@ -331,6 +440,7 @@ void DKTabBarAppearanceRefresh(void) {
     }
     DKApplyBar(bar);
     [bar setNeedsLayout];
+    [bar layoutIfNeeded];
     DKGlassTabBarRefresh();
 }
 
@@ -345,8 +455,6 @@ NSString *DKTabBarAppearanceStatus(void) {
     NSInteger plusSetting = DKPrefInteger(DKKeyPlusStyle);
     [out appendFormat:@"底栏样式 = %@ · 拍摄按钮 = %@（设置 %ld）\n", styles[DKTabBarCurrentStyle()],
      plusStyles[DKPlusCurrentStyle()], (long)plusSetting];
-    [out appendFormat:@"图标样式 = %@\n",
-     DKTabBarCurrentIconStyle() == DKTabBarIconStyleTikTok ? @"TikTok 风格" : @"原版"];
     AWENormalModeTabBar *bar = gAppearanceBar;
     for (id button in DKAppearanceValue(bar, @"tabBarButtons")) {
         UIView *inner = DKAppearanceValue(button, @"innerView");
@@ -367,9 +475,29 @@ NSString *DKTabBarAppearanceStatus(void) {
 %hook AWENormalModeTabBar
 
 - (void)layoutSubviews {
+    // 原生底栏缩放前先复原为 identity，防止抖音在 layoutSubviews 中写入 frame 时反向污染 bounds。
+    DKResetNativeDockTransforms(self);
     %orig;
     gAppearanceBar = self;
     DKApplyBar(self);
+}
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *orig = %orig;
+    if (orig) return orig;
+    if (self.isHidden || !self.userInteractionEnabled || self.alpha < 0.01) return nil;
+    if (DKInstagramBottomDockActive() || DKGlassTabBarActive()) return nil;
+    CGFloat overall = DKDockScaleFactor();
+    CGFloat sx = overall * DKDockLengthFactor();
+    CGFloat sy = overall * DKDockHeightFactor();
+    if (fabs(sx - 1.0) <= 1e-4 && fabs(sy - 1.0) <= 1e-4) return nil;
+    for (UIView *sub in self.subviews.reverseObjectEnumerator) {
+        if (sub.isHidden || !sub.userInteractionEnabled || sub.alpha < 0.01) continue;
+        CGPoint ptInSub = [self convertPoint:point toView:sub];
+        UIView *hit = [sub hitTest:ptInSub withEvent:event];
+        if (hit) return hit;
+    }
+    return nil;
 }
 
 // 首页与其他页之间的明暗渐变逐帧改写文字色，图标跟着同步。

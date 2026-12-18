@@ -1,4 +1,7 @@
-// DKSearchReveal.h — 搜索结果的导航与定位：页面路径记录、跨页补齐与行闪现。
+//
+//  DKSearchReveal.h
+//  搜索结果的导航与定位：页面路径记录、跨页补齐、滚动到目标行并短暂渐变提示。
+//
 
 #ifndef DKSearchReveal_h
 #define DKSearchReveal_h

@@ -1,10 +1,8 @@
-// DKPromptSettings.xm — 通用提示面板的共用材质设置项。
-
 #import "DKSettings.h"
 #import "DKKeys.h"
 #import "DKPromptInternal.h"
 
-// 材质存值由开关键与清透键两个 BOOL 共同表示，各业务共用同一份。
+// 所有通用提示会话共用材质；存值由现有的开关与清透两个键提供。
 %ctor {
     DKSettingsRegister(DKKeyMediaSaveGlass, ^AWESettingItemModel *{
         return DKSettingsWithInfo(
@@ -12,9 +10,5 @@
                 [[DKPromptCoordinator shared] refreshAppearance];
             }),
             @"所有使用通用提示面板的业务共用此材质。关闭仅关闭玻璃效果，面板仍使用系统模糊；模糊玻璃使用 iOS 26 Regular；清透玻璃显示更多背后画面细节。");
-    });
-    DKSettingsRegister(DKKeyMediaSaveGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyMediaSaveGlassOpacity, @"提示面板透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { [[DKPromptCoordinator shared] refreshAppearance]; });
-        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 }

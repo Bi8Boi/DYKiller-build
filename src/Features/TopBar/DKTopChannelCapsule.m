@@ -1,21 +1,27 @@
-// DKTopChannelCapsule.m — 频道胶囊与选中块的布局、材质、跟随动画与长按拖选手势。
+//
+//  DKTopChannelCapsule.m
+//  DYKiller
+//
+//  选中块的位置统一由「锚点」决定：频道内容坐标里的一个 x，选中块宽度按锚点两侧频道的宽度插值。
+//  点按使用原生提交的频道，分页滑动使用选中线，长按拖选使用手指位置。
+//
 
 #import "DKTopChannelCapsule.h"
 
 #import "DKGlassFlexView.h"
-#import "DKKeys.h"
 #import "DKUtils.h"
+#import "DKVideoStyleSurface.h"
 #import "DKViewAdjust.h"
 #import "DouyinHeaders.h"
 
 #import <math.h>
 #import <objc/runtime.h>
 
-// 须短于原生长按阈值（0.4s），让拖选优先触发。
+// 须短于原生长按的 0.4 s：拖选先开始，原生排序面板由 Hook 拦下。
 static const NSTimeInterval kDKDragPressDuration = 0.3;
 static const CGFloat kDKDragEdgeZone = 40.0;
 static const CGFloat kDKPillMinVisibleWidth = 12.0;
-// 选中块深色染色系数（按页面明暗区分）。
+// 选中块比胶囊暗：底栏透镜在玻璃上挖空、露出背后原始画面，这两档黑色染色在深色页与浅色页最接近其观感。
 static const CGFloat kDKPillTintOnDark = 0.5;
 static const CGFloat kDKPillTintOnLight = 0.1;
 static const CGFloat kDKArrowIconSize = 13.0;
@@ -24,13 +30,17 @@ static const NSTimeInterval kDKMaterialAnimation = 0.2;
 
 typedef NS_ENUM(NSInteger, DKTopChannelTouchMode) {
     DKTopChannelTouchIdle = 0,
-    DKTopChannelTouchPressing,
     DKTopChannelTouchDragging,
 };
 
 static BOOL gDKTopChannelDragging = NO;
 static char kDKGlassMaterialKey;
+static char kDKGlassMatteBackdropKey;
+static char kDKGlassPinkMistOverlayKey;
+static char kDKGlassSakuraPillKey;
 static char kDKArrowCircleKey;
+static char kDKTabOrigColorKey;
+static char kDKTabDarkAppliedKey;
 
 BOOL DKTopChannelArrowContainsPoint(UIView *arrow, CGPoint point, BOOL *handled) {
     UIView *circle = objc_getAssociatedObject(arrow, &kDKArrowCircleKey);
@@ -40,30 +50,116 @@ BOOL DKTopChannelArrowContainsPoint(UIView *arrow, CGPoint point, BOOL *handled)
 
 API_AVAILABLE(ios(26.0))
 static UIGlassEffect *DKTopBarGlassMakeEffect(DKTopBarGlassMaterial material, UIColor *tint, BOOL interactive) {
+    BOOL useClear = material.clear || material.pinkMist || material.tintlessLight;
     UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
-        material.clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+        useClear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
     effect.tintColor = tint;
     effect.interactive = interactive;
     return effect;
 }
 
+static void DKTopBarSyncMatteBackdrop(UIVisualEffectView *glass, BOOL enabled) {
+    if (!glass) return;
+    UIView *content = glass.contentView;
+    DKVideoMatteBackdropView *matte = objc_getAssociatedObject(glass, &kDKGlassMatteBackdropKey);
+    if (enabled) {
+        if (!matte) {
+            matte = [[DKVideoMatteBackdropView alloc] initWithFrame:content.bounds];
+            matte.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            objc_setAssociatedObject(glass, &kDKGlassMatteBackdropKey, matte, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (matte.superview != content) [content insertSubview:matte atIndex:0];
+        if (!CGRectEqualToRect(matte.frame, content.bounds)) matte.frame = content.bounds;
+    } else if (matte) {
+        [matte removeFromSuperview];
+        objc_setAssociatedObject(glass, &kDKGlassMatteBackdropKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+static void DKTopBarSyncPinkMistOverlay(UIVisualEffectView *glass, BOOL enabled, BOOL lightBackdrop) {
+    if (!glass) return;
+    UIView *content = glass.contentView;
+    DKVideoPinkMistGlassView *overlay = objc_getAssociatedObject(glass, &kDKGlassPinkMistOverlayKey);
+    if (enabled) {
+        if (!overlay) {
+            overlay = [[DKVideoPinkMistGlassView alloc] initWithFrame:content.bounds];
+            overlay.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            objc_setAssociatedObject(glass, &kDKGlassPinkMistOverlayKey, overlay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        overlay.lightBackdrop = lightBackdrop;
+        if (overlay.superview != content) [content insertSubview:overlay atIndex:0];
+        if (!CGRectEqualToRect(overlay.frame, content.bounds)) overlay.frame = content.bounds;
+    } else if (overlay) {
+        [overlay removeFromSuperview];
+        objc_setAssociatedObject(glass, &kDKGlassPinkMistOverlayKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
+static void DKTopBarSyncSakuraPill(UIVisualEffectView *pill, BOOL enabled, BOOL lightBackdrop, BOOL translucentGlass) {
+    if (!pill) return;
+    UIView *content = pill.contentView;
+    DKVideoSelectedPillView *sakura = objc_getAssociatedObject(pill, &kDKGlassSakuraPillKey);
+    if (enabled) {
+        if (!sakura) {
+            sakura = [[DKVideoSelectedPillView alloc] initWithFrame:content.bounds];
+            sakura.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            objc_setAssociatedObject(pill, &kDKGlassSakuraPillKey, sakura, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        sakura.lightBackdrop = lightBackdrop;
+        sakura.translucentGlass = translucentGlass;
+        if (sakura.superview != content) [content insertSubview:sakura atIndex:0];
+        if (!CGRectEqualToRect(sakura.frame, content.bounds)) sakura.frame = content.bounds;
+    } else if (sakura) {
+        [sakura removeFromSuperview];
+        objc_setAssociatedObject(pill, &kDKGlassSakuraPillKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
 void DKTopBarGlassApplyMaterial(UIVisualEffectView *glass, DKTopBarGlassMaterial material, UIColor *tint,
                                 BOOL interactive) {
-    glass.alpha = 1.0;
-    CGFloat opacity = DKPrefFraction(DKKeyTopBarGlassOpacity, 100);
-    NSInteger signature = ((material.clear ? 1 : 0) | (material.lightContent ? 2 : 0)) * 1000
-        + (NSInteger)lround(opacity * 100);
+    BOOL wantPinkOverlay = material.pinkMist && (tint == nil);
+    NSInteger signature = (material.clear ? 1 : 0)
+        | (material.lightContent ? 2 : 0)
+        | (material.matte ? 4 : 0)
+        | (material.pinkMist ? 8 : 0)
+        | (tint != nil ? 16 : 0)
+        | (material.sakuraPill ? 32 : 0)
+        | (material.tintlessLight ? 64 : 0)
+        | (material.forceDarkInk ? 128 : 0)
+        | (material.forceLightInk ? 256 : 0);
     NSNumber *installed = objc_getAssociatedObject(glass, &kDKGlassMaterialKey);
-    if (installed && installed.integerValue == signature) return;
+    if (installed && installed.integerValue == signature) {
+        if (material.matte) DKTopBarSyncMatteBackdrop(glass, YES);
+        else if (wantPinkOverlay) DKTopBarSyncPinkMistOverlay(glass, YES, material.lightContent);
+        return;
+    }
     objc_setAssociatedObject(glass, &kDKGlassMaterialKey, @(signature), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
-    // Clear 对 overrideUserInterfaceStyle 不敏感，深色靠染色；Regular 靠外观。
-    UIColor *baseTint = tint ?: (material.clear && !material.lightContent
-        ? DKGlassTintForStyle(UIUserInterfaceStyleDark) : nil);
-    UIColor *resolved = DKGlassOpacityTint(baseTint, material.clear,
-        material.lightContent ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark, opacity);
+    if (material.matte) {
+        glass.effect = nil;
+        DKTopBarSyncPinkMistOverlay(glass, NO, NO);
+        DKTopBarSyncMatteBackdrop(glass, YES);
+        return;
+    }
+    DKTopBarSyncMatteBackdrop(glass, NO);
+    DKTopBarSyncPinkMistOverlay(glass, wantPinkOverlay, material.lightContent);
+
+    // Clear 与粉雾玻璃对 overrideUserInterfaceStyle 不敏感，靠染色；Regular 靠外观。
+    // 系统浅色模式下无底色清透液态玻璃始终不叠加黑色染色并采用 Light 外观。
+    UIColor *resolved = tint;
+    if (!resolved) {
+        if (material.pinkMist) {
+            resolved = DKVideoPinkMistGlassTintColor(material.lightContent);
+        } else if (material.tintlessLight) {
+            resolved = nil;
+        } else if (material.clear && !material.lightContent) {
+            resolved = DKGlassTintForStyle(UIUserInterfaceStyleDark);
+        }
+    }
+    UIUserInterfaceStyle targetStyle = (material.lightContent || material.tintlessLight)
+        ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
     void (^changes)(void) = ^{
-        glass.overrideUserInterfaceStyle = material.lightContent ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+        glass.overrideUserInterfaceStyle = targetStyle;
         glass.effect = DKTopBarGlassMakeEffect(material, resolved, interactive);
     };
     if (installed) {
@@ -81,8 +177,6 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     return glass;
 }
 
-// 选中块位置统一由锚点决定：频道内容坐标里的一个 x，宽度按锚点两侧频道宽度插值。
-// 平时锚点取原生选中线中心，按压时取被按频道中心，拖选时取手指位置。
 @interface DKTopChannelCapsule () <UIGestureRecognizerDelegate>
 @end
 
@@ -92,8 +186,11 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     UIVisualEffectView *_pill;
     UIVisualEffectView *_arrowCircle;
     UIImageView *_arrowIcon;
-    UILongPressGestureRecognizer *_pressGesture;
     UILongPressGestureRecognizer *_dragGesture;
+    BOOL _originalDelaysContentTouches;
+    BOOL _appliedMatteInk;
+    NSInteger _selectedAnchorIndex;
+    UISelectionFeedbackGenerator *_dragFeedback;
     DKTopChannelTouchMode _mode;
     CGFloat _pillHeight;
     CGFloat _anchorX;
@@ -112,24 +209,28 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     if ((self = [super init])) {
         _control = control;
         _hoverIndex = NSNotFound;
+        _selectedAnchorIndex = NSNotFound;
         _capsule = DKTopBarGlassMakeView(nil);
         _pill = DKTopBarGlassMakeView(control.multiTabSegmentedControlScollWrapperView);
         [control insertSubview:_capsule atIndex:0];
         [control insertSubview:_pill atIndex:1];
 
-        _pressGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handlePress:)];
-        _pressGesture.minimumPressDuration = 0.0;
-        _pressGesture.cancelsTouchesInView = NO;
-        _pressGesture.delegate = self;
         _dragGesture = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleDrag:)];
         _dragGesture.minimumPressDuration = kDKDragPressDuration;
         _dragGesture.cancelsTouchesInView = NO;
+        _dragGesture.delaysTouchesBegan = NO;
+        _dragGesture.delaysTouchesEnded = NO;
         _dragGesture.delegate = self;
         UIScrollView *scrollView = control.multiTabSegmentedControlScollWrapperView;
-        [scrollView addGestureRecognizer:_pressGesture];
+        _originalDelaysContentTouches = scrollView.delaysContentTouches;
+        scrollView.delaysContentTouches = NO;
         [scrollView addGestureRecognizer:_dragGesture];
     }
     return self;
+}
+
+- (UIView *)capsuleView {
+    return _capsule;
 }
 
 - (UIView *)pillView {
@@ -140,9 +241,51 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     return _refreshTipProgress;
 }
 
+- (void)syncChannelLabelInk {
+    NSInteger wantMode = (_material.matte || _material.forceDarkInk) ? 1 : (_material.forceLightInk ? 2 : 0);
+    if (wantMode == 0 && !_appliedMatteInk) return;
+    _appliedMatteInk = (wantMode != 0);
+    NSArray<UIView *> *items = [self items];
+    NSInteger activeIdx = _mode == DKTopChannelTouchIdle ? (NSInteger)_control.selectedIndex : _hoverIndex;
+    [items enumerateObjectsUsingBlock:^(UIView *item, NSUInteger idx, __unused BOOL *stop) {
+        BOOL selected = ((NSInteger)idx == activeIdx);
+        NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:item];
+        while (stack.count > 0) {
+            UIView *v = stack.lastObject;
+            [stack removeLastObject];
+            if ([v isKindOfClass:UILabel.class]) {
+                UILabel *label = (UILabel *)v;
+                BOOL applied = [objc_getAssociatedObject(label, &kDKTabDarkAppliedKey) boolValue];
+                if (wantMode != 0) {
+                    if (!applied) {
+                        objc_setAssociatedObject(label, &kDKTabOrigColorKey, label.textColor ?: NSNull.null,
+                                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                        objc_setAssociatedObject(label, &kDKTabDarkAppliedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                    }
+                    UIColor *ink = (wantMode == 1)
+                        ? DKVideoMatteInkColor(selected)
+                        : [UIColor colorWithWhite:1.0 alpha:(selected ? 1.0 : 0.65)];
+                    if (![label.textColor isEqual:ink]) label.textColor = ink;
+                } else if (applied) {
+                    id orig = objc_getAssociatedObject(label, &kDKTabOrigColorKey);
+                    if ([orig isKindOfClass:UIColor.class]) label.textColor = orig;
+                    objc_setAssociatedObject(label, &kDKTabOrigColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                    objc_setAssociatedObject(label, &kDKTabDarkAppliedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+            } else {
+                for (UIView *sub in v.subviews) [stack addObject:sub];
+            }
+        }
+    }];
+}
+
 - (void)invalidate {
     AWEFeedMultiTabSegmentedControl *control = _control;
-    [_pressGesture.view removeGestureRecognizer:_pressGesture];
+    _material.matte = NO;
+    _material.forceDarkInk = NO;
+    _material.forceLightInk = NO;
+    [self syncChannelLabelInk];
+    ((UIScrollView *)_dragGesture.view).delaysContentTouches = _originalDelaysContentTouches;
     [_dragGesture.view removeGestureRecognizer:_dragGesture];
     [_capsule removeFromSuperview];
     [_pill removeFromSuperview];
@@ -170,19 +313,24 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     // 原生选中线（含活动样式图）由选中块取代，只取位置。
     UIView *line = control.selectedLineContainerView;
     DKAdjustFade(line, 0.0, line.bounds.size);
-    if (_mode == DKTopChannelTouchIdle) [self updateAnchorFromLine];
+    if (_mode == DKTopChannelTouchIdle) {
+        NSArray<UIView *> *items = [self items];
+        if ((NSUInteger)_selectedAnchorIndex < items.count) _anchorX = CGRectGetMidX(items[_selectedAnchorIndex].frame);
+        else [self updateAnchorFromLine];
+    }
     [self placePillAnimated:NO];
     [self layoutArrow];
+    [self syncChannelLabelInk];
 }
 
-// 下拉提示期间胶囊以频道内容的中心向两端加宽。
+// 下拉提示期间胶囊以频道内容的中心向两端加宽；写 bounds + center 兼容非单位 transform（顶栏动态收缩）。
 - (void)placeCapsule {
     CGFloat baseWidth = CGRectGetWidth(_capsuleBaseFrame);
     CGFloat width = baseWidth + fmax(0.0, _refreshTipWidth - baseWidth) * _refreshTipProgress;
-    CGRect frame = _capsuleBaseFrame;
-    frame.origin.x = CGRectGetMidX(_capsuleBaseFrame) - width / 2.0;
-    frame.size.width = width;
-    if (!CGRectEqualToRect(_capsule.frame, frame)) _capsule.frame = frame;
+    CGRect bounds = CGRectMake(0.0, 0.0, width, CGRectGetHeight(_capsuleBaseFrame));
+    CGPoint center = CGPointMake(CGRectGetMidX(_capsuleBaseFrame), CGRectGetMidY(_capsuleBaseFrame));
+    if (!CGRectEqualToRect(_capsule.bounds, bounds)) _capsule.bounds = bounds;
+    if (!CGPointEqualToPoint(_capsule.center, center)) _capsule.center = center;
 }
 
 - (void)setRefreshTipProgress:(CGFloat)progress tipWidth:(CGFloat)tipWidth {
@@ -228,16 +376,56 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
 
 - (void)applyArrowMaterial {
     if (!_arrowCircle) return;
-    // 不加深色染色：圆钮比胶囊略亮，与选中块区分。
-    DKTopBarGlassApplyMaterial(_arrowCircle, _material, UIColor.clearColor, YES);
-    _arrowIcon.tintColor = _material.lightContent ? [UIColor colorWithWhite:kDKArrowIconInkWhite alpha:1.0] : UIColor.whiteColor;
+    // 粉雾玻璃沿用视频同款粉雾液态玻璃叠层；普通玻璃不加深色染色以区别于选中块；柔性粉雾下使用深色箭头。
+    DKTopBarGlassApplyMaterial(_arrowCircle, _material, _material.pinkMist ? nil : UIColor.clearColor, YES);
+    BOOL darkArrow = (_material.matte || _material.forceDarkInk || (_material.lightContent && !_material.forceLightInk));
+    _arrowIcon.tintColor = darkArrow
+        ? [UIColor colorWithWhite:kDKArrowIconInkWhite alpha:1.0] : UIColor.whiteColor;
 }
 
 - (void)applyMaterial:(DKTopBarGlassMaterial)material {
-    UIColor *pillTint = [UIColor colorWithWhite:0.0 alpha:material.lightContent ? kDKPillTintOnLight : kDKPillTintOnDark];
     _material = material;
     DKTopBarGlassApplyMaterial(_capsule, material, nil, NO);
-    DKTopBarGlassApplyMaterial(_pill, material, pillTint, YES);
+    if (material.sakuraPill) {
+        _pill.contentView.backgroundColor = UIColor.clearColor;
+        if (material.matte) {
+            // 柔性粉雾下：视频同款 1:1 实感樱粉微光选中胶囊
+            _pill.effect = nil;
+            DKTopBarSyncMatteBackdrop(_pill, NO);
+            DKTopBarSyncPinkMistOverlay(_pill, NO, NO);
+            objc_setAssociatedObject(_pill, &kDKGlassMaterialKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            DKTopBarSyncSakuraPill(_pill, YES, YES, NO);
+        } else {
+            // 液态玻璃（模糊 / 清透 / 粉雾玻璃）下：与底栏 _UITabSelectionView 保持 1:1 一致——
+            // 底层仅用无染色清透玻璃（UIColor.clearColor）避免整块糊粉，再叠加完全相同的 DKVideoSelectedPillView。
+            DKTopBarGlassMaterial pillMat = material;
+            pillMat.clear = YES;
+            DKTopBarGlassApplyMaterial(_pill, pillMat, UIColor.clearColor, YES);
+            DKTopBarSyncSakuraPill(_pill, YES, material.lightContent, YES);
+        }
+    } else if (material.matte) {
+        // 柔性粉雾 + 默认选中：使用柔和珍珠雾灰选中块，避免深黑斑块
+        _pill.effect = nil;
+        DKTopBarSyncSakuraPill(_pill, NO, YES, NO);
+        DKTopBarSyncPinkMistOverlay(_pill, NO, NO);
+        objc_setAssociatedObject(_pill, &kDKGlassMaterialKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        DKTopBarSyncMatteBackdrop(_pill, NO);
+        _pill.contentView.backgroundColor = [UIColor colorWithRed:228.0 / 255.0 green:226.0 / 255.0 blue:232.0 / 255.0 alpha:0.92];
+    } else if (material.pinkMist) {
+        // 粉雾玻璃 + 默认选中：使用同色系透明樱粉液态玻璃选中块，与粉雾玻璃无缝呼应
+        _pill.contentView.backgroundColor = UIColor.clearColor;
+        DKTopBarSyncSakuraPill(_pill, NO, NO, NO);
+        DKTopBarGlassApplyMaterial(_pill, material, DKVideoPinkMistSelectedTintColor(material.lightContent), YES);
+    } else {
+        _pill.contentView.backgroundColor = UIColor.clearColor;
+        DKTopBarSyncSakuraPill(_pill, NO, NO, NO);
+        UIColor *pillTint = material.tintlessLight
+            ? (material.lightContent
+                ? [UIColor colorWithWhite:0.0 alpha:0.06]
+                : [UIColor colorWithWhite:1.0 alpha:0.16])
+            : [UIColor colorWithWhite:0.0 alpha:material.lightContent ? kDKPillTintOnLight : kDKPillTintOnDark];
+        DKTopBarGlassApplyMaterial(_pill, material, pillTint, YES);
+    }
     [self applyArrowMaterial];
 }
 
@@ -249,9 +437,8 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
 
 - (void)updateAnchorFromLine {
     UIView *line = _control.selectedLineContainerView;
-    // 分页滑动时原生只改约束，取值前先落实；没有待处理的布局时开销可忽略。
-    [line.superview layoutIfNeeded];
-    _anchorX = CGRectGetMidX(line.frame);
+    UIView *content = [self items].firstObject.superview;
+    if (line.superview && content) _anchorX = [line.superview convertPoint:line.center toView:content].x;
 }
 
 // 锚点两侧频道的宽度按距离插值，频道宽度不同（如城市名）时选中块平滑过渡。
@@ -293,9 +480,9 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     if (_pill.hidden != hidden) _pill.hidden = hidden;
     if (hidden || CGRectEqualToRect(_pill.frame, target)) return;
     if (animated && !UIAccessibilityIsReduceMotionEnabled()) {
-        [UIView animateWithDuration:0.42
+        [UIView animateWithDuration:0.36
                               delay:0.0
-             usingSpringWithDamping:0.78
+             usingSpringWithDamping:0.90
               initialSpringVelocity:0.0
                             options:UIViewAnimationOptionBeginFromCurrentState
                                   | UIViewAnimationOptionAllowUserInteraction
@@ -306,14 +493,21 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     }
 }
 
-- (void)selectionDidChange {
+- (void)selectionDidChangeToIndex:(NSInteger)index {
+    NSArray<UIView *> *items = [self items];
+    if ((NSUInteger)index >= items.count) return;
+    _selectedAnchorIndex = index;
     if (_mode != DKTopChannelTouchIdle) return;
-    [self updateAnchorFromLine];
+    _anchorX = CGRectGetMidX(items[index].frame);
     [self placePillAnimated:YES];
+    [self syncChannelLabelInk];
 }
 
 - (void)selectionLineDidMove {
     if (_mode != DKTopChannelTouchIdle) return;
+    _selectedAnchorIndex = NSNotFound;
+    // During interactive paging the host moves the line through constraints.
+    [_control.selectedLineContainerView.superview layoutIfNeeded];
     [self updateAnchorFromLine];
     [self placePillAnimated:NO];
 }
@@ -321,13 +515,6 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
 - (void)channelsDidScroll {
     if (_mode == DKTopChannelTouchDragging) [self updateDragTarget];
     [self placePillAnimated:NO];
-}
-
-- (void)channelsWillBeginDragging {
-    if (_mode != DKTopChannelTouchPressing) return;
-    _mode = DKTopChannelTouchIdle;
-    [self updateAnchorFromLine];
-    [self placePillAnimated:YES];
 }
 
 #pragma mark - 手势
@@ -363,35 +550,6 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     return [self itemIndexAtContentX:x] == control.selectedIndex;
 }
 
-- (void)handlePress:(UILongPressGestureRecognizer *)gesture {
-    switch (gesture.state) {
-        case UIGestureRecognizerStateBegan: {
-            UIView *content = [self items].firstObject.superview;
-            NSInteger index = content ? [self itemIndexAtContentX:[gesture locationInView:content].x] : NSNotFound;
-            if (index == NSNotFound) return;
-            _mode = DKTopChannelTouchPressing;
-            _anchorX = CGRectGetMidX([self items][index].frame);
-            [self placePillAnimated:YES];
-            break;
-        }
-        case UIGestureRecognizerStateEnded:
-        case UIGestureRecognizerStateCancelled:
-        case UIGestureRecognizerStateFailed: {
-            if (_mode != DKTopChannelTouchPressing) return;
-            _mode = DKTopChannelTouchIdle;
-            // 原生点按在同一轮手势更新里提交，下一轮再按实际选中频道归位。
-            dispatch_async(dispatch_get_main_queue(), ^{
-                if (self->_mode != DKTopChannelTouchIdle) return;
-                [self updateAnchorFromLine];
-                [self placePillAnimated:YES];
-            });
-            break;
-        }
-        default:
-            break;
-    }
-}
-
 // 手指所指的频道；接近两端时把该频道滚进可见范围，滚动回调再次进入此处，持续按住即可一路滚到头。
 - (void)updateDragTarget {
     AWEFeedMultiTabSegmentedControl *control = _control;
@@ -404,7 +562,8 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
     NSInteger index = [self itemIndexAtContentX:_anchorX];
     if (index == NSNotFound || index == _hoverIndex) return;
     _hoverIndex = index;
-    [[UISelectionFeedbackGenerator new] selectionChanged];
+    [_dragFeedback selectionChanged];
+    [self syncChannelLabelInk];
 
     UIScrollView *scrollView = control.multiTabSegmentedControlScollWrapperView;
     CGFloat inScroll = [_dragGesture locationInView:scrollView].x - scrollView.contentOffset.x;
@@ -420,6 +579,8 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
         case UIGestureRecognizerStateBegan: {
             _mode = DKTopChannelTouchDragging;
             gDKTopChannelDragging = YES;
+            if (!_dragFeedback) _dragFeedback = [UISelectionFeedbackGenerator new];
+            [_dragFeedback prepare];
             _hoverIndex = control.selectedIndex;
             scrollView.panGestureRecognizer.enabled = NO;
             // 手指还压在选中频道上，撤掉它的点按，避免松手触发原生的重复点击刷新。
@@ -446,8 +607,7 @@ UIVisualEffectView *DKTopBarGlassMakeView(UIView *touchSource) {
             if (gesture.state == UIGestureRecognizerStateEnded && target != NSNotFound && target != control.selectedIndex) {
                 [control segmentedControlTapped:target];
             } else {
-                [self updateAnchorFromLine];
-                [self placePillAnimated:YES];
+                [self selectionDidChangeToIndex:(NSInteger)control.selectedIndex];
             }
             // 原生长按的结束回调可能晚于这里，下一轮再放开拦截。
             dispatch_async(dispatch_get_main_queue(), ^{ gDKTopChannelDragging = NO; });

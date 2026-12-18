@@ -1,4 +1,6 @@
-// DKBackupCodec.m — 备份文档的编码、解析与文件读写实现。
+//
+//  DKBackupCodec.m
+//
 
 #import "DKBackupCodec.h"
 #import <CommonCrypto/CommonDigest.h>
@@ -12,6 +14,7 @@ const unsigned long long DKBackupMaxFileBytes = 16ULL * 1024 * 1024;
 static NSString *const kDKFormat = @"DYKiller.settings-backup";
 static const NSInteger kDKFormatVersion = 1;
 
+// 结构上限：嵌套深度、各节条数、键长与来源字段长度。
 static const NSUInteger kDKMaxDepth = 32;
 static const NSUInteger kDKMaxSettings = 2048;
 static const NSUInteger kDKMaxSets = 256;
@@ -25,9 +28,9 @@ NSError *DKBackupMakeError(DKBackupErrorCode code, NSString *detail) {
         switch (code) {
             case DKBackupErrorUnreadable: message = @"无法读取文件"; break;
             case DKBackupErrorTooLarge: message = @"文件超过 16 MB"; break;
-            case DKBackupErrorNotBackup: message = @"不是 DYKiller 备份文件"; break;
+            case DKBackupErrorNotBackup: message = @"不是 Dye 备份文件"; break;
             case DKBackupErrorCorrupted: message = @"备份文件已损坏"; break;
-            case DKBackupErrorNewerVersion: message = @"备份来自更新版本的 DYKiller，请先升级插件"; break;
+            case DKBackupErrorNewerVersion: message = @"备份来自更新版本的 Dye，请先升级插件"; break;
             case DKBackupErrorWriteFailed: message = @"写入失败"; break;
         }
     }
@@ -58,7 +61,7 @@ NSString *DKBackupFileName(NSDate *date) {
     NSDateFormatter *formatter = [[NSDateFormatter alloc] init];
     formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     formatter.dateFormat = @"yyyyMMdd_HHmmss";
-    return [NSString stringWithFormat:@"DYKiller_Backup_%@.dykbackup", [formatter stringFromDate:date]];
+    return [NSString stringWithFormat:@"Dye_Backup_%@.dykbackup", [formatter stringFromDate:date]];
 }
 
 #pragma mark - 编码
@@ -138,6 +141,7 @@ NSData *DKBackupEncode(NSArray<DKBackupEntry *> *entries, id<DKSettingsStore> st
 
 #pragma mark - 解码
 
+// 解析前先线性扫一遍括号嵌套深度。
 static BOOL DKDepthWithinLimit(NSData *data) {
     const uint8_t *bytes = data.bytes;
     NSUInteger depth = 0;
@@ -233,7 +237,7 @@ DKBackupDocument *DKBackupDecode(NSData *data, NSError **error) {
     NSMutableDictionary<NSString *, NSString *> *source = [NSMutableDictionary dictionary];
     id sourceRoot = root[@"source"];
     if ([sourceRoot isKindOfClass:NSDictionary.class]) {
-        for (NSString *field in @[ @"plugin", @"app", @"system" ]) {
+        for (NSString *field in @[ @"pluginName", @"plugin", @"app", @"system" ]) {
             id text = sourceRoot[field];
             if ([text isKindOfClass:NSString.class] && [text length] <= kDKMaxSourceLength) source[field] = text;
         }

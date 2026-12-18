@@ -1,4 +1,9 @@
-// DKTopBarAlpha.h — 首页顶栏透明度：统一作用于左侧栏入口、全部频道与搜索图标。
+//
+//  DKTopBarAlpha.h
+//  DYKiller
+//
+//  首页顶栏透明度：一处作用于左侧栏入口、全部频道与搜索图标。
+//
 
 #ifndef DKTopBarAlpha_h
 #define DKTopBarAlpha_h
@@ -15,21 +20,21 @@ CGFloat DKTopBarAlphaFactor(void);
 /// 设置改变后立即刷新已见过的顶栏容器。
 void DKTopBarAlphaRefresh(void);
 
+/// 是否开启「默认隐藏顶部按钮（暂停时显示）」。
+BOOL DKTopBarHideUntilPausedEnabled(void);
+
+/// 当前视频是否处于用户暂停态（用于暂停时显示顶部按钮）。
+BOOL DKTopBarPauseVisibilityIsPaused(void);
+
+/// 更新用户暂停态并同步顶部按钮显隐（原生、液态玻璃与 Instagram 顶栏共用）。
+void DKTopBarPauseVisibilitySetPaused(BOOL paused, BOOL animated);
+
+/// 开关变更后立即刷新顶栏暂停显隐状态。
+void DKTopBarPauseVisibilityRefresh(void);
+
 /// 顶栏容器与设置值的状态，一段多行文字，供探针输出。
 NSString *DKTopBarAlphaStatus(void);
 
-#ifdef __cplusplus
-}
-#endif
-
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-// 提纯自 DYe 2.6.8 的增量声明（实现见 DKInstagramPurifiedStubs.m）
-BOOL DKTopBarHideUntilPausedEnabled(void);
-BOOL DKTopBarPauseVisibilityIsPaused(void);
-void DKTopBarPauseVisibilitySetPaused(BOOL paused, BOOL animated);
 #ifdef __cplusplus
 }
 #endif

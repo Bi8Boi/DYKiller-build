@@ -1,4 +1,9 @@
-// DKBackupSettings.xm — 备份工具设置页：导出、恢复、撤销与恢复默认。
+//
+//  DKBackupSettings.xm
+//  备份工具页的四行：备份到文件、从文件恢复、撤销上次恢复、恢复默认设置。
+//  导出与读入走系统文件选择器；恢复先弹摘要，可进明细页；
+//  恢复、撤销与恢复默认完成后统一弹结果提示，建议彻底退出并重新打开抖音，不提供重启、不强制。
+//
 
 #import "DKBackupDetailPage.h"
 #import "DKBackupEntries.h"
@@ -28,6 +33,7 @@ static NSString *DKExportDirectory(void) {
 static NSDictionary<NSString *, NSString *> *DKBackupSource(void) {
     id app = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     return @{
+        @"pluginName": @"Dye",
         @"plugin": DK_VERSION,
         @"app": [app isKindOfClass:NSString.class] ? app : @"",
         @"system": UIDevice.currentDevice.systemVersion ?: @"",
@@ -85,6 +91,7 @@ static void DKShowAlert(UIViewController *presenter, NSString *title, NSString *
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:title message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"好" style:UIAlertActionStyleCancel handler:nil]];
+    DKSettingsApplyAppearance(alert, presenter);
     [presenter presentViewController:alert animated:YES completion:nil];
 }
 
@@ -98,6 +105,7 @@ static void DKShowConfirm(UIViewController *presenter, NSString *title, NSString
     [alert addAction:[UIAlertAction actionWithTitle:confirm style:style handler:^(__unused UIAlertAction *action) {
         dispatch_async(dispatch_get_main_queue(), handler);
     }]];
+    DKSettingsApplyAppearance(alert, presenter);
     [presenter presentViewController:alert animated:YES completion:nil];
 }
 
@@ -139,11 +147,13 @@ static void DKPresentPicker(UIViewController *presenter, UIDocumentPickerViewCon
     picker.presentationController.delegate = relay;
     // delegate 是弱引用，relay 跟着 picker 一起活着。
     objc_setAssociatedObject(picker, &kDKPickerRelayKey, relay, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    DKSettingsApplyAppearance(picker, presenter);
     [presenter presentViewController:picker animated:YES completion:nil];
 }
 
 #pragma mark - 备份页的行
 
+// 按当前状态重写「备份到文件」「撤销上次恢复」的右侧文案与可用态。
 static void DKRefreshRows(void) {
     UIViewController *page = DKSettingsCurrentPage();
     DKSettingsFindItem(page, DKKeyBackupExport).detail = DKExportDetail();
@@ -301,6 +311,7 @@ static void DKPresentSummary(UIViewController *presenter, DKBackupDocument *docu
         }]];
     }
     [alert addAction:[UIAlertAction actionWithTitle:hasChanges ? @"取消" : @"好" style:UIAlertActionStyleCancel handler:nil]];
+    DKSettingsApplyAppearance(alert, presenter);
     [presenter presentViewController:alert animated:YES completion:nil];
 }
 

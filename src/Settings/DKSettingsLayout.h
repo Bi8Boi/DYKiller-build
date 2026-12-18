@@ -1,4 +1,8 @@
-// DKSettingsLayout.h — 设置页结构表：分区、行序、图标、前置依赖与阻断关系的唯一来源。
+//
+//  DKSettingsLayout.h
+//  设置页结构表：页面、分区、行序、图标与前置关系的唯一来源。
+//  与 docs/settings-preview.html 脚本开头的数据段（MAIN / ICON_OF / REQUIRES / BLOCKED_BY）一一对应。
+//
 
 #ifndef DKSettingsLayout_h
 #define DKSettingsLayout_h
@@ -23,6 +27,7 @@
 /// 一级页上的自定义动作入口。
 typedef NS_ENUM(NSInteger, DKSettingsLinkAction) {
     DKSettingsLinkAuthor,     // 作者信息卡片
+    DKSettingsLinkVersion,    // 版本与更新日志卡片
 };
 
 @interface DKSettingsLink : NSObject
@@ -80,6 +85,10 @@ NSArray<NSString *> *DKSettingsLayoutRequiresAny(NSString *key);
 
 /// 该键的阻断项，按原因展示顺序排列。任一阻断条件成立时该行灰显。无阻断项返回空数组。
 NSArray<DKSettingsBlocker *> *DKSettingsLayoutBlockers(NSString *key);
+
+/// 2.0.7：该行（设置键 / 子页 identifier / 动作入口标题）所属一级分类的序号（从 0 起，按一级页从上到下），
+/// 用于给行图标配 iOS 设置式的彩色圆角底块。不在布局表里返回 -1。
+NSInteger DKSettingsLayoutCategoryIndex(NSString *identifier);
 
 #ifdef __cplusplus
 }

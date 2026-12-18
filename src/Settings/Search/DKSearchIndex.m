@@ -1,10 +1,13 @@
-// DKSearchIndex.m — 设置搜索的索引构建、规范化与匹配打分实现。
+//
+//  DKSearchIndex.m
+//
 
 #import "DKSearchIndex.h"
 #import "DKSettingsInternal.h"
 #import "DKSettingsLayout.h"
 #import <stdlib.h>
 
+// 字段权重。
 static const CGFloat kDKSearchWeightTitle = 1.0;
 static const CGFloat kDKSearchWeightPage = 0.45;
 static const CGFloat kDKSearchWeightSection = 0.35;
@@ -81,6 +84,7 @@ static NSArray<NSString *> *DKSearchTokens(NSString *query) {
 
 #pragma mark - 匹配
 
+// query 的字符是否按顺序出现在 field 里。
 static BOOL DKSearchSubsequence(NSString *query, NSString *field) {
     NSUInteger cursor = 0, length = field.length;
     for (NSUInteger index = 0; index < query.length; index++) {
@@ -273,6 +277,7 @@ static DKSearchEntry *DKMakeEntry(NSString *identifier, NSString *title, NSStrin
     return entry;
 }
 
+// 布局表递归：产出设置行、动作行与子页入口。
 static NSUInteger DKCollectSections(NSArray<DKSettingsSection *> *sections,
                                     NSArray<DKSettingsPage *> *ancestors,
                                     NSString *pageTitle,
@@ -322,17 +327,16 @@ static void DKMergeCurrentPage(UIViewController *page, NSArray<DKSettingsPage *>
     for (AWESettingSectionModel *section in DKSettingsPageSections(page)) {
         for (AWESettingItemModel *item in section.itemArray) {
             NSString *identifier = item.identifier;
-            NSString *title = DKSettingsSearchTitle(item);
-            if (!identifier.length || !title) continue;
+            if (!identifier.length) continue;
             DKSearchEntry *entry = byIdentifier[identifier];
             if (!entry) {
-                entry = DKMakeEntry(identifier, title.length ? title : identifier, item.svgIconImageName,
+                entry = DKMakeEntry(identifier, item.title ?: identifier, item.svgIconImageName,
                                     pageTitle, section.sectionHeaderTitle, pagePath, NO, out.count);
                 [out addObject:entry];
                 byIdentifier[identifier] = entry;
             }
             if (!isMain) entry.onCurrentPage = YES;
-            if (title.length) entry.title = title;
+            if (item.title.length) entry.title = item.title;
             if (item.svgIconImageName.length) entry.icon = item.svgIconImageName;
             DKResetFields(entry, item.detail, DKSettingsItemInfo(item), identifier);
             entry.lockReason = DKItemLockReason(item);

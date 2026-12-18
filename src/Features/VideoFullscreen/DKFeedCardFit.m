@@ -1,29 +1,42 @@
-// DKFeedCardFit.m — 非视频条目的底边约束收短与底部背景条取样。
+//
+//  DKFeedCardFit.m
+//  DYKiller
+//
+//  非视频条目的让位规则：底边约束收短与底部背景条。接入点见 DKFeedCardHooks.xm。
+//
+// 约束接管保存原常量，关闭时还原；背景条沿内容底边取样并纵向延伸。
+//
 #import "DKFeedCardFit.h"
 #import "DKVideoFeedTable.h"
 #import "DKVideoFullscreen.h"
 #import <objc/runtime.h>
 #import <math.h>
 
+// 覆盖 @3x 像素对齐带来的亚像素漂移。
 static const CGFloat kDKCardTolerance = 0.5;
-// 音乐卡嵌套在图文集合视图内，向上查找视频表需较大深度上限。
+// 从内容视图往上找视频表的层数上限：音乐卡在图文列表与集合视图 cell 里，比普通视频深。
 static const NSUInteger kDKCardTableDepth = 16;
+// 背景条取样：合并后的首次取样与补取样的延迟。
 static const NSTimeInterval kDKSampleDelay = 0.05;
 static const NSTimeInterval kDKResampleDelay = 0.6;
 
-static char kDKConstraintOriginalKey;
+static char kDKConstraintOriginalKey;   // NSLayoutConstraint：接管前的 constant
+static char kDKLynxNativeGapKey;
 
 static NSHashTable<NSLayoutConstraint *> *gDKFittedConstraints;
+static NSMapTable<NSLayoutConstraint *, UIView *> *gDKLynxConstraintHosts;
+static NSHashTable<UIView *> *gDKLynxFrameRoots;
 static NSHashTable<UIView *> *gDKBackdropHosts;
 
 struct DKFeedCardCounters {
-    NSUInteger fits;
-    NSUInteger backdrops;
+    NSUInteger fits;        // 写入收短后的约束常量
+    NSUInteger backdrops;   // 新建背景条
 };
 static struct DKFeedCardCounters gDKCardCounters[DKFeedCardTypeCount];
 static NSUInteger gDKMissingConstraints, gDKSamples, gDKSkippedSamples, gDKEmptySamples;
 
 @interface DKFeedCardBackdropView : UIImageView
+@property (nonatomic) DKFeedCardType cardType;
 @property (nonatomic) BOOL samplePending;
 @property (nonatomic) BOOL resamplePending;
 @property (nonatomic) CGFloat contentBottom;
@@ -36,7 +49,11 @@ static NSUInteger gDKMissingConstraints, gDKSamples, gDKSkippedSamples, gDKEmpty
 #pragma mark - 让位高度
 
 CGFloat DKFeedCardInset(UIView *view) {
-    if (!view || !DKVideoFullscreenOn()) return 0.0;
+    return DKVideoFullscreenOn() ? DKFeedCardImmersionInset(view) : 0.0;
+}
+
+CGFloat DKFeedCardImmersionInset(UIView *view) {
+    if (!view) return 0.0;
     Class tableClass = DKVideoFeedTableClass();
     if (!tableClass) return 0.0;
 
@@ -46,7 +63,7 @@ CGFloat DKFeedCardInset(UIView *view) {
         if ([table isKindOfClass:tableClass]) break;
         if ([table isKindOfClass:UITableViewCell.class]) cell = (UITableViewCell *)table;
     }
-    if (!table || ![table isKindOfClass:tableClass] || !cell) return 0.0;
+    if (!cell || ![table isKindOfClass:tableClass] || !DKVideoFeedTableImmersionActive(table)) return 0.0;
     NSNumber *original = DKVideoFeedTableOriginalHeight(table);
     if (!original) return 0.0;
 
@@ -87,6 +104,36 @@ static void DKCardRestoreConstraint(NSLayoutConstraint *constraint) {
     constraint.constant = original.doubleValue;
     objc_setAssociatedObject(constraint, &kDKConstraintOriginalKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [gDKFittedConstraints removeObject:constraint];
+    [gDKLynxConstraintHosts removeObjectForKey:constraint];
+}
+
+// 柔性高度的根视图跟随宿主增减。记录原生底部间距，关闭时按宿主当前高度恢复。
+static BOOL DKCardFitLynxFrame(UIView *root, CGFloat inset) {
+    UIView *host = root.superview;
+    if (!host) return NO;
+    NSNumber *originalGap = objc_getAssociatedObject(root, &kDKLynxNativeGapKey);
+    if (inset <= 0.0 && !originalGap) return NO;
+    CGRect frame = root.frame;
+    if (CGRectIsEmpty(frame)) return NO;
+    CGFloat hostBottom = CGRectGetMaxY(host.bounds);
+    CGFloat gap = originalGap ? originalGap.doubleValue : hostBottom - CGRectGetMaxY(frame);
+    CGFloat reserve = inset > 0.0 ? MAX(inset, gap) : gap;
+    CGFloat target = MAX(hostBottom - reserve - CGRectGetMinY(frame), 0.0);
+    if (inset <= 0.0) {
+        objc_setAssociatedObject(root, &kDKLynxNativeGapKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [gDKLynxFrameRoots removeObject:root];
+    } else if (!originalGap) {
+        if (fabs(frame.size.height - target) <= kDKCardTolerance) return NO;
+        objc_setAssociatedObject(root, &kDKLynxNativeGapKey, @(gap), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!gDKLynxFrameRoots) gDKLynxFrameRoots = [NSHashTable weakObjectsHashTable];
+        [gDKLynxFrameRoots addObject:root];
+    }
+    if (fabs(frame.size.height - target) > kDKCardTolerance) {
+        frame.size.height = target;
+        root.frame = frame;
+        if (inset > 0.0) gDKCardCounters[DKFeedCardTypeLynxSpecial].fits++;
+    }
+    return inset > 0.0;
 }
 
 BOOL DKFeedCardFitContainer(UIView *container, CGFloat inset, DKFeedCardType type) {
@@ -94,20 +141,32 @@ BOOL DKFeedCardFitContainer(UIView *container, CGFloat inset, DKFeedCardType typ
     BOOL reversed = NO;
     NSLayoutConstraint *bottom = DKCardBottomConstraint(container, &reversed);
     if (!bottom) {
+        if (type == DKFeedCardTypeLynxSpecial && container.translatesAutoresizingMaskIntoConstraints
+            && (container.autoresizingMask & UIViewAutoresizingFlexibleHeight)) {
+            return DKCardFitLynxFrame(container, inset);
+        }
         if (inset > 0.0) gDKMissingConstraints++;
         return NO;
+    }
+    NSNumber *original = objc_getAssociatedObject(bottom, &kDKConstraintOriginalKey);
+    if (type == DKFeedCardTypeLynxSpecial && inset > 0.0) {
+        CGFloat nativeGap = (reversed ? 1.0 : -1.0) * (original ? original.doubleValue : bottom.constant);
+        inset -= nativeGap;
     }
     if (inset <= 0.0) {
         DKCardRestoreConstraint(bottom);
         return NO;
     }
 
-    NSNumber *original = objc_getAssociatedObject(bottom, &kDKConstraintOriginalKey);
     if (!original) {
         original = @(bottom.constant);
         objc_setAssociatedObject(bottom, &kDKConstraintOriginalKey, original, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (!gDKFittedConstraints) gDKFittedConstraints = [NSHashTable weakObjectsHashTable];
         [gDKFittedConstraints addObject:bottom];
+        if (type == DKFeedCardTypeLynxSpecial) {
+            if (!gDKLynxConstraintHosts) gDKLynxConstraintHosts = [NSMapTable weakToWeakObjectsMapTable];
+            [gDKLynxConstraintHosts setObject:container.superview forKey:bottom];
+        }
     }
     CGFloat target = original.doubleValue + (reversed ? inset : -inset);
     if (fabs(bottom.constant - target) <= kDKCardTolerance) return YES;
@@ -117,6 +176,7 @@ BOOL DKFeedCardFitContainer(UIView *container, CGFloat inset, DKFeedCardType typ
 }
 
 BOOL DKFeedCardContainerIsFitted(UIView *container) {
+    if (objc_getAssociatedObject(container, &kDKLynxNativeGapKey)) return YES;
     BOOL reversed = NO;
     NSLayoutConstraint *bottom = DKCardBottomConstraint(container, &reversed);
     return bottom && objc_getAssociatedObject(bottom, &kDKConstraintOriginalKey) != nil;
@@ -150,6 +210,7 @@ void DKFeedCardSyncBackdrop(UIView *host, CGFloat inset, DKFeedCardType type) {
     }
     if (!strip) {
         strip = [[DKFeedCardBackdropView alloc] initWithFrame:CGRectZero];
+        strip.cardType = type;
         strip.userInteractionEnabled = NO;
         strip.contentMode = UIViewContentModeScaleToFill;
         strip.hidden = YES;
@@ -249,15 +310,17 @@ static void DKCardScheduleSample(UIView *host, NSTimeInterval delay, BOOL resamp
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         UIView *strongHost = weakHost;
         DKFeedCardBackdropView *strongStrip = weakStrip;
-        if (!strongStrip || !DKVideoFullscreenOn() || DKCardBackdrop(strongHost) != strongStrip) return;
+        if (!strongStrip || DKCardBackdrop(strongHost) != strongStrip) return;
         if (resample) strongStrip.resamplePending = NO;
         else strongStrip.samplePending = NO;
+        if (strongStrip.cardType == DKFeedCardTypeLynxSpecial
+            ? DKFeedCardImmersionInset(strongHost) <= 0.0 : !DKVideoFullscreenOn()) return;
         DKCardSampleBackdrop(strongHost);
     });
 }
 
 void DKFeedCardRequestBackdropSample(UIView *host) {
-    if (!DKVideoFullscreenOn() || !host || !DKCardBackdrop(host)) return;
+    if (!DKCardBackdrop(host)) return;
     DKCardScheduleSample(host, kDKSampleDelay, NO);
     DKCardScheduleSample(host, kDKResampleDelay, YES);
 }
@@ -265,14 +328,22 @@ void DKFeedCardRequestBackdropSample(UIView *host) {
 #pragma mark - 还原与统计
 
 void DKFeedCardRestore(void) {
-    for (NSLayoutConstraint *constraint in gDKFittedConstraints.allObjects) DKCardRestoreConstraint(constraint);
-    [gDKFittedConstraints removeAllObjects];
-    for (UIView *host in gDKBackdropHosts.allObjects) [DKCardBackdrop(host) removeFromSuperview];
-    [gDKBackdropHosts removeAllObjects];
+    for (NSLayoutConstraint *constraint in gDKFittedConstraints.allObjects) {
+        UIView *lynxHost = [gDKLynxConstraintHosts objectForKey:constraint];
+        if (DKFeedCardImmersionInset(lynxHost) <= 0.0) DKCardRestoreConstraint(constraint);
+    }
+    for (UIView *root in gDKLynxFrameRoots.allObjects) {
+        if (DKFeedCardImmersionInset(root.superview) <= 0.0) DKCardFitLynxFrame(root, 0.0);
+    }
+    for (UIView *host in gDKBackdropHosts.allObjects) {
+        DKFeedCardBackdropView *strip = DKCardBackdrop(host);
+        if (strip.cardType == DKFeedCardTypeLynxSpecial && DKFeedCardImmersionInset(host) > 0.0) continue;
+        DKFeedCardSyncBackdrop(host, 0.0, strip.cardType);
+    }
 }
 
 NSString *DKFeedCardStats(void) {
-    static NSString *const names[DKFeedCardTypeCount] = { @"特殊卡", @"音乐卡", @"文章" };
+    static NSString *const names[DKFeedCardTypeCount] = { @"特殊卡", @"音乐卡", @"文章", @"Lynx 特殊卡" };
     NSMutableString *out = [NSMutableString string];
     for (NSUInteger type = 0; type < DKFeedCardTypeCount; type++) {
         [out appendFormat:@"%@ 收短=%lu 背景条=%lu  ", names[type],

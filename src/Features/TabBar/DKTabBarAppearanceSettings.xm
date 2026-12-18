@@ -1,6 +1,13 @@
-// DKTabBarAppearanceSettings.xm — 外观定制设置项：底栏样式、拍摄按钮与底栏文字。
+//
+//  DKTabBarAppearanceSettings.xm
+//  功能：外观定制 —— 底栏样式、各分页图标样式（含行图标实时预览）、拍摄按钮与五项底栏文字的设置项。
+//
 
+#import "DKInstagramStyle.h"
+#import "DKGlassTabBar.h"
+#import "DKProgressOffset.h"
 #import "DKTabBarAppearance.h"
+#import "DKTabBarIcons.h"
 #import "DKPlusIcon.h"
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
@@ -18,15 +25,61 @@ static void DKRegisterTitle(NSString *key, NSString *name) {
     });
 }
 
+static void DKRegisterTabIconStyle(NSString *key, NSString *tabID, NSString *name, NSString *info) {
+    DKSettingsRegister(key, ^AWESettingItemModel *{
+        NSArray<NSString *> *options = DKTabBarIconStyleOptions(tabID) ?: @[ @"默认" ];
+        AWESettingItemModel *item = DKMakeChoice(key, name, options);
+        DKSettingsOnChange(item, ^{
+            DKTabBarAppearanceRefresh();
+            DKSettingsReloadCurrentPage();
+        });
+        return DKSettingsWithInfo(item, info);
+    });
+}
+
+static NSString *DKTabIconSettingsTabID(AWESettingItemModel *item) {
+    NSString *key = item.identifier;
+    if (![key isKindOfClass:NSString.class] || ![key hasPrefix:DKKeyTabIconPrefix]) return nil;
+    NSString *tabID = [key substringFromIndex:DKKeyTabIconPrefix.length];
+    return DKTabBarIconStyleOptions(tabID).count > 0 ? tabID : nil;
+}
+
+static void DKTabIconSettingsCellApply(AWESettingsTableViewCell *cell) {
+    NSString *tabID = DKTabIconSettingsTabID(cell.itemModel);
+    if (!tabID.length) return;
+    UIImageView *view = cell.iconImageView;
+    CGSize size = view.bounds.size;
+    if (size.width <= 0 || size.height <= 0) return;
+    CGFloat side = MIN(size.width, size.height);
+    view.tintColor = cell.titleLabel.textColor;
+    UIImage *image = DKTabBarIconTemplate(tabID, YES, side);
+    if (image && view.image != image) view.image = image;
+}
+
+%hook AWESettingsTableViewCell
+
+- (void)setItemModel:(id)model {
+    %orig;
+    DKTabIconSettingsCellApply(self);
+}
+
+- (void)updateSubviewsColor {
+    %orig;
+    DKTabIconSettingsCellApply(self);
+}
+
+- (void)updateSubviewsAfterLayout {
+    %orig;
+    DKTabIconSettingsCellApply(self);
+}
+
+%end
+
 %ctor {
-    // 未显式配置拍摄样式但已有自定义图片时，自动对齐为自定义图片选项。
+    // 老版本只要有自定义图片就显示它；首次升级时按「自定义图片」接上，外观不变。
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     if (![defaults objectForKey:DKKeyPlusStyle] && DKPlusIconCustom()) {
         [defaults setInteger:DKPlusStyleCustom forKey:DKKeyPlusStyle];
-    }
-    // 合并收缩样式默认开：首次运行先播种为 YES，之后以用户设置为准。
-    if (![defaults objectForKey:DKKeyGlassTabBarMergedShrink]) {
-        [defaults setBool:YES forKey:DKKeyGlassTabBarMergedShrink];
     }
 
     DKSettingsRegister(DKKeyTabBarStyle, ^AWESettingItemModel *{
@@ -37,23 +90,14 @@ static void DKRegisterTitle(NSString *key, NSString *name) {
             @"悬浮玻璃底栏与抖音原生底栏都生效。");
     });
 
-    DKSettingsRegister(DKKeyTabBarIconStyle, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeChoice(DKKeyTabBarIconStyle, @"图标样式", @[ @"原版", @"TikTok 风格" ]);
-        DKSettingsOnChange(item, ^{ DKTabBarAppearanceRefresh(); });
-        return DKSettingsWithInfo(item,
-            @"插件自绘底栏图标的画法：原版与抖音设计稿一致；TikTok 风格为更简洁的描边图标，图形全部由插件代码绘制。"
-            @"「底栏样式」选了单图标或图标 + 文字时、以及悬浮玻璃底栏里生效。");
-    });
-
-    DKSettingsRegister(DKKeyGlassTabBarMergedShrink, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeSwitch(DKKeyGlassTabBarMergedShrink, @"合并收缩样式",
-            @"滚动时底栏整体缩小，图标保留");
-        DKSettingsOnChange(item, ^{ DKTabBarAppearanceRefresh(); });
-        return DKSettingsWithInfo(item,
-            @"仿 XHSBottomGlass 的合并底栏样式 + 低栏收缩效果：刷视频或滑动列表时，悬浮玻璃胶囊与拍摄键"
-            @"作为一个整体以底边中心为锚缩放，图标保留可见：下滑缩到 72%，上滑短暂放大到 112%，"
-            @"滑动停止即恢复原大小。弹簧参数与原项目一致。与「动态收缩」同时开时以动态收缩为准（本项不生效）。");
-    });
+    DKRegisterTabIconStyle(DKKeyTabIconHome, @"homepage_home", @"首页图标",
+        @"选择底栏「首页」图标样式：默认（圆角拱门）、IG 房屋（开放底拱）、竖屏播放（竖向圆角播放卡）、横屏播放（横向圆角屏幕）、TikTok 房屋（竖槽小屋）。");
+    DKRegisterTabIconStyle(DKKeyTabIconFriends, @"homepage_familiar", @"朋友图标",
+        @"选择底栏「朋友」图标样式：默认、双人剪影（左小右大动态双人）、TikTok 双人（左大右小平底双人）。");
+    DKRegisterTabIconStyle(DKKeyTabIconNotification, @"homepage_notification", @"消息图标",
+        @"选择底栏「消息」图标样式：默认（三点气泡）、纸飞机（IG 折纸飞机）、TikTok 气泡（圆角方气泡横线）。");
+    DKRegisterTabIconStyle(DKKeyTabIconProfile, @"homepage_profile", @"我的图标",
+        @"选择底栏「我」图标样式：默认、圆框人像（圆形人像剪影）、TikTok 人像（平底圆肩人像）。");
 
     DKSettingsRegister(DKKeyPlusStyle, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoiceConfirm(DKKeyPlusStyle, @"拍摄按钮",
@@ -79,4 +123,51 @@ static void DKRegisterTitle(NSString *key, NSString *name) {
     DKRegisterTitle(DKKeyTabTitleMall, @"商城");
     DKRegisterTitle(DKKeyTabTitleNotification, @"消息");
     DKRegisterTitle(DKKeyTabTitleProfile, @"我");
+
+    DKSettingsRegister(DKKeyTabBarDisableHaptic, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyTabBarDisableHaptic, @"关闭底栏点击震动",
+            @"开启后关闭底部导航栏点击与切栏时的震动反馈（Instagram 风格五栏底栏、悬浮液态玻璃底栏与抖音原生底栏均生效），不影响点赞、关注等其他按钮震动。");
+        DKSettingsOnChange(item, ^{ DKInstagramDockRefresh(); });
+        return item;
+    });
+
+    dispatch_block_t refreshAllDocks = ^{
+        DKInstagramDockRefresh();
+        DKGlassTabBarRefresh();
+        DKTabBarAppearanceRefresh();
+        DKProgressOffsetRefreshDock();
+    };
+
+    DKSettingsRegister(DKKeyDockPhysicsDisabled, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeInvertedSwitch(DKKeyDockPhysicsDisabled, @"底栏物理引擎",
+            @"控制底部 Dock 的拖拽弹性、液态形变和回弹。关闭后保留上滑收缩与下滑展开，适用于 Instagram 风格与悬浮玻璃底栏。");
+        DKSettingsOnChange(item, refreshAllDocks);
+        return item;
+    });
+
+    DKSettingsRegister(DKKeyDockScalePercent, ^AWESettingItemModel *{
+        return DKMakeRangeSlider(DKKeyDockScalePercent, @"Dock 整体大小",
+            @"按百分比整体缩放底部 Dock 栏（10% 极小 – 250% 极大，默认 100%）。Instagram 风格、悬浮液态玻璃与抖音原生底栏均生效。",
+            10, 250, 100, ^(__unused NSInteger value) {
+                refreshAllDocks();
+            });
+    });
+
+    DKSettingsRegister(DKKeyDockLengthPercent, ^AWESettingItemModel *{
+        return DKMakeRangeSlider(DKKeyDockLengthPercent, @"Dock 长度（宽）",
+            @"按百分比独立调节底部 Dock 栏水平宽度（10% – 250%，默认 100%）。Instagram 风格、悬浮液态玻璃与抖音原生底栏均生效。",
+            10, 250, 100, ^(__unused NSInteger value) {
+                refreshAllDocks();
+            });
+    });
+
+    DKSettingsRegister(DKKeyDockHeightPercent, ^AWESettingItemModel *{
+        return DKMakeRangeSlider(DKKeyDockHeightPercent, @"Dock 高度（高）",
+            @"按百分比独立调节底部 Dock 栏垂直高度（10% – 250%，默认 100%）。Instagram 风格、悬浮液态玻璃与抖音原生底栏均生效。",
+            10, 250, 100, ^(__unused NSInteger value) {
+                refreshAllDocks();
+            });
+    });
+
+    %init;
 }

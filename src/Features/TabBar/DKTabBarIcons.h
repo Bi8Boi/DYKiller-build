@@ -1,28 +1,33 @@
-// DKTabBarIcons.h — 底栏图标出图：按抖音 tabID 取图，模板图与烤色图按尺寸缓存。
+//
+//  DKTabBarIcons.h
+//  DYKiller
+//
+//  底栏图标的 UIKit 出图：按抖音 tabID 及用户选择的图标变体取图标，模板图按尺寸与样式缓存。
+//
 
 #ifndef DKTabBarIcons_h
 #define DKTabBarIcons_h
 
 #import <UIKit/UIKit.h>
 
-/// 底栏图标样式（DKKeyTabBarIconStyle 的取值）。
-typedef NS_ENUM(NSInteger, DKTabBarIconStyle) {
-    DKTabBarIconStyleOriginal = 0,   // 原版：与抖音设计稿一致的画法
-    DKTabBarIconStyleTikTok = 1,     // TikTok 风格：简洁描边画法
-};
-
 #ifdef __cplusplus
 extern "C" {
 #endif
 
-/// 当前图标样式；未设置或越界按原版。
-DKTabBarIconStyle DKTabBarCurrentIconStyle(void);
-
 /// 该 tabID 是否有设计好的图标（首页、朋友、商城、消息、我）。
 BOOL DKTabBarHasIcon(NSString *tabID);
 
-/// tab 图标模板图：selected 为实心，否则为线框。表外 tabID 返回 nil。只在主线程调用。
+/// 该 tabID 当前设置的图标变体下标（0 为默认；越界或无多变体返回 0）。
+NSInteger DKTabBarIconStyleForTabID(NSString *tabID);
+
+/// 该 tabID 的可选图标文案列表（供设置项单选与状态输出复用）；无自定义样式的 tab 返回 nil。
+NSArray<NSString *> *DKTabBarIconStyleOptions(NSString *tabID);
+
+/// tab 图标模板图：自动按该 tabID 当前设置的变体出图；selected 为实心，否则为线框。表外 tabID 返回 nil。只在主线程调用。
 UIImage *DKTabBarIconTemplate(NSString *tabID, BOOL selected, CGFloat side);
+
+/// 按指定变体出 tab 图标模板图（供设置项行图标实时预览使用）。
+UIImage *DKTabBarIconTemplateForVariant(NSString *tabID, NSInteger variant, BOOL selected, CGFloat side);
 
 /// 实心照相机模板图（拍摄按钮「新图标」，也是「新双色图标」的机身层）。
 UIImage *DKTabBarCameraTemplate(CGFloat side);

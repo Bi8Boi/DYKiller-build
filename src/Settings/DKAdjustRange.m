@@ -1,4 +1,10 @@
-// DKAdjustRange.m — 缩放与位移类设置的登记表实现与取值钳制。
+//
+//  DKAdjustRange.m
+//  DYKiller
+//
+//  缩放与位移类设置的登记表。新增这类设置时在 DKAdjustLoad 的登记段加一行，
+//  设置项用 DKMakeAdjustSlider，功能取值用 DKAdjustValue；确认弹窗与探针按表自动列出。
+//
 
 #import "DKAdjustRange.h"
 #import "DKKeys.h"
@@ -54,9 +60,6 @@ static void DKAdjustLoad(NSArray<NSString *> **outKeys, NSDictionary<NSString *,
         DKAdjustAdd(list, map, DKKeyGlassTabBarCapsuleHeight, DKAdjustKindScale, 60, 100, 100);
         DKAdjustAdd(list, map, DKKeyGlassTabBarCapsuleLength, DKAdjustKindScale, 80, 100, 100);
         DKAdjustAdd(list, map, DKKeyGlassTabBarPlusSize, DKAdjustKindScale, 60, 100, 100);
-        // 倍速悬浮按钮
-        DKAdjustAdd(list, map, DKKeySpeedFloatScale, DKAdjustKindScale, 50, 150, 100);
-        DKAdjustAdd(list, map, DKKeySpeedFloatAlpha, DKAdjustKindAlpha, 10, 100, 100);
         keys = [list copy];
         specs = [map copy];
     });
@@ -119,7 +122,6 @@ DKAdjustBounds DKAdjustExtendedBounds(NSString *key) {
     switch (spec.kind) {
         case DKAdjustKindScale: return (DKAdjustBounds){ 0, 200 };
         case DKAdjustKindOffset: return (DKAdjustBounds){ -100, 200 };
-        case DKAdjustKindAlpha: return (DKAdjustBounds){ 0, 100 };
     }
     return spec.normal;
 }

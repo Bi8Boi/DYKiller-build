@@ -1,4 +1,4 @@
-// DKPlaybackOverlay.h — 清屏与长按倍速的背景、原生控件和设置刷新入口。
+// 清屏与长按倍速的背景、原生控件和设置刷新入口。
 #import <UIKit/UIKit.h>
 
 @interface AFDPureModePageContainerViewController : UIViewController

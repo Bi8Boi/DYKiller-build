@@ -1,4 +1,10 @@
-// DKTopChannelCapsule.h — 顶栏频道胶囊：玻璃底板与选中块，选中跟随、按压与长按拖选手势。
+//
+//  DKTopChannelCapsule.h
+//  DYKiller
+//
+//  顶栏频道胶囊：胶囊底板与玻璃选中块挂在原生频道条内，频道、滚动与切换全部沿用原生；
+//  本类负责选中块跟随与按压、长按拖选两个手势。
+//
 
 #ifndef DKTopChannelCapsule_h
 #define DKTopChannelCapsule_h
@@ -7,10 +13,16 @@
 
 @class AWEFeedMultiTabSegmentedControl;
 
-/// 顶栏玻璃的材质：Clear / Regular 两档，亮度按频道文字的明暗走（文字由抖音按页面底色决定）。
+/// 顶栏材质：支持模糊玻璃 / 清透玻璃 / 柔性粉雾（非玻璃哑光雾白）/ 粉雾玻璃（透明粉雾液态玻璃）以及视频同款樱粉微光选中块。
 typedef struct {
     BOOL clear;
-    BOOL lightContent;  // 文字为深色的浅色页面
+    BOOL lightContent;   // 顶栏当前前景是否为深色文字（浅色玻璃底）
+    BOOL tintlessLight;  // 浅色外观模式：无黑色底色的清透液态玻璃
+    BOOL matte;          // 视频同款柔性粉雾（非液态/非模糊玻璃）
+    BOOL pinkMist;       // 视频同款色系粉雾玻璃（透明液态玻璃 + 樱粉微光与珍珠粉雾底色）
+    BOOL sakuraPill;     // 视频同款柔粉微光选中色
+    BOOL forceDarkInk;   // 浅色模糊玻璃遇到抖音白色频道字时强制深色字
+    BOOL forceLightInk;  // 深色玻璃（如跟随系统深色 + 抖音浅色）遇到抖音深色频道字时强制白色字
 } DKTopBarGlassMaterial;
 
 #ifdef __cplusplus
@@ -44,16 +56,13 @@ API_AVAILABLE(ios(26.0))
 - (void)applyMaterial:(DKTopBarGlassMaterial)material;
 
 /// 原生改了选中频道：选中块以弹簧动画移过去。
-- (void)selectionDidChange;
+- (void)selectionDidChangeToIndex:(NSInteger)index;
 
 /// 分页滑动时原生移动了选中线：选中块逐帧跟随。
 - (void)selectionLineDidMove;
 
 /// 频道条滚动：选中块留在原频道上；长按拖选中同步更新手指所指的频道。
 - (void)channelsDidScroll;
-
-/// 频道条开始被拖动滚动：撤销按压态，选中块回到选中频道。
-- (void)channelsWillBeginDragging;
 
 /// 下拉刷新提示：progress 为 0 时是频道内容，为 1 时频道内容淡出、胶囊加宽到 tipWidth。
 - (void)setRefreshTipProgress:(CGFloat)progress tipWidth:(CGFloat)tipWidth;
@@ -63,6 +72,8 @@ API_AVAILABLE(ios(26.0))
 
 /// 是否正在长按拖选；期间拦下原生长按打开频道排序面板。
 @property (class, nonatomic, readonly) BOOL dragging;
+
+@property (nonatomic, readonly) UIView *capsuleView;
 
 @property (nonatomic, readonly) UIView *pillView;
 

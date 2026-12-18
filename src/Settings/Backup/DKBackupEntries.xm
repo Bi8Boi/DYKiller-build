@@ -1,4 +1,6 @@
-// DKBackupEntries.xm — 按布局顺序收集可备份设置项，并汇总备份诊断信息。
+//
+//  DKBackupEntries.xm
+//
 
 #import "DKBackupEntries.h"
 #import "DKBackupModel.h"
@@ -11,7 +13,7 @@ static NSString *const kDKUnplacedGroup = @"未归类";
 
 static NSDictionary *gDKLastOperation = nil;
 
-// 同一备份节内值键必须唯一（settings / sets / files 各自独立）。
+// 同一节里的值键必须唯一：Bool 与 Integer 同在 settings，IDSet 在 sets，Image 在 files。
 static NSString *DKValueSlot(DKSettingsValue *value) {
     switch (value.kind) {
         case DKSettingsValueKindBool:
@@ -72,7 +74,7 @@ NSArray<DKBackupEntry *> *DKBackupCollectEntries(void) {
     NSMutableArray<NSString *> *duplicates = [NSMutableArray array];
     NSArray<DKBackupEntry *> *entries = DKCollect([NSMutableArray array], undeclared, duplicates);
     if (undeclared.count || duplicates.count) {
-        NSLog(@"[DYKiller] 备份：未声明落盘值的设置项 %@，值键重复的设置项 %@", undeclared, duplicates);
+        NSLog(@"[Dye] 备份：未声明落盘值的设置项 %@，值键重复的设置项 %@", undeclared, duplicates);
     }
     return entries;
 }

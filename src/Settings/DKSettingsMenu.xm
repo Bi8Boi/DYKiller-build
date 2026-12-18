@@ -1,19 +1,26 @@
-// DKSettingsMenu.xm — 在抖音设置主页注入 DYKiller 入口，并按布局表构建各级设置页。
+//
+//  DKSettingsMenu.xm
+//  在「抖音设置」主页插入 Dye 入口，并按 DKSettingsLayout 建出各级设置页。
+//  页面统一走 DKMakeSettingsPage：卡片样式、viewModel 挂在关联对象上、出现时接管弹窗宿主并重算联动锁。
+//
 
 #import "DKSettingsInternal.h"
-#import "DKUtils.h"
 #import "DKSettingsLayout.h"
+#import "DKInstagramSystemThemeSync.h"
 #import "DKKeys.h"
 #import "DKSearchOverlay.h"
 #import "DKSearchReveal.h"
+#import "DKSmartClean.h"
+#import "DKUtils.h"
+#import <QuartzCore/QuartzCore.h>
 #import <objc/runtime.h>
 
 static char kDKViewModelKey;   // 手动创建的设置页把 viewModel 挂在这，有值即 DYKiller 页面
 static char kDKPageNoteKey;    // 页面顶部说明文字
 static char kDKPageNoteViewKey; // 承载顶部说明的表头视图
-static char kDKOnReloadKey;    // 页面重载前刷新行标题/详情的回调
-static char kDKPageCurrentKey; // 页面行数据已是最新：只被系统弹窗遮挡过，重新出现无需整表重载
-static char kDKAlertPresentingKey; // 页面正在弹出系统弹窗
+static char kDKOpenMainPendingKey;
+static char kDKHeroHeaderKey;   // 2.0.7：一级页顶部 iOS 27 风格大标题头图（有值即一级页）
+static char kDKHeroViewKey;
 
 // 顶部说明的排版：左右缩进与抖音分区页脚文字一致（卡片外边距 16 + 文字缩进 16）。
 static const CGFloat kDKNoteInset = 32.0;
@@ -36,7 +43,7 @@ void DKSettingsRegister(NSString *key, DKSettingItemBuilder builder) {
     if (!key.length || !builder) return;
     NSMutableDictionary *registry = DKBuilderRegistry();
     if (registry[key]) {
-        NSLog(@"[DYKiller] 设置键重复登记，保留首个：%@", key);
+        NSLog(@"[Dye] 设置键重复登记，保留首个：%@", key);
         return;
     }
     registry[key] = [builder copy];
@@ -65,34 +72,70 @@ NSArray<NSString *> *DKSettingsRegisteredKeys(void) {
 
 // 当前显示的 DYKiller 设置页；子页出现时由 viewWillAppear 接管。
 static __weak AWESettingBaseViewController *gSettingsPresenter = nil;
-static NSHashTable<AWESettingBaseViewController *> *gDKSettingsPages = nil;
-
-UIUserInterfaceStyle DKSettingsThemeStyle(UIView *view) {
-    Class manager = %c(AWEUIThemeManager);
-    if (manager && [manager respondsToSelector:@selector(isLightTheme)]) {
-        return [manager isLightTheme] ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
-    }
-    UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
-    return style == UIUserInterfaceStyleDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
-}
-
-// 抖音主窗口钉死浅色且设置行收不到主题切换：设置页及其弹出的控制器按抖音主题覆盖深浅色，页内系统动态色与插件动态色随之解析；
-// 抖音在主题切换时会重写行内图标，可见行再补一次行增强。
-static void DKSettingsApplyThemeToPage(AWESettingBaseViewController *page) {
-    if (!page) return;
-    UIUserInterfaceStyle style = DKSettingsThemeStyle(page.viewIfLoaded);
-    if (page.overrideUserInterfaceStyle != style) page.overrideUserInterfaceStyle = style;
-    UIViewController *presented = page.presentedViewController;
-    if (presented && presented.overrideUserInterfaceStyle != style) presented.overrideUserInterfaceStyle = style;
-    if (!page.isViewLoaded) return;
-    Class cellClass = %c(AWESettingsTableViewCell);
-    for (UITableViewCell *cell in DKSettingsPageTableView(page).visibleCells) {
-        if (cellClass && [cell isKindOfClass:cellClass]) DKSettingsCellRefresh((AWESettingsTableViewCell *)cell);
-    }
-}
 
 UIViewController *DKSettingsCurrentPage(void) {
     return gSettingsPresenter;
+}
+
+static UIUserInterfaceStyle DKSettingsStyleFromColor(UIColor *color, UITraitCollection *traits) {
+    if (!color) return UIUserInterfaceStyleUnspecified;
+    UIColor *resolved = traits ? [color resolvedColorWithTraitCollection:traits] : color;
+    if (CGColorGetAlpha(resolved.CGColor) < 0.5) return UIUserInterfaceStyleUnspecified;
+    return DKGlassColorIsInk(resolved) ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+}
+
+static UIUserInterfaceStyle DKSettingsStyleFromController(UIViewController *controller) {
+    if (!controller) return UIUserInterfaceStyleUnspecified;
+    UITableView *table = DKSettingsPageTableView(controller);
+    UIUserInterfaceStyle style = DKSettingsStyleFromColor(table.backgroundColor, table.traitCollection);
+    if (style != UIUserInterfaceStyleUnspecified) return style;
+    UIView *view = controller.viewIfLoaded;
+    style = DKSettingsStyleFromColor(view.backgroundColor, view.traitCollection);
+    if (style != UIUserInterfaceStyleUnspecified) return style;
+    for (UIView *sub in view.subviews) {
+        if (![sub isKindOfClass:%c(AWENavigationBar)]) continue;
+        AWENavigationBar *bar = (AWENavigationBar *)sub;
+        style = DKSettingsStyleFromColor(bar.backgroundColor, bar.traitCollection);
+        if (style != UIUserInterfaceStyleUnspecified) return style;
+        UILabel *title = [bar respondsToSelector:@selector(titleLabel)] ? bar.titleLabel : nil;
+        if (title.textColor) {
+            UIColor *resolved = [title.textColor resolvedColorWithTraitCollection:title.traitCollection];
+            if (CGColorGetAlpha(resolved.CGColor) >= 0.5) {
+                return DKGlassColorIsInk(resolved) ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+            }
+        }
+        break;
+    }
+    return UIUserInterfaceStyleUnspecified;
+}
+
+UIUserInterfaceStyle DKSettingsEffectiveInterfaceStyle(UIView *anchor) {
+    if (!DKAppearanceFollowsDouyin()) {
+        return DKPluginInterfaceStyle(anchor ?: gSettingsPresenter.viewIfLoaded);
+    }
+    for (UIView *view = anchor; view; view = view.superview) {
+        if ([view isKindOfClass:UITableView.class]) {
+            UIUserInterfaceStyle style = DKSettingsStyleFromColor(view.backgroundColor, view.traitCollection);
+            if (style != UIUserInterfaceStyleUnspecified) return style;
+        }
+        UIResponder *next = view.nextResponder;
+        if ([next isKindOfClass:%c(AWESettingBaseViewController)]) {
+            UIUserInterfaceStyle style = DKSettingsStyleFromController((UIViewController *)next);
+            if (style != UIUserInterfaceStyleUnspecified) return style;
+        }
+    }
+    UIUserInterfaceStyle style = DKSettingsStyleFromController(gSettingsPresenter);
+    if (style != UIUserInterfaceStyleUnspecified) return style;
+    return DKPluginInterfaceStyle(anchor ?: gSettingsPresenter.viewIfLoaded);
+}
+
+void DKSettingsApplyAppearance(UIViewController *controller, UIViewController *presenter) {
+    if (!controller) return;
+    UIView *anchor = presenter.viewIfLoaded ?: gSettingsPresenter.viewIfLoaded;
+    UIUserInterfaceStyle style = DKSettingsEffectiveInterfaceStyle(anchor);
+    if (style != UIUserInterfaceStyleUnspecified) {
+        controller.overrideUserInterfaceStyle = style;
+    }
 }
 
 static AWESettingsViewModel *DKPageViewModel(UIViewController *page) {
@@ -121,17 +164,8 @@ void DKSettingsEnumerateItems(UIViewController *page, void (^block)(AWESettingIt
     }
 }
 
-void DKSettingsOnReload(AWESettingItemModel *item, void (^onReload)(AWESettingItemModel *item)) {
-    if (!item) return;
-    objc_setAssociatedObject(item, &kDKOnReloadKey, [onReload copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
-}
-
 void DKSettingsReloadCurrentPage(void) {
     UIViewController *page = gSettingsPresenter;
-    DKSettingsEnumerateItems(page, ^(AWESettingItemModel *item) {
-        void (^onReload)(AWESettingItemModel *) = objc_getAssociatedObject(item, &kDKOnReloadKey);
-        if (onReload) onReload(item);
-    });
     DKSettingsApplyLocks(DKPageViewModel(page).sectionDataArray);
     [DKSettingsPageTableView(page) reloadData];
 }
@@ -181,15 +215,13 @@ static void DKShowEmptyPlaceholder(UIViewController *page) {
     label.textAlignment = NSTextAlignmentCenter;
     label.font = [UIFont systemFontOfSize:13.0];
     label.textColor = UIColor.secondaryLabelColor;
+    label.overrideUserInterfaceStyle = DKSettingsEffectiveInterfaceStyle(table);
     table.backgroundView = label;
 }
 
 // 手动建一个设置页：卡片样式要在 viewDidLoad 前设好（抖音在那里按 useCardUIStyle 配样式）。
 static AWESettingBaseViewController *DKMakeSettingsPage(NSString *title, NSArray *sections) {
     AWESettingBaseViewController *page = [[%c(AWESettingBaseViewController) alloc] init];
-    if (!gDKSettingsPages) gDKSettingsPages = [NSHashTable weakObjectsHashTable];
-    [gDKSettingsPages addObject:page];
-    page.overrideUserInterfaceStyle = DKSettingsThemeStyle(nil);
     if ([page respondsToSelector:@selector(setUseCardUIStyle:)]) page.useCardUIStyle = YES;
     if ([page respondsToSelector:@selector(setColorStyle:)]) page.colorStyle = 2;
 
@@ -238,12 +270,120 @@ static void DKLayoutPageNote(UIViewController *page) {
         [header addSubview:DKMakeNoteLabel(note)];
         objc_setAssociatedObject(page, &kDKPageNoteViewKey, header, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
+    UIUserInterfaceStyle style = DKSettingsEffectiveInterfaceStyle(table);
+    if (header.overrideUserInterfaceStyle != style) header.overrideUserInterfaceStyle = style;
     UILabel *label = header.subviews.firstObject;
     CGFloat textWidth = width - kDKNoteInset * 2.0;
     CGFloat textHeight = ceil([label sizeThatFits:CGSizeMake(textWidth, CGFLOAT_MAX)].height);
     CGRect frame = CGRectMake(0.0, 0.0, width, kDKNoteTop + textHeight + kDKNoteBottom);
     if (table.tableHeaderView == header && CGRectEqualToRect(header.frame, frame)) return;
     label.frame = CGRectMake(kDKNoteInset, kDKNoteTop, textWidth, textHeight);
+    header.frame = frame;
+    table.tableHeaderView = header;
+}
+
+#pragma mark - 一级页大标题头图（2.0.7 iOS 27 风格）
+
+static const CGFloat kDKHeroHeight = 206.0;
+static const NSInteger kDKHeroTileTag = 7301;
+static const NSInteger kDKHeroTitleTag = 7302;
+static const NSInteger kDKHeroSubtitleTag = 7303;
+static const NSInteger kDKHeroVersionTag = 7304;
+
+static UIView *DKMakeHeroHeader(UIViewController *page) {
+    UIView *header = [[UIView alloc] initWithFrame:CGRectZero];
+    header.backgroundColor = UIColor.clearColor;
+
+    UIView *tile = [[UIView alloc] init];
+    tile.tag = kDKHeroTileTag;
+    tile.layer.cornerRadius = 17.0;
+    if (@available(iOS 13.0, *)) tile.layer.cornerCurve = kCACornerCurveContinuous;
+    tile.layer.masksToBounds = YES;
+    CAGradientLayer *gradient = [CAGradientLayer layer];
+    gradient.colors = @[
+        (id)[UIColor colorWithRed:1.0 green:0.37 blue:0.54 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.48 green:0.36 blue:1.0 alpha:1.0].CGColor,
+        (id)[UIColor colorWithRed:0.18 green:0.66 blue:1.0 alpha:1.0].CGColor,
+    ];
+    gradient.startPoint = CGPointMake(0.0, 0.0);
+    gradient.endPoint = CGPointMake(1.0, 1.0);
+    gradient.frame = CGRectMake(0.0, 0.0, 72.0, 72.0);
+    [tile.layer addSublayer:gradient];
+    UIImageSymbolConfiguration *config =
+        [UIImageSymbolConfiguration configurationWithPointSize:30.0 weight:UIImageSymbolWeightSemibold];
+    UIImageView *glyph = [[UIImageView alloc] initWithImage:
+        ([UIImage systemImageNamed:@"sparkles" withConfiguration:config]
+         ?: [UIImage systemImageNamed:@"star.fill" withConfiguration:config])];
+    glyph.tintColor = UIColor.whiteColor;
+    glyph.contentMode = UIViewContentModeCenter;
+    glyph.frame = CGRectMake(0.0, 0.0, 72.0, 72.0);
+    [tile addSubview:glyph];
+    [header addSubview:tile];
+
+    UILabel *title = [[UILabel alloc] init];
+    title.tag = kDKHeroTitleTag;
+    title.text = @"Dye";
+    title.font = [UIFont systemFontOfSize:30.0 weight:UIFontWeightBold];
+    title.textColor = UIColor.labelColor;
+    title.textAlignment = NSTextAlignmentCenter;
+    [header addSubview:title];
+
+    UILabel *subtitle = [[UILabel alloc] init];
+    subtitle.tag = kDKHeroSubtitleTag;
+    subtitle.text = @"抖音界面增强 · 按分类整理，所有开关一目了然";
+    subtitle.font = [UIFont systemFontOfSize:13.0];
+    subtitle.textColor = UIColor.secondaryLabelColor;
+    subtitle.textAlignment = NSTextAlignmentCenter;
+    subtitle.numberOfLines = 1;
+    subtitle.adjustsFontSizeToFitWidth = YES;
+    subtitle.minimumScaleFactor = 0.8;
+    [header addSubview:subtitle];
+
+    UIButton *version = [UIButton buttonWithType:UIButtonTypeSystem];
+    version.tag = kDKHeroVersionTag;
+    NSString *versionTitle = [NSString stringWithFormat:@"版本 %@  ›", DKVersionDisplayText()];
+    [version setTitle:versionTitle forState:UIControlStateNormal];
+    version.titleLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];
+    version.tintColor = UIColor.systemBlueColor;
+    version.backgroundColor = [UIColor.systemBlueColor colorWithAlphaComponent:0.12];
+    version.contentEdgeInsets = UIEdgeInsetsMake(6.0, 14.0, 6.0, 14.0);
+    version.layer.cornerRadius = 15.0;
+    if (@available(iOS 13.0, *)) version.layer.cornerCurve = kCACornerCurveContinuous;
+    version.accessibilityHint = @"点击查看本次更新，再次点击版本号查看全部更新日志";
+    __weak UIViewController *weakPage = page;
+    [version addAction:[UIAction actionWithHandler:^(__unused UIAction *action) {
+        UIViewController *strongPage = weakPage;
+        if (strongPage.viewIfLoaded) DKSettingsShowVersionCard(strongPage.view);
+    }] forControlEvents:UIControlEventTouchUpInside];
+    [header addSubview:version];
+    return header;
+}
+
+static void DKLayoutHeroHeader(UIViewController *page) {
+    if (!objc_getAssociatedObject(page, &kDKHeroHeaderKey)) return;
+    UITableView *table = DKSettingsPageTableView(page);
+    CGFloat width = CGRectGetWidth(table.bounds);
+    if (!table || width < 120.0) return;
+    UIView *header = objc_getAssociatedObject(page, &kDKHeroViewKey);
+    if (!header) {
+        header = DKMakeHeroHeader(page);
+        objc_setAssociatedObject(page, &kDKHeroViewKey, header, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    UIUserInterfaceStyle style = DKSettingsEffectiveInterfaceStyle(table);
+    if (header.overrideUserInterfaceStyle != style) header.overrideUserInterfaceStyle = style;
+    CGRect frame = CGRectMake(0.0, 0.0, width, kDKHeroHeight);
+    if (table.tableHeaderView == header && CGRectEqualToRect(header.frame, frame)) return;
+
+    UIView *tile = [header viewWithTag:kDKHeroTileTag];
+    UIView *title = [header viewWithTag:kDKHeroTitleTag];
+    UIView *subtitle = [header viewWithTag:kDKHeroSubtitleTag];
+    UIButton *version = (UIButton *)[header viewWithTag:kDKHeroVersionTag];
+    tile.frame = CGRectMake((width - 72.0) * 0.5, 18.0, 72.0, 72.0);
+    title.frame = CGRectMake(24.0, 98.0, width - 48.0, 36.0);
+    subtitle.frame = CGRectMake(24.0, 136.0, width - 48.0, 18.0);
+    CGSize versionSize = [version sizeThatFits:CGSizeMake(width - 48.0, 30.0)];
+    CGFloat versionW = MIN(width - 48.0, ceil(versionSize.width));
+    version.frame = CGRectMake((width - versionW) * 0.5, 162.0, versionW, 30.0);
     header.frame = frame;
     table.tableHeaderView = header;
 }
@@ -262,7 +402,7 @@ static AWESettingItemModel *DKMakeEntry(NSString *identifier, NSString *title) {
     item.title = title;
     item.detail = @"";
     item.type = 0;
-    item.cellType = kDKSettingsCellAction;
+    item.cellType = 26;                // 可点击跳转型 cell
     item.isEnable = YES;
     return item;
 }
@@ -283,17 +423,21 @@ static AWESettingItemModel *DKMakePageEntry(DKSettingsPage *spec) {
 
 static AWESettingItemModel *DKMakeLinkEntry(DKSettingsLink *spec) {
     AWESettingItemModel *item = DKMakeEntry(spec.title, spec.title);
+    if (spec.action == DKSettingsLinkVersion) {
+        item.detail = DKVersionDisplayText();
+    }
     item.cellTappedBlock = ^{
         UIViewController *presenter = DKSettingsCurrentPage();
         if (!presenter) return;
         switch (spec.action) {
             case DKSettingsLinkAuthor: DKSettingsShowAuthorCard(presenter.view); break;
+            case DKSettingsLinkVersion: DKSettingsShowVersionCard(presenter.view); break;
         }
     };
     return item;
 }
 
-// 布局分区 → 抖音分区；未登记的键与空分区跳过，列表锚点展开成多行。
+// 布局分区 → 抖音分区；未登记的键与空分区跳过。
 static NSArray<AWESettingSectionModel *> *DKBuildSections(NSArray<DKSettingsSection *> *layout) {
     NSMutableArray<AWESettingSectionModel *> *sections = [NSMutableArray array];
     for (DKSettingsSection *spec in layout) {
@@ -311,7 +455,9 @@ static NSArray<AWESettingSectionModel *> *DKBuildSections(NSArray<DKSettingsSect
                 item = DKMakeLinkEntry(row);
                 icon = ((DKSettingsLink *)row).icon;
             }
-            if (item) [items addObjectsFromArray:DKSettingsListExpand(item, icon)];
+            if (!item) continue;
+            DKSettingsPrepareItem(item, icon);
+            [items addObject:item];
         }
         if (items.count) [sections addObject:DKSettingsMakeSection(spec.header, spec.footer, items)];
     }
@@ -345,7 +491,8 @@ static AWESettingBaseViewController *DKMakeMainPage(void) {
     AWESettingSectionModel *unplaced = DKBuildUnplacedSection();
     if (unplaced) [sections addObject:unplaced];
 
-    AWESettingBaseViewController *page = DKMakeSettingsPage(@"DYKiller", sections);
+    AWESettingBaseViewController *page = DKMakeSettingsPage(@"Dye", sections);
+    objc_setAssociatedObject(page, &kDKHeroHeaderKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     DKSearchSetPagePath(page, @[]);
     gSettingsPresenter = page;
     return page;
@@ -357,10 +504,35 @@ static void DKShowSettings(UIViewController *rootVC) {
 }
 
 void DKSettingsOpenMain(UIViewController *presenter) {
-    if (!presenter.navigationController) return;
-    AWESettingBaseViewController *page = DKMakeMainPage();
-    page.hidesBottomBarWhenPushed = YES;
-    DKPushPage(presenter, page);
+    UINavigationController *nav = presenter.navigationController;
+    if (!nav || objc_getAssociatedObject(nav, &kDKOpenMainPendingKey)) return;
+    objc_setAssociatedObject(nav, &kDKOpenMainPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+
+    __weak UINavigationController *weakNav = nav;
+    __weak UIViewController *weakPresenter = presenter;
+    dispatch_block_t open = ^{
+        UINavigationController *navigation = weakNav;
+        UIViewController *top = navigation.topViewController;
+        UIViewController *owner = weakPresenter;
+        while (owner && owner != top) owner = owner.parentViewController;
+        if (owner && top.viewIfLoaded.window && navigation.visibleViewController == top
+            && !navigation.transitionCoordinator && !navigation.presentedViewController
+            && !top.presentedViewController && !DKPageViewModel(top)) {
+            AWESettingBaseViewController *page = DKMakeMainPage();
+            page.hidesBottomBarWhenPushed = YES;
+            [navigation pushViewController:page animated:YES];
+        }
+        if (navigation) objc_setAssociatedObject(navigation, &kDKOpenMainPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    };
+
+    // 结束触摸分发后再打开。若宿主正在推入或返回，等转场完成后重新确认发起页仍可见。
+    dispatch_async(dispatch_get_main_queue(), ^{
+        id<UIViewControllerTransitionCoordinator> transition = weakNav.transitionCoordinator;
+        if (transition && [transition animateAlongsideTransition:nil completion:^(id<UIViewControllerTransitionCoordinatorContext> context) {
+            dispatch_async(dispatch_get_main_queue(), open);
+        }]) return;
+        open();
+    });
 }
 
 void DKSettingsPushSections(UIViewController *presenter, NSString *title, NSArray<AWESettingSectionModel *> *sections) {
@@ -395,58 +567,40 @@ static AWESettingItemModel *DKOwnItemAtIndexPath(AWESettingBaseViewController *p
     return DKSettingsIsOwnItem(item) ? item : nil;
 }
 
-static BOOL DKIsModalOverlayController(UIViewController *controller) {
-    return [controller isKindOfClass:UIAlertController.class]
-        || [controller isKindOfClass:UIColorPickerViewController.class];
-}
-
 %hook AWESettingBaseViewController
 
-// 手动创建的设置页 viewModel 为 nil 时，回落到我们挂载的关联对象。
+// 手动创建的设置页 viewModel 为 nil 时，回落到我们挂载的关联对象
 - (AWESettingBaseViewModel *)viewModel {
     AWESettingBaseViewModel *orig = %orig;
     if (!orig) return objc_getAssociatedObject(self, &kDKViewModelKey);
     return orig;
 }
 
-// 本插件的页面首次出现或从子页面返回时接回弹窗宿主，重算联动锁并刷新各行。
-// 弹窗与系统颜色选择器弹出与关闭时页面同样收到消失与出现回调，抖音的弹出钩子还会在弹窗关闭后异步再补发一次出现回调；
-// 弹窗内的改动已由各自的增量刷新落到行上，只被弹窗遮挡过的页面每次重新出现都不再整表重载，以免打断行动画。
+// 本插件的页面重新出现时（含从子页面返回）接回弹窗宿主，重算联动锁并刷新各行。
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
     if (!DKPageViewModel(self)) return;
     gSettingsPresenter = self;
-    if (![objc_getAssociatedObject(self, &kDKPageCurrentKey) boolValue]) {
-        DKSettingsReloadCurrentPage();
-        objc_setAssociatedObject(self, &kDKPageCurrentKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (self.isViewLoaded) {
+        DKInsSyncNativeSystemTheme(self.view, !DKAppearanceFollowsDouyin());
     }
-    DKSettingsListAttach(self);
+    DKSettingsReloadCurrentPage();
     DKSearchAttach(self);
 }
 
-// 抖音在弹出过程中同步回调 viewWillDisappear:，此时 presentedViewController 尚未赋值，弹出前先记下模态遮挡。
-- (void)presentViewController:(UIViewController *)controller animated:(BOOL)animated completion:(void (^)(void))completion {
-    BOOL own = DKPageViewModel(self) != nil;
-    if (own && controller) controller.overrideUserInterfaceStyle = DKSettingsThemeStyle(self.view);
-    BOOL overlay = own && DKIsModalOverlayController(controller);
-    if (overlay) objc_setAssociatedObject(self, &kDKAlertPresentingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    %orig;
-    if (overlay) objc_setAssociatedObject(self, &kDKAlertPresentingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-}
-
+// 页面消失时撤掉搜索入口与为圆钮预留的底部占位。
 - (void)viewWillDisappear:(BOOL)animated {
     %orig;
     if (!DKPageViewModel(self)) return;
-    BOOL overlay = [objc_getAssociatedObject(self, &kDKAlertPresentingKey) boolValue]
-        || DKIsModalOverlayController(self.presentedViewController);
-    if (overlay) {
-        DKSearchCollapseIfNeeded(self);
-    } else {
-        objc_setAssociatedObject(self, &kDKPageCurrentKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        DKSearchDetach(self);
-    }
+    DKSearchDetach(self);
 }
 
+- (void)viewDidDisappear:(BOOL)animated {
+    %orig;
+    if (gSettingsPresenter == self) DKSmartCleanPlaybackEnvironmentDidChange();
+}
+
+// 跨页跳转后定位到目标行并闪现。
 - (void)viewDidAppear:(BOOL)animated {
     %orig;
     if (!DKPageViewModel(self)) return;
@@ -456,13 +610,14 @@ static BOOL DKIsModalOverlayController(UIViewController *controller) {
 - (void)viewDidLayoutSubviews {
     %orig;
     DKLayoutPageNote(self);
+    DKLayoutHeroHeader(self);
     DKSearchUpdateInsets(self);
 }
 
-// 抖音点行时直接调 cellTappedBlock，不看 isEnable；灰显项与只读展示行在这里拦下。
+// 抖音点行时直接调 cellTappedBlock，不看 isEnable；灰显项在这里拦下。
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     AWESettingItemModel *item = DKPageViewModel(self) ? DKOwnItemAtIndexPath(self, indexPath) : nil;
-    if (item && (!item.isEnable || (item.cellType == kDKSettingsCellAction && !item.cellTappedBlock))) {
+    if (item && !item.isEnable) {
         [tableView deselectRowAtIndexPath:indexPath animated:NO];
         return;
     }
@@ -472,13 +627,12 @@ static BOOL DKIsModalOverlayController(UIViewController *controller) {
 %new
 - (BOOL)tableView:(UITableView *)tableView shouldHighlightRowAtIndexPath:(NSIndexPath *)indexPath {
     AWESettingItemModel *item = DKPageViewModel(self) ? DKOwnItemAtIndexPath(self, indexPath) : nil;
-    if (item && (!item.isEnable || (item.cellType == kDKSettingsCellAction && !item.cellTappedBlock))) return NO;
-    return !item || DKSettingsListAllowsHighlight(tableView, indexPath);
+    return !(item && !item.isEnable);
 }
 
 %end
 
-// 在抖音设置主页插入 DYKiller 分区
+// 在抖音设置主页插入 Dye 分区
 %hook AWESettingsViewModel
 
 - (NSArray *)sectionDataArray {
@@ -486,21 +640,32 @@ static BOOL DKIsModalOverlayController(UIViewController *controller) {
     if (![sections isKindOfClass:[NSArray class]]) return sections;
 
     BOOL isMainPage = NO, exists = NO;
+    NSInteger colorStyle = 0;
     for (AWESettingSectionModel *s in sections) {
         if (![s respondsToSelector:@selector(sectionHeaderTitle)]) continue;
-        if ([s.sectionHeaderTitle isEqualToString:@"账号"])    isMainPage = YES;
-        if ([s.sectionHeaderTitle isEqualToString:@"DYKiller"]) exists = YES;
+        if ([s.sectionHeaderTitle isEqualToString:@"账号"]) {
+            isMainPage = YES;
+            AWESettingItemModel *sample = [s respondsToSelector:@selector(itemArray)] ? s.itemArray.firstObject : nil;
+            if ([sample respondsToSelector:@selector(colorStyle)] && sample.colorStyle != 0) {
+                colorStyle = sample.colorStyle;
+            }
+        }
+        if ([s.sectionHeaderTitle isEqualToString:@"Dye"]) exists = YES;
     }
     if (!isMainPage || exists) return sections;
+    if (colorStyle == 0 && [self respondsToSelector:@selector(colorStyle)] && self.colorStyle != 0) {
+        colorStyle = self.colorStyle;
+    }
+    if (colorStyle == 0) colorStyle = 2;
 
     AWESettingItemModel *entry = [[%c(AWESettingItemModel) alloc] init];
     entry.identifier = @"DYKiller";
-    entry.title = @"DYKiller";
-    entry.detail = DK_VERSION;
+    entry.title = @"Dye";
+    entry.detail = DKVersionDisplayText();
     entry.type = 0;
     entry.svgIconImageName = @"ic_gearsimplify_outlined_20";
-    entry.cellType = kDKSettingsCellAction;
-    entry.colorStyle = 0;
+    entry.cellType = 26;               // 可点击跳转型 cell
+    entry.colorStyle = colorStyle;
     entry.isEnable = YES;
 
     __weak AWESettingsViewModel *weakSelf = self;
@@ -513,7 +678,7 @@ static BOOL DKIsModalOverlayController(UIViewController *controller) {
     newSection.itemArray = @[ entry ];
     newSection.type = 0;
     newSection.sectionHeaderHeight = 40;
-    newSection.sectionHeaderTitle = @"DYKiller";
+    newSection.sectionHeaderTitle = @"Dye";
 
     NSMutableArray *result = [NSMutableArray arrayWithArray:sections];
     [result insertObject:newSection atIndex:0];
@@ -523,12 +688,20 @@ static BOOL DKIsModalOverlayController(UIViewController *controller) {
 %end
 
 %ctor {
-    %init;
-    [NSNotificationCenter.defaultCenter addObserverForName:@"AWEUIThemeChangeNotification" object:nil
-                                                   queue:NSOperationQueue.mainQueue
-                                              usingBlock:^(__unused NSNotification *note) {
-        for (AWESettingBaseViewController *page in gDKSettingsPages.allObjects) {
-            DKSettingsApplyThemeToPage(page);
+    [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
+                                                    object:nil
+                                                     queue:NSOperationQueue.mainQueue
+                                                usingBlock:^(__unused NSNotification *note) {
+        UIViewController *page = gSettingsPresenter;
+        if (!page || !page.isViewLoaded) return;
+        for (UIViewController *vc in page.navigationController.viewControllers ?: @[ page ]) {
+            if (DKPageViewModel(vc) && vc.isViewLoaded) {
+                DKInsSyncNativeSystemTheme(vc.view, !DKAppearanceFollowsDouyin());
+            }
         }
+        if (page.presentedViewController) {
+            DKSettingsApplyAppearance(page.presentedViewController, page);
+        }
+        DKSettingsReloadCurrentPage();
     }];
 }

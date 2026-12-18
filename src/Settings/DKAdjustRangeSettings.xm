@@ -1,13 +1,23 @@
-// DKAdjustRangeSettings.xm — 「扩展所有缩放与位移」风险开关：开启前按登记表确认范围，不进备份。
+//
+//  DKAdjustRangeSettings.xm
+//  DYKiller
+//
+//  插件工具 —— 扩展所有缩放与位移。
+//
+//  实现：
+//   - 开启前弹风险确认，清单由 DKAdjustRange 登记表生成：按「种类 + 常规范围」合并成行，行内列出各项设置标题。
+//   - 开关变化后逐项执行登记项的 onChange，各功能按新的生效范围重新应用；关闭不改写存值，取值处钳到常规范围。
+//   - 风险开关须本人确认，不进备份，恢复与恢复默认都不改它；各项数值本身照常备份。
+//
 
 #import "DKAdjustRange.h"
 #import "DKKeys.h"
 #import "DKSettingsInternal.h"
 
-// 一行清单：「互动按钮缩放、头像缩放：50%–100% → 0%–200%」。先列缩放、再列位移与透明度，同类按登记顺序。
+// 一行清单：「互动按钮缩放、头像缩放：50%–100% → 0%–200%」。先列缩放、再列位移，同类按登记顺序。
 static NSArray<NSString *> *DKAdjustConfirmLines(void) {
     NSMutableArray<NSString *> *keys = [NSMutableArray array];
-    for (NSNumber *kind in @[ @(DKAdjustKindScale), @(DKAdjustKindOffset), @(DKAdjustKindAlpha) ]) {
+    for (NSNumber *kind in @[ @(DKAdjustKindScale), @(DKAdjustKindOffset) ]) {
         for (NSString *key in DKAdjustKeys()) {
             if (DKAdjustKindForKey(key) == kind.integerValue) [keys addObject:key];
         }
@@ -64,9 +74,11 @@ static void DKAdjustConfirm(UIViewController *presenter, dispatch_block_t commit
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
     [alert addAction:[UIAlertAction actionWithTitle:@"我已了解，开启" style:UIAlertActionStyleDestructive
                                             handler:^(__unused UIAlertAction *action) { commit(); }]];
+    DKSettingsApplyAppearance(alert, presenter);
     [presenter presentViewController:alert animated:YES completion:nil];
 }
 
+// 生效范围变了，让每个登记项按新范围重新应用。
 static void DKAdjustRefreshAll(void) {
     for (NSString *key in DKAdjustKeys()) {
         dispatch_block_t onChange = DKSettingsItemOnChange(DKSettingsBuildItem(key));

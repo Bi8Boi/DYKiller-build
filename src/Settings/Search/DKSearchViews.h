@@ -1,4 +1,4 @@
-// DKSearchViews.h — 搜索覆盖层内部的几何结构、输入控件与结果列表契约。
+// 搜索覆盖层内部的几何、输入控件与结果列表契约。
 #ifndef DKSearchViews_h
 #define DKSearchViews_h
 #import <UIKit/UIKit.h>

@@ -1,4 +1,9 @@
-// DKTopBarGlassMetrics.h — 顶栏玻璃的纯几何：圆钮位置、胶囊长度与槽位宽度。
+//
+//  DKTopBarGlassMetrics.h
+//  DYKiller
+//
+//  顶栏液态玻璃的几何：圆钮固定在容器两侧，胶囊按频道内容收缩并在容器内居中。
+//
 
 #ifndef DKTopBarGlassMetrics_h
 #define DKTopBarGlassMetrics_h

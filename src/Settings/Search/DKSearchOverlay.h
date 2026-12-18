@@ -1,4 +1,8 @@
-// DKSearchOverlay.h — 设置页搜索覆盖层：玻璃圆钮、搜索胶囊与结果面板。
+//
+//  DKSearchOverlay.h
+//  DYKiller 设置页的搜索入口：右下角玻璃圆钮、键盘上方的搜索胶囊与结果面板。
+//  挂在页面 view 的最上层，页面消失时整体撤销。
+//
 
 #ifndef DKSearchOverlay_h
 #define DKSearchOverlay_h
@@ -17,9 +21,6 @@ void DKSearchDetach(UIViewController *page);
 
 /// 按页面尺寸重算底部预留高度（让最后一行能滚到圆钮之上）。
 void DKSearchUpdateInsets(UIViewController *page);
-
-/// 若搜索层正处于展开态则立即收起，保持入口与底部占位不变。
-void DKSearchCollapseIfNeeded(UIViewController *page);
 
 #ifdef __cplusplus
 }

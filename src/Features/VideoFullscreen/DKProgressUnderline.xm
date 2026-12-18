@@ -1,13 +1,21 @@
-// DKProgressUnderline.xm — 视频全屏开启时遮掉原生进度条底边背景，关闭时恢复原生绘制与显隐。
+//
+//  DKProgressUnderline.xm
+//  视频全屏或玻璃底栏开启时，清除进度线下方的原生深色垫层。
+//
 
 #import "DKVideoFullscreen.h"
-#import "DouyinHeaders.h"
+#import "DKVideoFeedTable.h"
+#import "DKUtils.h"
 #import "DKPlaybackOverlay.h"
+#import "DKInstagramStyle.h"
+#import "DouyinHeaders.h"
 #import "DKViewAdjust.h"
 
 static NSHashTable<AWEDProgressStateChangeContainer *> *gDKUnderlineStates;
 static NSHashTable<AWEDProgressFeedContainer *> *gDKUnderlineFeeds;
 static NSHashTable<UIView *> *gDKUnderlineViews;
+
+// Adapted from HierarchThurs/DYKiller 90c2900 (MIT).
 static NSMapTable<UIView *, UIView *> *gDKPureUnderlines;
 
 static UIView *DKPureProgressUnderline(UIView *container) {
@@ -26,22 +34,42 @@ static UIView *DKPureProgressUnderline(UIView *container) {
 }
 
 void DKProgressUnderlineLayoutPureContainer(UIView *container) {
+    if (!NSThread.isMainThread) return;
     UIView *previous = [gDKPureUnderlines objectForKey:container];
+    BOOL search = DKVideoSearchViewportActive(DKFeedTableForView(container));
     UIView *underline = DKPlaybackOverlayIsPureControl(container) ? DKPureProgressUnderline(container) : nil;
+    // In search the stationary HUD can have only a 2pt backing, without a slider.
+    if (search && !underline) {
+        for (UIView *child in container.subviews) {
+            CGRect f = child.frame;
+            if ([child isMemberOfClass:UIView.class] && CGRectGetHeight(f) > 0 && CGRectGetHeight(f) <= 2
+                && fabs(CGRectGetMaxY(f) - CGRectGetHeight(container.bounds)) < 0.5
+                && fabs(CGRectGetWidth(f) - CGRectGetWidth(container.bounds)) < 0.5
+                && (child == previous || DKColorIsOpaqueBlack(child.backgroundColor))) {
+                underline = child;
+                break;
+            }
+        }
+    }
     if (previous != underline) {
         DKAdjustClearBackground(previous, NO);
         if (underline) [gDKPureUnderlines setObject:underline forKey:container];
         else [gDKPureUnderlines removeObjectForKey:container];
     }
-    DKAdjustClearBackground(underline, DKVideoFullscreenOn());
+    DKAdjustClearBackground(underline, search || DKVideoFullscreenOn());
+}
+
+static BOOL DKProgressUnderlineShouldHide(void) {
+    return DKPlaybackOverlayActive() || DKVideoFullscreenOn() || DKInstagramBottomDockActive();
 }
 
 void DKProgressUnderlineRefresh(void) {
+    BOOL hide = DKProgressUnderlineShouldHide();
     for (AWEDProgressFeedContainer *feed in gDKUnderlineFeeds.allObjects) {
         [feed progressSliderUnderView];
     }
     for (UIView *view in gDKUnderlineViews.allObjects) {
-        DKAdjustFade(view, DKVideoFullscreenOn() ? 0 : 1, CGSizeZero);
+        DKAdjustFade(view, hide ? 0 : 1, CGSizeZero);
     }
     for (AWEDProgressStateChangeContainer *state in gDKUnderlineStates.allObjects) {
         [state updateProgressSliderUnderView];
@@ -57,7 +85,7 @@ void DKProgressUnderlineRefresh(void) {
 - (void)updateProgressSliderUnderView {
     [gDKUnderlineStates addObject:self];
     %orig;
-    if (DKVideoFullscreenOn()) [self progressSliderUnderView].hidden = YES;
+    if (DKProgressUnderlineShouldHide()) [self progressSliderUnderView].hidden = YES;
 }
 
 %end
@@ -72,7 +100,7 @@ void DKProgressUnderlineRefresh(void) {
     if (view) {
         [gDKUnderlineViews addObject:view];
         // 背景创建后即遮掉绘制，原生后续改色和显隐仍可照常执行。
-        DKAdjustFade(view, DKVideoFullscreenOn() ? 0 : 1, CGSizeZero);
+        DKAdjustFade(view, DKProgressUnderlineShouldHide() ? 0 : 1, CGSizeZero);
     }
     return view;
 }

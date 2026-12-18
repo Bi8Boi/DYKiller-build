@@ -1,4 +1,10 @@
-// DKTabBarAppearance.h — 外观定制取值：底栏样式、拍摄按钮、底栏文字，玻璃底栏与原生底栏共用。
+//
+//  DKTabBarAppearance.h
+//  DYKiller
+//
+//  外观定制：底栏样式（默认 / 单图标 / 图标+文字）、拍摄按钮（默认 / 新图标 / 新双色图标 / 自定义图片）
+//  与底栏文字。悬浮玻璃底栏与抖音原生底栏共用这里的取值。
+//
 
 #ifndef DKTabBarAppearance_h
 #define DKTabBarAppearance_h
@@ -33,6 +39,14 @@ NSString *DKTabBarCustomTitle(NSString *tabID);
 
 /// 立即按当前设置重排底栏文字、图标与拍摄按钮（两种底栏都会跟上）。
 void DKTabBarAppearanceRefresh(void);
+
+/// 底栏物理引擎是否启用（默认 YES；关闭后禁用底栏拖拽/果冻/滑动物理收缩）。
+BOOL DKDockPhysicsEnabled(void);
+
+/// 全局 Dock 百分比缩放系数（0.10–2.50，默认 1.0；分别对应整体大小、长度/宽、高度/高）。
+CGFloat DKDockScaleFactor(void);
+CGFloat DKDockLengthFactor(void);
+CGFloat DKDockHeightFactor(void);
 
 /// 当前外观状态，一段多行文字，供探针输出。
 NSString *DKTabBarAppearanceStatus(void);

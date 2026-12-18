@@ -1,4 +1,9 @@
-// DKTopBarGlass.h — 首页顶栏液态玻璃：入口圆钮与频道长胶囊的接口与命中判定。
+//
+//  DKTopBarGlass.h
+//  DYKiller
+//
+//  顶栏液态玻璃：左侧栏与搜索入口改为圆钮，频道条放进长胶囊。
+//
 
 #ifndef DKTopBarGlass_h
 #define DKTopBarGlass_h
@@ -15,6 +20,9 @@ BOOL DKTopBarGlassEnabled(void);
 /// 设置改变后立即刷新已见过的顶栏。
 void DKTopBarGlassRefresh(void);
 
+/// 若指定顶栏容器当前挂有顶栏液态玻璃，立即拆除并还原原始槽位配置（供 Instagram 顶栏接管前调用）。
+void DKTopBarGlassTeardownIfNeeded(UIView *container);
+
 /// 玻璃开启时，触点是否落在槽位内圆钮之外（这部分空白不应触发入口）。
 BOOL DKTopBarGlassSlotRejectsPoint(UIView *item, CGPoint point);
 
@@ -24,16 +32,6 @@ void DKTopBarGlassApplySearchCopy(UIView *copy, BOOL visible);
 /// 顶栏玻璃的状态，一段多行文字，供探针输出。
 NSString *DKTopBarGlassStatus(void);
 
-#ifdef __cplusplus
-}
-#endif
-
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-// 提纯自 DYe 2.6.8 的增量声明（实现见 DKInstagramPurifiedStubs.m）
-void DKTopBarGlassTeardownIfNeeded(UIView *container);
 #ifdef __cplusplus
 }
 #endif

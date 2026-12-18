@@ -1,4 +1,6 @@
-// DKSettingsValue.m — 设置项落盘值的规范化、读取与写入实现。
+//
+//  DKSettingsValue.m
+//
 
 #import "DKSettingsValue.h"
 #import <ImageIO/ImageIO.h>
@@ -6,6 +8,7 @@
 #import "DKColorHex.h"
 #import "DKSVGImage.h"
 
+// 多选一族键的条数上限与单个 ID 的长度上限。
 static const NSUInteger kDKMaxSetCount = 512;
 static const NSUInteger kDKMaxIDLength = 128;
 
@@ -52,7 +55,7 @@ static BOOL DKIntegerFromNumber(NSNumber *number, long long *value) {
     }
 }
 
-// 解析十进制整数字符串（可带负号），接受以字符串形式保存的整数设置。
+// 纯数字字符串（可带负号），兼容早期把数值存成字符串的设置。
 static BOOL DKIntegerFromString(NSString *text, long long *value) {
     NSString *trimmed = [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
     BOOL negative = [trimmed hasPrefix:@"-"];

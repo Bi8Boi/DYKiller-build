@@ -1,4 +1,10 @@
-// DKTabBarRemoval.h — 底栏项目移除：按抖音 tabID 认按钮，移除状态写在按钮自身的 hidden 上。
+//
+//  DKTabBarRemoval.h
+//  DYKiller
+//
+//  底栏项目移除：按抖音 tabID 认按钮，移除状态落在抖音按钮自身的 hidden 上，
+//  玻璃底栏镜像按钮时自然跟随。设置页与玻璃几何共用这里的项目表与计数。
+//
 
 #ifndef DKTabBarRemoval_h
 #define DKTabBarRemoval_h
@@ -27,16 +33,9 @@ NSInteger DKTabBarRemovedCount(void);
 /// 按当前设置重排一次抖音底栏，玻璃底栏随之更新。
 void DKTabBarRemovalRefresh(void);
 
-#ifdef __cplusplus
-}
-#endif
-
-
-#ifdef __cplusplus
-extern "C" {
-#endif
-// 提纯自 DYe 2.6.8 的增量声明（实现见 DKInstagramPurifiedStubs.m）
+/// 触发抖音原生底栏发布（拍摄 / 发抖音）按钮动作，即使该按钮已从底栏隐藏（供 Instagram风 左上角「+」按钮调用）。
 BOOL DKTabBarTriggerPublishAction(void);
+
 #ifdef __cplusplus
 }
 #endif
