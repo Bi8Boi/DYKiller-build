@@ -522,21 +522,59 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
     UIView *right = [vc respondsToSelector:@selector(rightContainerView)]
         ? [(AWEPlayInteractionViewController *)vc rightContainerView] : nil;
     if (![right isKindOfClass:UIStackView.class]) return nil;
+    // 行身份以原生按钮图标名为准（DKInteractionIconRules 已实机验证的
+    // 图标族），元素类名只作兜底：旧实现只猜元素类名，点赞/分享/收藏
+    // 定位错行或定位不到，计数错位且点击无反应。
+    NSArray<NSString *> *iconNeedles = nil;
     NSArray<NSString *> *needles = nil;
     switch (kind) {
-        case DKInsRailKindLike: needles = @[ @"LikeElement" ]; break;
-        case DKInsRailKindComment: needles = @[ @"CommentElement" ]; break;
-        case DKInsRailKindFavorite: needles = @[ @"FavoriteElement", @"CollectElement" ]; break;
-        case DKInsRailKindShare: needles = @[ @"ShareElement" ]; break;
-        case DKInsRailKindMore: needles = @[ @"MoreElement", @"MenuElement" ]; break;
-        case DKInsRailKindMusic: needles = @[ @"MusicElement" ]; break;
-        case DKInsRailKindAvatar: needles = @[ @"AvatarElement", @"ProfileElement" ]; break;
-        case DKInsRailKindRepost: needles = @[]; break;
+        case DKInsRailKindLike:
+            iconNeedles = @[ @"icon_home_like", @"img_like_mask" ];
+            needles = @[ @"LikeElement", @"DiggElement" ]; break;
+        case DKInsRailKindComment:
+            iconNeedles = @[ @"icon_home_comment" ];
+            needles = @[ @"CommentElement" ]; break;
+        case DKInsRailKindFavorite:
+            iconNeedles = @[ @"icon_home_favorite", @"icon_home_unfavorite", @"img_collect_mask" ];
+            needles = @[ @"FavoriteElement", @"CollectElement" ]; break;
+        case DKInsRailKindShare:
+            iconNeedles = @[ @"iconHomeShareRight", @"icon_home_share", @"img_share_mask" ];
+            needles = @[ @"ShareElement" ]; break;
+        case DKInsRailKindMore:
+            iconNeedles = @[ @"icon_home_more" ];
+            needles = @[ @"MoreElement", @"MenuElement" ]; break;
+        case DKInsRailKindMusic:
+            iconNeedles = @[];
+            needles = @[ @"MusicElement" ]; break;
+        case DKInsRailKindAvatar:
+            iconNeedles = @[];
+            needles = @[ @"AvatarElement", @"ProfileElement" ]; break;
+        case DKInsRailKindRepost:
+            iconNeedles = @[]; needles = @[]; break;
     }
     for (UIView *row in ((UIStackView *)right).arrangedSubviews) {
-        id element = nil;
-        @try { element = [row valueForKey:@"element"]; } @catch (__unused NSException *e) {}
-        NSString *cls = element ? NSStringFromClass([element class]) : @"";
+        NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:row];
+        while (queue.count) {
+            UIView *view = queue.firstObject;
+            [queue removeObjectAtIndex:0];
+            if ([view respondsToSelector:@selector(imageNameString)]) {
+                NSString *name = [(AWEFeedVideoButton *)view imageNameString];
+                for (NSString *needle in iconNeedles) {
+                    if ([name containsString:needle]) return row;
+                }
+            }
+            [queue addObjectsFromArray:view.subviews];
+        }
+    }
+    for (UIView *row in ((UIStackView *)right).arrangedSubviews) {
+        NSString *cls = @"";
+        @try { cls = [row valueForKey:@"elementClassName"] ?: @""; }
+        @catch (__unused NSException *e) {}
+        if (!cls.length) {
+            id element = nil;
+            @try { element = [row valueForKey:@"element"]; } @catch (__unused NSException *e) {}
+            cls = element ? NSStringFromClass([element class]) : @"";
+        }
         for (NSString *needle in needles) {
             if ([cls containsString:needle]) return row;
         }
@@ -907,6 +945,8 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
                 [self showToast:wasActive ? @"已取消转发" : @"已转发"];
                 dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)),
                                dispatch_get_main_queue(), ^{ [self refreshFromHost]; });
+            } else {
+                [self showToast:@"转发入口未找到"];
             }
             break;
         }
@@ -922,7 +962,17 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
         }
         default: {
             UIView *row = [self nativeRowForKind:button.kind];
-            if (row) DKInsInvokeNativeTapOnView(row);
+            if (row && !DKInsInvokeNativeTapOnView(row)) {
+                // 桥接只查一层子视图；原生按钮可能再深一层，递归兜底。
+                NSMutableArray<UIView *> *queue =
+                    [NSMutableArray arrayWithArray:row.subviews];
+                while (queue.count) {
+                    UIView *sub = queue.firstObject;
+                    [queue removeObjectAtIndex:0];
+                    if (DKInsInvokeNativeTapOnView(sub)) break;
+                    [queue addObjectsFromArray:sub.subviews];
+                }
+            }
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.5 * NSEC_PER_SEC)),
                            dispatch_get_main_queue(), ^{ [self refreshFromHost]; });
             break;
