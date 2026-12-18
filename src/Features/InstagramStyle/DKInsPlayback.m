@@ -18,6 +18,7 @@
 //
 
 #import "DKInsPlayback.h"
+#import "DKInstagramIconView.h"
 #import "DKInstagramStyle.h"
 #import "DKInstagramRuntimeBridge.h"
 #import "DKKeys.h"
@@ -212,7 +213,20 @@ static void DKInsDrawRailIcon(CGContextRef ctx, DKInsRailKind kind, CGRect r, BO
 @property (nonatomic, assign) BOOL active;
 @property (nonatomic, strong) UILabel *countLabel;
 @property (nonatomic, strong) UIImageView *coverView;
+@property (nonatomic, strong) DKInstagramIconView *iconView;
 @end
+
+static DKInstagramIconKind DKInsIconKindForRailKind(DKInsRailKind kind) {
+    switch (kind) {
+        case DKInsRailKindLike: return DKInstagramIconKindLike;
+        case DKInsRailKindComment: return DKInstagramIconKindComment;
+        case DKInsRailKindRepost: return DKInstagramIconKindRepost;
+        case DKInsRailKindShare: return DKInstagramIconKindShare;
+        case DKInsRailKindFavorite: return DKInstagramIconKindFavorite;
+        case DKInsRailKindMore: return DKInstagramIconKindMore;
+        default: return DKInstagramIconKindNone;
+    }
+}
 
 @implementation DKInsRailButton
 
@@ -236,6 +250,13 @@ static void DKInsDrawRailIcon(CGContextRef ctx, DKInsRailKind kind, CGRect r, BO
         _coverView.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.85].CGColor;
         _coverView.hidden = YES;
         [self addSubview:_coverView];
+        // 图标素材用 DYe 的 DKInstagramIconView（24×24 矢量路径），不自创。
+        DKInstagramIconKind iconKind = DKInsIconKindForRailKind(kind);
+        if (iconKind != DKInstagramIconKindNone) {
+            _iconView = [[DKInstagramIconView alloc] initWithKind:iconKind];
+            _iconView.userInteractionEnabled = NO;
+            [self addSubview:_iconView];
+        }
     }
     return self;
 }
@@ -243,6 +264,8 @@ static void DKInsDrawRailIcon(CGContextRef ctx, DKInsRailKind kind, CGRect r, BO
 - (void)setActive:(BOOL)active {
     if (_active == active) return;
     _active = active;
+    // 只取 DYe 图标素材，状态切换保持 test2 自己的静态方式。
+    [self.iconView setActive:active animated:NO];
     [self setNeedsDisplay];
 }
 
@@ -257,11 +280,16 @@ static void DKInsDrawRailIcon(CGContextRef ctx, DKInsRailKind kind, CGRect r, BO
     BOOL hasCount = self.countLabel.text.length > 0;
     CGFloat iconSide = MIN(w, hasCount ? h - 18 : h) * 0.82;
     self.coverView.frame = CGRectMake((w - iconSide) / 2, 2, iconSide, iconSide);
+    CGFloat glyphSide = MIN(w, hasCount ? h - 18 : h) * 0.72;
+    self.iconView.frame = CGRectMake((w - glyphSide) / 2,
+        hasCount ? (h - 18 - glyphSide) / 2 : (h - glyphSide) / 2,
+        glyphSide, glyphSide);
     self.countLabel.frame = CGRectMake(-6, h - 18, w + 12, 16);
     self.countLabel.hidden = !hasCount;
 }
 
 - (void)drawRect:(CGRect)rect {
+    if (self.iconView) return; // DYe 图标视图自绘，不再手绘
     if (self.kind == DKInsRailKindMusic && !self.coverView.hidden) return;
     if (self.kind == DKInsRailKindAvatar && !self.coverView.hidden) return;
     CGFloat w = CGRectGetWidth(self.bounds), h = CGRectGetHeight(self.bounds);
@@ -408,10 +436,13 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
             [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(avatarTapped)]];
         [_authorBar addSubview:_nameLabel];
 
-        _followButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        // 关注按钮素材/样式对齐 DYe 作者区：描边胶囊，非蓝底。
+        _followButton = [UIButton buttonWithType:UIButtonTypeCustom];
         _followButton.titleLabel.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-        _followButton.layer.cornerRadius = 8;
+        _followButton.layer.cornerRadius = 7.5;
+        _followButton.layer.cornerCurve = kCACornerCurveContinuous;
         _followButton.layer.borderWidth = 1;
+        _followButton.contentEdgeInsets = UIEdgeInsetsMake(0, 11, 0, 11);
         [_followButton addTarget:self action:@selector(followTapped)
                 forControlEvents:UIControlEventTouchUpInside];
         [_authorBar addSubview:_followButton];
@@ -641,12 +672,14 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
     BOOL followed = snapshot.followStatus > 0;
     BOOL showFollow = !snapshot.isSelfAuthor && !DKPrefBool(DKKeyInsShowFollowButton);
     self.followButton.hidden = !showFollow;
-    [self.followButton setTitle:followed ? @"已关注" : @"关注" forState:UIControlStateNormal];
+    [self.followButton setTitle:snapshot.followStatus == 2 ? @"互相关注"
+        : (followed ? @"已关注" : @"关注") forState:UIControlStateNormal];
     [self.followButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     self.followButton.backgroundColor = followed
-        ? [UIColor colorWithWhite:1 alpha:0.22]
-        : [UIColor colorWithRed:0.04 green:0.55 blue:0.95 alpha:1];
-    self.followButton.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.35].CGColor;
+        ? [UIColor colorWithWhite:1 alpha:0.16]
+        : [UIColor colorWithWhite:0 alpha:0.12];
+    self.followButton.layer.borderColor = [UIColor colorWithWhite:1
+        alpha:followed ? 0.38 : 0.62].CGColor;
 
     for (NSNumber *kindNum in self.railButtons) {
         DKInsRailKind kind = kindNum.integerValue;
