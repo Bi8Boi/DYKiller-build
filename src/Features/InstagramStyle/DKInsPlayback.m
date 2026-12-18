@@ -771,6 +771,14 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
     CGFloat width = CGRectGetWidth(self.bounds);
     CGFloat height = CGRectGetHeight(self.bounds);
     if (width <= 0 || height <= 0) return;
+    // 串页兜底：不在窗口或与窗口不相交时整层不画（切 tab/主页残留）。
+    if (!self.window) { self.authorBar.hidden = YES; return; }
+    CGRect selfInWindow = [self convertRect:self.bounds toView:nil];
+    if (!CGRectIntersectsRect(selfInWindow, self.window.bounds)) {
+        self.authorBar.hidden = YES;
+        for (NSNumber *k in self.railButtons) self.railButtons[k].hidden = YES;
+        return;
+    }
 
     BOOL clean = self.cleanMode || DKInsPlaybackCleanForced();
     BOOL railOn = DKInsPlaybackRightRailActive() && !clean;
@@ -877,7 +885,8 @@ BOOL DKInsPlaybackHostViewSuppressed(UIView *view) {
         ringMask.lineWidth = 2.5;
         self.avatarRing.mask = ringMask;
         self.avatarView.frame = CGRectMake(0, 0, 34, 34);
-        CGFloat nameW = MIN([self.nameLabel sizeThatFits:CGSizeMake(barW, 22)].width, barW - 120);
+        CGFloat nameFit = [self.nameLabel sizeThatFits:CGSizeMake(barW, 22)].width;
+        CGFloat nameW = MAX(40, MIN(nameFit, barW - 120));
         self.nameLabel.frame = CGRectMake(42, 6, nameW, 22);
         self.followButton.frame = CGRectMake(42 + nameW + 10, 4, 58, 26);
         CGFloat y = 38;
@@ -1049,6 +1058,15 @@ void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC) {
     if (!interactionVC.viewIfLoaded) return;
     DKInsPlaybackOverlay *overlay =
         objc_getAssociatedObject(interactionVC, kDKInsPlaybackOverlayKey);
+    // 去重：调试包实锤每个交互 VC 里有两份覆盖层（作者区上下两份、
+    // 一份位置过期）。按类名扫子视图，凡不是关联对象那份的同名覆盖层
+    // 一律摘除——热注入新旧两份 dylib 时关联键不同，只有类名扫描能清掉。
+    for (UIView *sub in [interactionVC.view.subviews copy]) {
+        if (sub != overlay &&
+            [NSStringFromClass(sub.class) isEqualToString:@"DKInsPlaybackOverlay"]) {
+            [sub removeFromSuperview];
+        }
+    }
     if (!DKInsPlaybackActive()) {
         if (overlay) {
             [overlay restoreHost];
@@ -1086,7 +1104,17 @@ void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC) {
     if ([interactionVC respondsToSelector:@selector(isCommentVCShowing)]) {
         commentShowing = [(AWEPlayInteractionViewController *)interactionVC isCommentVCShowing];
     }
-    overlay.hidden = pure || commentShowing;
+    // 串页闸门：覆盖层只允许在交互层真正位于窗口内且与窗口相交时显示。
+    // 切 tab/进主页/图文页时 feed cell 仍在层级里但不在窗口可见区，
+    // 不加闸门就会残留到非播放页与原生内容重叠。
+    BOOL inWindow = interactionVC.view.window != nil;
+    BOOL intersects = NO;
+    if (inWindow) {
+        CGRect inWin = [interactionVC.view convertRect:interactionVC.view.bounds
+                                                toView:nil];
+        intersects = CGRectIntersectsRect(inWin, interactionVC.view.window.bounds);
+    }
+    overlay.hidden = pure || commentShowing || !inWindow || !intersects;
     // 原生容器隐藏不走 refreshFromHost 的 0.6 秒节流：每次布局都重压，
     // 抖音淡入/复用重置 alpha 后立刻再隐藏，不留重叠窗口。
     [overlay applyHostVisibility];
@@ -1096,9 +1124,11 @@ void DKInsPlaybackAttachToInteraction(UIViewController *interactionVC) {
 void DKInsPlaybackDetachFromInteraction(UIViewController *interactionVC) {
     // viewWillDisappear 在滑动切页时触发，此时 cell 还在屏幕上过渡，
     // 还原原生容器会让原生栏与覆盖层同屏重叠（实机截图正是这一幕）。
-    // 消失时不还原；还原只发生在功能关闭路径（Attach 非活跃分支与
-    // RefreshAll），cell 复用回来时 Attach 会重新接管隐藏。
-    (void)interactionVC;
+    // 消失时不还原原生容器（防切页重叠）；但覆盖层本身必须立刻隐藏，
+    // 否则切 tab/进主页时残留串页。回来时 Attach 重新判定显示。
+    DKInsPlaybackOverlay *overlay =
+        objc_getAssociatedObject(interactionVC, kDKInsPlaybackOverlayKey);
+    overlay.hidden = YES;
 }
 
 void DKInsPlaybackRefreshAll(void) {
