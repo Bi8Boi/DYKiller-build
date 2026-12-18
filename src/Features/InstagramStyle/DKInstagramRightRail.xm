@@ -209,7 +209,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     if (self.window) {
         [self dk_refreshCover];
         __weak __typeof__(self) weakSelf = self;
-        _alternateTimer = [NSTimer scheduledTimerWithTimeInterval:2.0 repeats:YES block:^(__unused NSTimer *timer) {
+        _alternateTimer = [NSTimer scheduledTimerWithTimeInterval:3.0 repeats:YES block:^(__unused NSTimer *timer) {
             [weakSelf dk_alternateTick];
         }];
     }
@@ -251,6 +251,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 @implementation DKInsMoreRowView {
     NSLayoutConstraint *_heightConstraint;
     UIImageView *_coverView;
+    UIView *_tileView;
     NSTimer *_alternateTimer;
     BOOL _showingCover;
     NSString *_coverURLLoaded;
@@ -277,6 +278,15 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
         [_hitButton addTarget:self action:@selector(handleTap)
              forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:_hitButton];
+
+        // 小方块底：两态同尺寸（36x36，与右侧栏其他按钮同档）同圆角，切换不跳形
+        _tileView = [[UIView alloc] initWithFrame:CGRectZero];
+        _tileView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.35];
+        _tileView.layer.cornerRadius = 8.0;
+        _tileView.layer.borderWidth = 1.0;
+        _tileView.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.35].CGColor;
+        _tileView.userInteractionEnabled = NO;
+        [_hitButton addSubview:_tileView];
 
         _iconView = [[DKInstagramIconView alloc] initWithKind:DKInstagramIconKindMore];
         _iconView.userInteractionEnabled = NO;
@@ -335,6 +345,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     CGFloat btnX = MAX(0.0, w - btnW);
     _hitButton.frame = CGRectMake(btnX, -5.0, btnW, h + 10.0);
     CGRect glyphFrame = CGRectMake((btnW - 36.0) * 0.5, (CGRectGetHeight(_hitButton.bounds) - 36.0) * 0.5, 36.0, 36.0);
+    _tileView.frame = glyphFrame;
     _iconView.frame = glyphFrame;
     _coverView.frame = glyphFrame;
 }

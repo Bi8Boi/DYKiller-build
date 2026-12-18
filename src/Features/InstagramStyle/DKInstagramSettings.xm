@@ -128,8 +128,8 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
     });
 
     DKSettingsRegister(DKKeyInsAuthorOverlay, ^AWESettingItemModel *{
-        return DKInsSubSwitch(DKKeyInsAuthorOverlay, @"Instagram 作者与折叠文案",
-            @"视频左下角呈现圆形真实作者头像、用户名与真实关注/取消关注按钮，以及严格单行可点击展开的视频描述（不显示音乐条，音乐与拍同款可从右侧「=」按钮进入）。");
+        return DKInsSubSwitch(DKKeyInsAuthorOverlay, @"Instagram 作者区",
+            @"视频左下角呈现圆形真实作者头像、用户名与真实关注/取消关注按钮，以及全文展示的视频描述（不显示音乐条，音乐与拍同款可从右侧「=」按钮进入）。");
     });
 
     DKSettingsRegister(DKKeyInsShowAuthorAvatar, ^AWESettingItemModel *{

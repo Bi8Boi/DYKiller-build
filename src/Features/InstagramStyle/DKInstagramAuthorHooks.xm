@@ -2135,7 +2135,8 @@ static CGPoint DKInsPreserveCaptionHeaderContentOffset(UIScrollView *scroll, CGP
     DKProgressOffsetRegisterSyncObserver(^(UIViewController *page) {
         DKInstagramAuthorSyncLayoutForPage(page);
     });
-    if (NSClassFromString(@"AWECommentContainerViewController")) {
+    // 折叠文案已去掉：评论区展开文案头 Hook 不再安装
+    if (NO && NSClassFromString(@"AWECommentContainerViewController")) {
         %init(DKInsCommentCaptionHooks);
     }
     if (NSClassFromString(@"AWEListKitMagicCollectionView")) {
