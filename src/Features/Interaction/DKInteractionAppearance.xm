@@ -18,6 +18,7 @@
 #import "DKSmartCleanPolicy.h"
 #import "DKUtils.h"
 #import "DKViewAdjust.h"
+#import <objc/message.h>
 #import <math.h>
 
 static NSHashTable<AWEElementStackView *> *gDKInteractionStacks;
