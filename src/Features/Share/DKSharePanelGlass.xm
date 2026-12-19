@@ -467,7 +467,7 @@ static AWESharePanelViewController *DKShareContentController(UIViewController *c
     return nil;
 }
 
-static UIButton *DKShareCloseButton(AWESharePanelViewController *controller) {
+UIButton *DKShareCloseButton(AWESharePanelViewController *controller) {
     if (!controller.isViewLoaded) return nil;
     NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:controller.view];
     while (stack.count > 0) {
