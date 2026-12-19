@@ -406,6 +406,32 @@ static BOOL DKInteractionStackClaimsPoint(UIView *container, CGPoint point, UIEv
 
 #pragma mark - 刷新与诊断
 
+// 第六键（更多 = / 音乐封面）命中补丁：行内按钮只占 58pt 宽（_hitButton.frame.x=22），左侧 22pt 与图标上下会落到栈外无响应。
+// 对右栈内 DKInsMoreRowView 整行（外扩 8pt）兜底返回其 hitButton，TouchUpInside 仍走原 handleTap。
+static UIView *DKInsMoreRowHitTest(UIView *stack, CGPoint point, UIEvent *event) {
+    (void)event;
+    if (!stack) return nil;
+    for (UIView *row in stack.subviews) {
+        if (!DKInteractionIsClass(row, @"DKInsMoreRowView") || row.hidden || row.alpha <= 0.01 || !row.userInteractionEnabled) continue;
+        CGPoint inRow = [row convertPoint:point fromView:stack];
+        if (!CGRectContainsPoint(CGRectInset(row.bounds, -12.0, -8.0), inRow)) continue;
+        UIView *btn = nil;
+        if ([row respondsToSelector:@selector(hitButton)]) btn = ((id (*)(id, SEL))objc_msgSend)(row, @selector(hitButton));
+        if (btn && !btn.hidden && btn.userInteractionEnabled) return btn;
+    }
+    return nil;
+}
+
+%hook AWEElementStackView
+
+- (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
+    UIView *more = DKInsMoreRowHitTest(self, point, event);
+    if (more) return more;
+    return %orig;
+}
+
+%end
+
 void DKInteractionAppearanceRefresh(void) {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{ DKInteractionAppearanceRefresh(); });
@@ -417,10 +443,10 @@ void DKInteractionAppearanceRefresh(void) {
         [stack layoutIfNeeded];
     }
 }
-
 static NSString *DKInteractionDisplayText(DKDisplayMode value) {
     switch (value) {
         case DKDisplayModeHide: return @"隐藏";
+
         case DKDisplayModeRemove: return @"移除";
         default: return @"显示";
     }

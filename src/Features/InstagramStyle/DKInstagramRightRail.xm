@@ -255,7 +255,8 @@ static const CGFloat kDKInsMusicTileSide = 26.0;
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
     if (self.hidden || self.alpha <= 0.01 || !self.userInteractionEnabled) return NO;
-    return CGRectContainsPoint(CGRectInset(self.bounds, -4.0, -6.0), point);
+    // 第六键整行都是合法点按区：视觉上「=」/封面只占 58pt 宽按钮，左半边之前落到栈外无响应。
+    return CGRectContainsPoint(CGRectInset(self.bounds, -12.0, -8.0), point);
 }
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
