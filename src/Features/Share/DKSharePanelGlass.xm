@@ -6,6 +6,7 @@
 #import "DKGlassGuard.h"
 #import "DKKeys.h"
 #import "DKSettings.h"
+#import "DKShareMenu.h"
 #import "DKShareSelectionHooks.h"
 #import "DKShareImagePlate.h"
 #import "DKUtils.h"
