@@ -704,9 +704,9 @@ static BOOL DKGlassSyncItems(UITabBarController *controller, NSArray *buttons) {
     NSMutableArray<NSNumber *> *kinds = [NSMutableArray array];
     NSMutableArray *mirrored = [NSMutableArray array];
     NSMutableArray *tabIDs = [NSMutableArray array];
-    // 底栏样式与图标样式都进签名：换样式即重建 items、重新出图。
-    NSMutableString *signature = [NSMutableString stringWithFormat:@"style%ld|icon%ld|",
-        (long)DKTabBarCurrentStyle(), (long)DKTabBarCurrentIconStyle()];
+    // 底栏样式与各标签图标变体都进签名：设置变化即重建 items、重新出图。
+    NSMutableString *signature = [NSMutableString stringWithFormat:@"style%ld|",
+        (long)DKTabBarCurrentStyle()];
     UIView *plus = nil;
 
     for (id button in buttons) {
@@ -729,7 +729,8 @@ static BOOL DKGlassSyncItems(UITabBarController *controller, NSArray *buttons) {
         [mirrored addObject:button];
         [tabIDs addObject:tabID ?: (id)NSNull.null];
         // tabID 取没取到也进签名：映射表晚于首轮布局就绪时，取到后要补出图标。
-        [signature appendFormat:@"%@:%ld:%@|", title, (long)kind, tabID ?: @"-"];
+        [signature appendFormat:@"%@:%ld:%@:%ld|", title, (long)kind, tabID ?: @"-",
+            (long)(tabID ? DKTabBarIconStyleForTabID(tabID) : -1)];
     }
 
     gPlusButton = plus;

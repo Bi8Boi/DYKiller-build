@@ -129,8 +129,7 @@ static NSString *const DKKeyTipsGlassClear     = @"DYKillerTipsGlassClear";
 static NSString *const DKKeyGlassTabBar              = @"DYKillerGlassTabBar";
 static NSString *const DKKeyGlassTabBarClear         = @"DYKillerGlassTabBarClear";
 static NSString *const DKKeyGlassTabBarMatte         = @"DYKillerGlassTabBarMatte";
-// main 悬浮底栏：合并收缩开关与可选图标样式。
-static NSString *const DKKeyTabBarIconStyle         = @"DYKillerTabBarIconStyle";
+// 合并收缩开关。
 static NSString *const DKKeyGlassTabBarMergedShrink = @"DYKillerGlassTabBarMergedShrink";
 // 底栏选中色：0 默认 / 1 柔粉微光（视频同款选中色）。
 static NSString *const DKKeyGlassTabBarSelectedStyle = @"DYKillerGlassTabBarSelectedStyle";

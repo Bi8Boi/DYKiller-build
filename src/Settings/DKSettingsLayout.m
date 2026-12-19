@@ -507,7 +507,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyGlassTabBar, @"ic_module_outlined_20"),
             DKRow(DKKeyGlassTabBarOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyGlassTabBarMergedShrink, @"ic_squaresplit_outlined_20"),
-            DKRow(DKKeyTabBarIconStyle, @"ic_star_outlined_20"),
             DKRow(DKKeyGlassTabBarCapsuleHeight, @"ic_zoomout_outlined_20"),
             DKRow(DKKeyGlassTabBarCapsuleLength, @"ic_zoomoutrectangle_outlined"),
             DKRow(DKKeyGlassTabBarPlusSize, @"ic_camera_outlined"),
@@ -893,7 +892,6 @@ NSArray<NSString *> *DKSettingsLayoutRequires(NSString *key) {
             DKKeyTopBarGlassOpacity: @[ DKKeyTopBarGlass ],
             DKKeyGlassTabBarOpacity: @[ DKKeyGlassTabBar ],
             DKKeyGlassTabBarMergedShrink: @[ DKKeyGlassTabBar ],
-            DKKeyTabBarIconStyle:      @[ DKKeyGlassTabBar ],
             DKKeyCommentGlassOpacity: @[ DKKeyCommentGlass ],
             DKKeySharePanelGlassOpacity: @[ DKKeySharePanelGlass ],
             DKKeyFeedMenuGlassOpacity: @[ DKKeyFeedMenuGlass ],
@@ -976,7 +974,7 @@ NSArray<NSString *> *DKSettingsLayoutRequiresAny(NSString *key) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         requires = @{
-            DKKeyGlassTabBarCollapse: @[ DKKeyGlassTabBar ],
+            DKKeyGlassTabBarCollapse: @[ DKKeyGlassTabBar, DKKeyFeedStyleMode ],
             DKKeyPublishTextColors: @[ DKKeyPublishTimeEnabled, DKKeyPublishLocationEnabled ],
             DKKeyPublishInsPosition: @[ DKKeyPublishTimeEnabled, DKKeyPublishLocationEnabled ],
             DKKeyGeoNamesUsername: @[ DKKeyPublishLocationEnabled, DKKeyProfilePublishLocation ],

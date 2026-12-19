@@ -1135,7 +1135,8 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
         NSRange range = NSMakeRange(NSNotFound, 0);
         if ([self dk_captionTagAtPoint:point token:&tag isHashtag:&hashtag range:&range]
             && tag.length > 0) {
-            NSRange rawRange = _expanded ? range : DKInsCaptionRawRange(_captionText, range);
+            NSRange rawRange = (_expanded || !_captionTruncated)
+                ? range : DKInsCaptionRawRange(_captionText, range);
             if (rawRange.location != NSNotFound && self.onTapCaptionTag(tag, hashtag, rawRange)) return;
         }
     }

@@ -81,6 +81,10 @@ static void DKTabIconSettingsCellApply(AWESettingsTableViewCell *cell) {
     if (![defaults objectForKey:DKKeyPlusStyle] && DKPlusIconCustom()) {
         [defaults setInteger:DKPlusStyleCustom forKey:DKKeyPlusStyle];
     }
+    // 与 main 保持一致：首次运行默认启用合并收缩，之后只尊重用户选择。
+    if (![defaults objectForKey:DKKeyGlassTabBarMergedShrink]) {
+        [defaults setBool:YES forKey:DKKeyGlassTabBarMergedShrink];
+    }
 
     DKSettingsRegister(DKKeyTabBarStyle, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeyTabBarStyle, @"底栏样式", @[ @"默认", @"单图标", @"图标 + 文字" ]);
@@ -88,6 +92,15 @@ static void DKTabIconSettingsCellApply(AWESettingsTableViewCell *cell) {
         return DKSettingsWithInfo(item,
             @"首页、朋友或商城、消息、我四项的显示方式：默认为抖音原样文字；单图标只显示图标；图标 + 文字在图标下方显示一行小字。"
             @"悬浮玻璃底栏与抖音原生底栏都生效。");
+    });
+
+    DKSettingsRegister(DKKeyGlassTabBarMergedShrink, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyGlassTabBarMergedShrink, @"合并收缩样式",
+            @"滚动时底栏整体缩小，图标保留");
+        DKSettingsOnChange(item, ^{ DKTabBarAppearanceRefresh(); });
+        return DKSettingsWithInfo(item,
+            @"滚动时悬浮玻璃胶囊与拍摄键作为整体缩放：下滑缩小，上滑短暂放大，滑动停止后恢复。"
+            @"与「动态收缩」同时开启时以动态收缩为准。");
     });
 
     DKRegisterTabIconStyle(DKKeyTabIconHome, @"homepage_home", @"首页图标",

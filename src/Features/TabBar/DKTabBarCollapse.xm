@@ -275,6 +275,8 @@ static void DKTopFeedSubmitPanSample(DKFeedPanState *state, DKFeedPanDecision de
 
 @implementation DKTabBarCollapsePanTarget {
     BOOL _fired;
+    CGFloat _lastTranslationY;
+    CGFloat _scrollAccum;
     __weak UIPanGestureRecognizer *_feedPan;
     __weak UIPanGestureRecognizer *_feedPendingPan;
     __weak UIPanGestureRecognizer *_invalidatedFeedPan;
@@ -1207,35 +1209,65 @@ static void DKTopFeedSubmitPanSample(DKFeedPanState *state, DKFeedPanDecision de
 
 - (void)handlePan:(UIPanGestureRecognizer *)pan {
     DKTabBarCollapseSide side = DKTabBarCollapseCurrentSide();
-    if (side == DKTabBarCollapseSideOff) return;
-    if (DKTabBarCollapseUsesFeedMotion(side)) {
+    if (side != DKTabBarCollapseSideOff && DKTabBarCollapseUsesFeedMotion(side)) {
         [self handlePageFeedPan:pan side:side];
         return;
     }
-    if (pan.state == UIGestureRecognizerStateBegan) _fired = NO;
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        _fired = NO;
+        _lastTranslationY = 0.0;
+        _scrollAccum = 0.0;
+    }
     BOOL ended = pan.state == UIGestureRecognizerStateEnded;
     if ((pan.state != UIGestureRecognizerStateChanged && !ended) || _fired) return;
 
     CGPoint translation = [pan translationInView:pan.view];
+    CGFloat scrollDelta = 0.0;
+    if (pan.state == UIGestureRecognizerStateChanged) {
+        scrollDelta = translation.y - _lastTranslationY;
+        _lastTranslationY = translation.y;
+    }
     if (fabs(translation.y) <= fabs(translation.x)) return;
     // 短促快滑移动距离不够也能翻页，松手时把速度折算成距离。
     if (ended) translation.y += [pan velocityInView:pan.view].y * kDKFlickProjection;
-    if (translation.y <= -kDKCollapseDistance) {
-        _fired = YES;
-        DKGlassTabBarSetCollapsed(YES);
-    } else if (translation.y >= kDKExpandDistance) {
-        _fired = YES;
-        DKGlassTabBarSetCollapsed(NO);
+    if (side != DKTabBarCollapseSideOff) {
+        if (translation.y <= -kDKCollapseDistance) {
+            _fired = YES;
+            DKGlassTabBarSetCollapsed(YES);
+        } else if (translation.y >= kDKExpandDistance) {
+            _fired = YES;
+            DKGlassTabBarSetCollapsed(NO);
+        }
+    }
+    // 动态收缩关闭时保留玻璃胶囊翻页回弹；合并收缩自己的手势不叠加回弹。
+    if (ended && side == DKTabBarCollapseSideOff
+        && !DKGlassTabBarMergedShrinkEnabled() && fabs(translation.y) >= 28.0) {
+        DKGlassTabBarPlayScrollBounce();
+    }
+    if (ended && side == DKTabBarCollapseSideOff && DKGlassTabBarMergedShrinkEnabled()) {
+        DKGlassTabBarSetMergedShrink(NO);
+    }
+    // 主 Feed 动态 Dock 已由兼容层停用；Instagram 风格仍由 side 4/5 单独驱动。
+    if (pan.state == UIGestureRecognizerStateChanged
+        && side == DKTabBarCollapseSideOff && DKGlassTabBarMergedShrinkEnabled()) {
+        _scrollAccum += scrollDelta;
+        if (_scrollAccum <= -8.0) {
+            _scrollAccum = 0.0;
+            DKGlassTabBarSetMergedShrink(YES);
+        } else if (_scrollAccum >= 8.0) {
+            _scrollAccum = 0.0;
+            DKGlassTabBarPlayMergedExpandKick();
+        }
     }
 }
 
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveTouch:(UITouch *)touch {
     DKTabBarCollapseSide side = DKTabBarCollapseCurrentSide();
-    if (side == DKTabBarCollapseSideOff) return NO;
+    if (side == DKTabBarCollapseSideOff && !DKGlassTabBarActive()) return NO;
     BOOL dockIsIns = NO;
     UIView *host = DKCollapseActiveDockView(&dockIsIns);
     UIView *bar = host.superview;
-    if (!bar.window || bar.isHidden || bar.alpha < 0.01 || [touch.view isDescendantOfView:bar]) return NO;
+    if (!host || !bar.window || bar.isHidden || bar.alpha < 0.01 || [touch.view isDescendantOfView:bar]) return NO;
     UIView *plusKey = DKGlassPlusKeyCurrent();
     if (plusKey && [touch.view isDescendantOfView:plusKey]) return NO;
     UIView *topBar = DKTopBarMotionIsActive() ? DKTopBarMotionContainerCurrent() : nil;
@@ -1314,7 +1346,8 @@ static DKTabBarCollapsePanTarget *gPanTarget = nil;
 static UIPanGestureRecognizer *gPan = nil;
 
 void DKTabBarCollapseAttach(UIView *view) {
-    if (!view || DKTabBarCollapseCurrentSide() == DKTabBarCollapseSideOff || gPan.view == view) return;
+    if (!view || (DKTabBarCollapseCurrentSide() == DKTabBarCollapseSideOff && !DKGlassTabBarActive())
+        || gPan.view == view) return;
     if (!gPan) {
         if (!gPanTarget) gPanTarget = [[DKTabBarCollapsePanTarget alloc] init];
         gPan = [[UIPanGestureRecognizer alloc] initWithTarget:gPanTarget action:@selector(handlePan:)];
@@ -1471,14 +1504,14 @@ static void DKTabBarCollapseEnsureFeedPan(AWEFeedTableView *table, BOOL forceRea
 %ctor {
     DKSettingsRegister(DKKeyGlassTabBarCollapse, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeyGlassTabBarCollapse, @"动态收缩底栏",
-                                                 @[ @"关闭", @"左侧", @"右侧", @"中间" ]);
+            @[ @"关闭", @"左侧", @"右侧", @"中间", @"Instagram TikTok交互", @"Instagram SiriAI交互" ]);
         DKSettingsOnChange(item, ^{
             DKGlassTabBarRefresh();
             DKInstagramDockRefresh();
         });
         return DKSettingsWithInfo(item,
-            @"左侧、右侧和中间使用系统圆键，略微下滑或点击圆键展开。"
-            @"需开启「悬浮玻璃底栏」，仅 iPhone 可用。");
+            @"左侧、右侧和中间使用系统圆键；Instagram TikTok/SiriAI 交互档位只驱动独立 Instagram Dock，不接管主 Feed。"
+            @"玻璃底栏模式需开启「悬浮玻璃底栏」；Instagram 档位需开启 Instagram 风格，仅 iPhone 可用。");
     });
 
     %init(DKTabBarCollapseFeedHooks);
