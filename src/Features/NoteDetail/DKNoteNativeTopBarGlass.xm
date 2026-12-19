@@ -427,6 +427,7 @@ static void DKNoteApplyNativeGlass(UIView *bar, DKNoteNativeGlassState *state, D
     state.middle = middle;
 
     DKChatGlassStore *store = [DKChatGlassStore storeForOwner:bar create:YES];
+    store.opacityKey = DKKeyNoteDetailGlassOpacity;
     [store beginWithClear:DKPrefBool(DKKeyNoteDetailGlassClear) style:DKNotePageStyle(bar)
        animateSlotChanges:animate];
     [store clearBackingOfView:bar];
@@ -788,6 +789,7 @@ static void DKNoteSyncNativeBottomBar(UIView *bar) {
     state.actionsGlassFrame = actionsRect;
 
     DKChatGlassStore *store = [DKChatGlassStore storeForOwner:bar create:YES];
+    store.opacityKey = DKKeyNoteDetailGlassOpacity;
     [store beginWithClear:DKPrefBool(DKKeyNoteDetailGlassClear) style:DKNotePageStyle(bar)];
     [store clearBackingOfView:bar];
     [store clearBackingOfView:content];

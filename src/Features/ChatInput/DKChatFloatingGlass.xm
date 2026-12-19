@@ -52,6 +52,7 @@ static void DKChatChipSync(UIView *cell) {
             return;
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:cell create:YES];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         if (store.syncing) return;
         UIView *blur = DKChatInputObjectIvar(cell, "_blurView");
         UIView *carrier = blur.superview ?: ((UICollectionViewCell *)cell).contentView;
@@ -117,6 +118,7 @@ static void DKChatPhotoAssetCellSync(UICollectionViewCell *cell) {
             return;
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:cell create:YES];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         if (store.syncing) return;
 
         DKChatSaveViewClipState(cell);
@@ -163,6 +165,7 @@ static void DKChatPhotoAddCellSync(UICollectionViewCell *cell) {
             return;
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:cell create:YES];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         if (store.syncing) return;
 
         DKChatSaveViewClipState(cell);
@@ -190,6 +193,7 @@ static void DKChatPhotoStripSync(UIView *picker) {
             return;
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:picker create:YES];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         if (store.syncing) return;
         UICollectionView *collectionView = DKChatInputObjectIvar(picker, "_collectionView");
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
@@ -216,6 +220,7 @@ static void DKChatBottomTipsSync(UIView *tips) {
             return;
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:tips create:YES];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         if (store.syncing) return;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         [store clearBackingOfView:tips];

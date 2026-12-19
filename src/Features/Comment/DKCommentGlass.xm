@@ -236,7 +236,8 @@ static UIUserInterfaceStyle DKGlassOverrideStyle(BOOL clear, UIUserInterfaceStyl
 }
 
 static UIColor *DKCommentGlassTint(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? DKGlassTintForStyle(style) : nil;
+    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
+                              DKPrefFraction(DKKeyCommentGlassOpacity, 100));
 }
 
 static UIGlassEffect *DKMakeCommentGlassEffect(BOOL clear, UIUserInterfaceStyle style)
@@ -277,6 +278,7 @@ static void DKRunGlassAnimation(UIViewController *controller, BOOL animated, voi
 static void DKInstallGlassEffect(UIVisualEffectView *glass, UIGlassEffect *effect, BOOL clear)
     API_AVAILABLE(ios(26.0)) {
     glass.effect = effect;
+    glass.alpha = 1.0;
     objc_setAssociatedObject(glass, &kGlassClearModeKey, @(clear), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -558,7 +560,7 @@ static UIVisualEffectView *DKMakeGlassShell(DKGlassShape shape) API_AVAILABLE(io
     return glass;
 }
 
-static const CGFloat kDKCommentUnifiedContinuousTopRadius = 30.0;
+static const CGFloat kDKCommentUnifiedContinuousTopRadius = 0.0;
 static char kDKCommentUnifiedCornerAppliedKey;
 
 static void DKApplyContinuousTopCornersToClipView(UIView *view, CGFloat radius) {
@@ -585,35 +587,27 @@ static void DKApplyContinuousTopCornersToClipView(UIView *view, CGFloat radius) 
 }
 
 void DKCommentSyncPanelContinuousTopCorners(UIViewController *controller) {
+    // 恢复抖音原生评论区上方样式：不再把半屏评论面板裁成 30pt 大圆角/连续倒角，
+    // 保留宿主自身的圆角、蒙层与顶部形态；仅在液态玻璃开启时让玻璃壳跟随槽位原生的圆角。
     if (!controller || !controller.isViewLoaded) return;
     UIView *panel = DKPanelSlot(controller);
     if (!panel) return;
 
-    BOOL fullscreen = DKCommentFullPanelOnScreen();
-    CGFloat targetRadius = fullscreen ? 0.0 : kDKCommentUnifiedContinuousTopRadius;
-
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    objc_setAssociatedObject(panel, &kDKCommentUnifiedCornerAppliedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    panel.layer.masksToBounds = YES;
-    DKApplyContinuousTopCornersToClipView(panel, targetRadius);
-
-    // 同步紧贴面板顶边（y <= 1pt）的满宽裁切子容器（如顶部包装容器或顶对齐 UICollectionView），
-    // 确保子层不会以 0pt 直角或 8pt 圆弧切穿 30pt G2 连续曲率玻璃高光边。
-    CGFloat panelW = CGRectGetWidth(panel.bounds);
-    if (panelW > 120.0) {
-        for (UIView *sub in panel.subviews) {
-            if ([sub isKindOfClass:UIVisualEffectView.class]) continue;
-            if (!sub.clipsToBounds && !sub.layer.masksToBounds
-                && ![objc_getAssociatedObject(sub, &kDKCommentUnifiedCornerAppliedKey) boolValue]) {
-                continue;
-            }
-            if (CGRectGetMinY(sub.frame) <= 1.0 && CGRectGetWidth(sub.bounds) >= panelW - 2.0
-                && CGRectGetHeight(sub.bounds) >= 44.0) {
-                objc_setAssociatedObject(sub, &kDKCommentUnifiedCornerAppliedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                DKApplyContinuousTopCornersToClipView(sub, targetRadius);
-            }
+    // 清理此前可能写入的 30pt 连续倒角（兼容热重载/此前已打开过的面板）。
+    if ([objc_getAssociatedObject(panel, &kDKCommentUnifiedCornerAppliedKey) boolValue]) {
+        [CATransaction begin];
+        [CATransaction setDisableActions:YES];
+        panel.layer.cornerRadius = 0.0;
+        panel.layer.cornerCurve = kCACornerCurveCircular;
+        panel.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner
+                                  | kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+        panel.layer.masksToBounds = NO;
+        if (@available(iOS 26.0, *)) {
+            panel.cornerConfiguration =
+                [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0.0]];
         }
+        objc_setAssociatedObject(panel, &kDKCommentUnifiedCornerAppliedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [CATransaction commit];
     }
 
     if (@available(iOS 26.0, *)) {
@@ -622,7 +616,6 @@ void DKCommentSyncPanelContinuousTopCorners(UIViewController *controller) {
             DKApplyGlassShape(panelGlass, panel, DKGlassShapeTopRounded);
         }
     }
-    [CATransaction commit];
 }
 
 // 顶部：半屏评论区（原生模式与 Instagram 风格）统一采用 30pt G2 连续曲率（kCACornerCurveContinuous + UICornerConfiguration），
@@ -664,15 +657,11 @@ static void DKApplyGlassShape(UIVisualEffectView *glass, UIView *slot, DKGlassSh
     if (shape == DKGlassShapeTopRounded) {
         BOOL fullscreen = DKCommentFullPanelOnScreen();
         CGFloat topR = fullscreen ? 0.0 : kDKCommentUnifiedContinuousTopRadius;
-        UICornerRadius *top = [UICornerRadius fixedRadius:topR];
-        UICornerRadius *flat = [UICornerRadius fixedRadius:0.0];
-        glass.layer.cornerRadius = topR;
+        glass.layer.cornerRadius = 0.0;
         glass.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
-        glass.cornerConfiguration = fullscreen
-            ? [UICornerConfiguration configurationWithUniformRadius:flat]
-            : [UICornerConfiguration configurationWithUniformTopRadius:top
-                                                      bottomLeftRadius:flat
-                                                     bottomRightRadius:flat];
+        glass.cornerConfiguration =
+            [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0.0]];
+        (void)topR;
         return;
     }
 
@@ -2235,6 +2224,14 @@ static void DKCommentNotifyInputContainerGeometryChanged(UIView *view) {
         });
         return DKSettingsWithInfo(item,
             @"评论面板与输入框的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
+    });
+
+    DKSettingsRegister(DKKeyCommentGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyCommentGlassOpacity, @"评论区玻璃透明度",
+            @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) {
+                if (@available(iOS 26.0, *)) DKApplyGlassStyle(gGlassStyle == UIUserInterfaceStyleUnspecified ? DKPluginInterfaceStyle(nil) : gGlassStyle, YES);
+            });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     if (DKGlassOSAvailable()) {

@@ -422,8 +422,9 @@ static UIGlassEffect *DKGlassMakeGlassEffect(UIUserInterfaceStyle style, BOOL in
         (clear || pinkMist) ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
     if (pinkMist) {
         effect.tintColor = DKVideoPinkMistGlassTintColor(style == UIUserInterfaceStyleLight);
-    } else if (clear) {
-        effect.tintColor = DKGlassTintForStyle(style);
+    } else {
+        effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
+                                              DKPrefFraction(DKKeyGlassTabBarOpacity, 100));
     }
     effect.interactive = interactive;
     return effect;
@@ -627,9 +628,10 @@ static BOOL DKGlassApplyPlatterGlass(UIView *platter, UIUserInterfaceStyle style
     DKGlassSyncPlatterMatteLayer(platter, matte);
     DKGlassSyncPlatterPinkMistLayer(platter, pinkMist, lightBackdrop);
 
-    // 清透玻璃与粉雾玻璃均改写私有 glassEffect（Clear + 对应染色）；
+    // 清透玻璃、粉雾玻璃与自定义透明度均改写私有 glassEffect（Clear/Regular + 对应染色）；
     // 柔性粉雾直接由不透明纯 CALayer 覆盖，绝不向私有 Swift 属性写 nil。
-    if (!clear && !pinkMist) {
+    CGFloat opacity = DKPrefFraction(DKKeyGlassTabBarOpacity, 100);
+    if (!clear && !pinkMist && opacity >= 0.999) {
         if (!applied) return NO;                    // 没接管过，无需还原
         id original = objc_getAssociatedObject(platter, &kDKPlatterOriginalGlassKey);
         if (original && original != NSNull.null) {
@@ -643,7 +645,7 @@ static BOOL DKGlassApplyPlatterGlass(UIView *platter, UIUserInterfaceStyle style
         return YES;
     }
 
-    NSInteger targetSig = (pinkMist ? 100 : 0) + (NSInteger)style;
+    NSInteger targetSig = ((pinkMist ? 100 : 0) + (NSInteger)style) * 1000 + (NSInteger)lround(opacity * 100);
     if (gPlatterGlassProbed && !gPlatterGlassSupported) return NO;
 
     id current = nil;
@@ -5612,6 +5614,19 @@ static void DKGlassSuppressNativeBackdropNonAnimated(AWENormalModeTabBar *bar) {
             @"模糊玻璃使用系统 Regular；清透玻璃显示更多背后细节；"
             @"「柔性粉雾」为视频同款纯净哑光雾白底色（#F5F2F6，非液态玻璃/非模糊玻璃，自动切换深色图标文字）；"
             @"「粉雾玻璃」为带视频同款樱粉微光与珍珠粉雾色系的透明液态玻璃，保留真实折射通透感。");
+    });
+
+    DKSettingsRegister(DKKeyGlassTabBarOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyGlassTabBarOpacity, @"悬浮玻璃底栏透明度",
+            @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) {
+                AWENormalModeTabBar *bar = gDouyinBar;
+                if (@available(iOS 26.0, *)) {
+                    if (!bar) return;
+                    gGlassStyle = UIUserInterfaceStyleUnspecified;
+                    DKGlassUpdate(bar);
+                }
+            });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
 
     DKSettingsRegister(DKKeyGlassTabBarSelectedInk, ^AWESettingItemModel *{

@@ -187,6 +187,21 @@ UIColor *DKGlassTintForStyle(UIUserInterfaceStyle style) {
     return [UIColor colorWithWhite:0.0 alpha:kDKGlassDarkTintAlpha];
 }
 
+UIColor *DKGlassOpacityTint(UIColor *baseTint, BOOL clear, UIUserInterfaceStyle style, CGFloat fraction) {
+    fraction = MIN(MAX(fraction, 0.0), 1.0);
+    if (fraction >= 0.999) return baseTint;
+    if (baseTint) {
+        CGFloat alpha = 1.0;
+        if (![baseTint getRed:NULL green:NULL blue:NULL alpha:&alpha]
+            && ![baseTint getWhite:NULL alpha:&alpha]) alpha = 1.0;
+        return [baseTint colorWithAlphaComponent:alpha * fraction];
+    }
+    // 无染色档（浅色 Clear / Regular）：合成中性染色，alpha 随百分比走，0% 只剩模糊与边缘。
+    CGFloat base = clear ? 0.16 : 0.30;
+    return [UIColor colorWithWhite:(style == UIUserInterfaceStyleDark ? 0.0 : 1.0)
+                             alpha:base * fraction];
+}
+
 #pragma mark - 玻璃上的文字
 
 // 黑系判据的两个阈值：抖音标题色 #161823 明度 0.137、饱和度 0.37；

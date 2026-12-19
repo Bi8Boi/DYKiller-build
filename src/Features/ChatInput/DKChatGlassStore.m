@@ -50,6 +50,7 @@ static char kDKChatGlassStoreKey;
 @property (nonatomic) CGFloat radius;
 @property (nonatomic) BOOL interactive;
 @property (nonatomic, strong) UIColor *tint;
+@property (nonatomic) CGFloat opacity;
 @property (nonatomic) BOOL clear;
 @property (nonatomic) UIUserInterfaceStyle style;
 @property (nonatomic) BOOL configured;
@@ -408,7 +409,10 @@ static BOOL DKChatGlassSitsAtBack(UIView *glass, UIView *carrier) {
             : [UICornerConfiguration configurationWithUniformRadius:fixed];
     }
     BOOL tintChanged = slot.tint != tint && ![slot.tint isEqual:tint];
-    if (!slot.configured || slot.clear != _clear || slot.style != _style || slot.interactive != interactive || tintChanged) {
+    CGFloat opacity = _opacityKey ? DKPrefFraction(_opacityKey, 100) : 1.0;
+    if (!slot.configured || slot.clear != _clear || slot.style != _style || slot.interactive != interactive || tintChanged
+        || slot.opacity != opacity) {
+        slot.opacity = opacity;
         slot.clear = _clear;
         slot.style = _style;
         slot.interactive = interactive;
@@ -416,7 +420,8 @@ static BOOL DKChatGlassSitsAtBack(UIView *glass, UIView *carrier) {
         glass.overrideUserInterfaceStyle = _clear ? UIUserInterfaceStyleUnspecified : _style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:_clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
         effect.interactive = interactive;
-        effect.tintColor = tint ?: (_clear ? DKGlassTintForStyle(_style) : nil);
+        effect.tintColor = DKGlassOpacityTint(tint ?: (_clear ? DKGlassTintForStyle(_style) : nil),
+                                              _clear, _style, opacity);
         if (_animateSlotChanges && !slot.configured) {
             [glass applyEffect:effect];
         } else {

@@ -18,6 +18,7 @@
 @property (nonatomic) CGFloat radius;
 @property (nonatomic) BOOL clear;
 @property (nonatomic) UIUserInterfaceStyle style;
+@property (nonatomic) CGFloat opacity;
 @end
 @implementation DKTipsGlassState
 @end
@@ -127,13 +128,15 @@ static void DKTipsGlassSync(UIView *host) API_AVAILABLE(ios(26.0)) {
         state.glass.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:
             [UICornerRadius fixedRadius:radius]];
     }
-    if (fresh || state.clear != clear || state.style != style) {
+    CGFloat opacity = DKPrefFraction(DKKeyTipsGlassOpacity, 100);
+    if (fresh || state.clear != clear || state.style != style || state.opacity != opacity) {
         state.clear = clear;
         state.style = style;
+        state.opacity = opacity;
         state.glass.overrideUserInterfaceStyle = clear ? UIUserInterfaceStyleUnspecified : style;
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
             clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-        if (clear) effect.tintColor = DKGlassTintForStyle(style);
+        effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style, opacity);
         effect.interactive = YES;
         state.glass.effect = effect;
     }
@@ -195,6 +198,10 @@ static void DKTipsGlassRefresh(void) {
             @"提示信息液态玻璃", ^{ DKTipsGlassRefresh(); });
         return DKSettingsWithInfo(item,
             @"收藏成功与取消收藏提示的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后画面细节。保留提示中的原生操作按钮。");
+    });
+    DKSettingsRegister(DKKeyTipsGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyTipsGlassOpacity, @"提示信息玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKTipsGlassRefresh(); });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
     });
     if (DKGlassOSAvailable()) {
         %init(DKTipsGlassHooks);

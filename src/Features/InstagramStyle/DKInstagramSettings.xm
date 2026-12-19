@@ -272,6 +272,15 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
         DKSettingsOnChange(item, ^{
             DKInstagramProfileRefresh();
         });
+
+    DKSettingsRegister(DKKeyInsProfileHideOtherAddFriendBtn, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyInsProfileHideOtherAddFriendBtn, @"隐藏他人主页右侧加好友按钮",
+            @"只隐藏他人主页「关注 / 发消息」右侧的方形推荐加好友按钮，双主按钮自动等宽铺满；不影响自己主页。默认关闭（显示）。");
+        DKSettingsOnChange(item, ^{
+            DKInstagramProfileRefresh();
+        });
+        return item;
+    });
         return item;
     });
 
@@ -295,6 +304,23 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
         return DKSettingsWithInfo(item,
             @"自定义主页点击顶部名字弹出的「公开资料」卡片外观：「原生」为实色圆角气泡卡片；"
             @"「液态玻璃」为 iOS 26+ 清透折射液态玻璃；「模糊玻璃」为柔和磨砂毛玻璃，无需重启点击即生效。");
+    });
+
+    DKSettingsRegister(DKKeyInsMoreMenuStyle, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeChoice(DKKeyInsMoreMenuStyle, @"更多菜单样式",
+                                                 @[ @"原生", @"液态玻璃", @"模糊玻璃" ]);
+        return DKSettingsWithInfo(item,
+            @"自定义主页「···」更多菜单卡片外观：「原生」为实色深色卡片；"
+            @"「液态玻璃」为 iOS 26+ 清透折射液态玻璃；「模糊玻璃」为柔和磨砂毛玻璃（默认），下次打开菜单生效。");
+    });
+
+    DKSettingsRegister(DKKeyInsCaptionTagColor, ^AWESettingItemModel *{
+        DKColorSample *sample = [DKColorSample new];
+        sample.text = @"#话题 @好友";
+        sample.alphaEditable = NO;
+        AWESettingItemModel *item = DKMakeColorPicker(DKKeyInsCaptionTagColor, @"文案标签颜色", sample);
+        return DKSettingsWithInfo(item,
+            @"设置播放页左下角文案中 #话题 与 @好友 标签的强调颜色，默认 DYins 浅蓝色 #4FA3FF；支持色谱或十六进制输入。");
     });
 
     DKSettingsRegister(DKKeyInsMessagesUI, ^AWESettingItemModel *{

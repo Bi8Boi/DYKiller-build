@@ -678,6 +678,9 @@ static NSString *const DKKeyInsProfileHideHeaderName   = @"DYKillerInsProfileHid
 static NSString *const DKKeyInsProfileHideAvatarPlus   = @"DYKillerInsProfileHideAvatarPlus";
 // Instagram风个人主页隐藏关注/发消息右侧推荐加好友按钮 (+👤)（正向存值，默认关闭）。
 static NSString *const DKKeyInsProfileHideAddFriendBtn = @"DYKillerInsProfileHideAddFriendBtn";
+static NSString *const DKKeyInsProfileHideOtherAddFriendBtn = @"DYKillerInsProfileHideOtherAddFriendBtn";
+static NSString *const DKKeyInsMoreMenuStyle = @"DYKillerInsMoreMenuStyle";
+static NSString *const DKKeyInsCaptionTagColor = @"DYKillerInsCaptionTagColorHex";
 // Instagram风作者主页未关注时「关注」按钮颜色（单选，整数）：0 原生（INS 蓝）/ 1 红色（抖音红 #FE2C55）。
 static NSString *const DKKeyInsProfileFollowBtnColor   = @"DYKillerInsProfileFollowBtnColor";
 static NSString *const DKKeyInsMessagesUI            = @"DYKillerInsDisableMessagesUI";
@@ -696,5 +699,22 @@ static NSString *const DKKeyLeftSwipeProfileDefaultWorks = @"DYKillerLeftSwipePr
 
 static NSString *const DKKeyDebugInspectorEnabled = @"DYKillerDebugInspectorEnabled";
 static NSString *const DKKeyDebugAudioProbeEnabled = @"DYKillerDebugAudioProbeEnabled";
+
+
+// 液态玻璃透明度 0–100，未写入按 100（现状）。
+static NSString *const DKKeyTopBarGlassOpacity    = @"DYKillerTopBarGlassOpacity";
+static NSString *const DKKeyGlassTabBarOpacity    = @"DYKillerGlassTabBarOpacity";
+static NSString *const DKKeyCommentGlassOpacity   = @"DYKillerCommentGlassOpacity";
+static NSString *const DKKeySharePanelGlassOpacity = @"DYKillerSharePanelGlassOpacity";
+static NSString *const DKKeyChatInputGlassOpacity = @"DYKillerChatInputGlassOpacity";
+static NSString *const DKKeyNoteDetailGlassOpacity = @"DYKillerNoteDetailGlassOpacity";
+static NSString *const DKKeyListenFeedGlassOpacity = @"DYKillerListenFeedGlassOpacity";
+static NSString *const DKKeyFeedMenuGlassOpacity  = @"DYKillerFeedMenuGlassOpacity";
+static NSString *const DKKeyInnerNotiGlassOpacity = @"DYKillerInnerNotiGlassOpacity";
+static NSString *const DKKeyTipsGlassOpacity      = @"DYKillerTipsGlassOpacity";
+static NSString *const DKKeyMediaSaveGlassOpacity = @"DYKillerMediaSaveGlassOpacity";
+// Instagram 主页更多菜单与资料弹窗（与 ins17 一致，可选透明度）。
+static NSString *const DKKeyInsMoreMenuOpacity = @"DYKillerInsMoreMenuOpacity";
+static NSString *const DKKeyInsProfileInfoPopoverOpacity = @"DYKillerInsProfileInfoPopoverOpacity";
 
 #endif /* DKKeys_h */

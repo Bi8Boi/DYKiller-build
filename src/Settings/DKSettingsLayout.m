@@ -342,6 +342,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyInsShowFollowButton, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsShowRelatedBar, @"ic_videosearch_outlined_20"),
                     DKRow(DKKeyInsCommentGrabber, @"ic_comment_outlined_20"),
+                    DKRow(DKKeyInsCaptionTagColor, @"ic_pensketch_outlined_20"),
                 ]),
                 DKSectionWithFooter(@"Instagram 全页风格（首页 / 消息 / 我的 / 点赞动效）", @"仅在上方选择「Instagram风」后生效，切回「原生」即刻无损恢复抖音原貌。", @[
                     DKRow(DKKeyInsDarkPalette, @"ic_magic_outlined_20"),
@@ -356,8 +357,10 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyInsProfileHideNoteBubble, @"ic_eyeslash_outlined_20"),
                     DKRow(DKKeyInsProfileHideHeaderName, @"ic_user_outlined_20"),
                     DKRow(DKKeyInsProfileHideAddFriendBtn, @"ic_userplus_outlined_20"),
+                    DKRow(DKKeyInsProfileHideOtherAddFriendBtn, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsProfileFollowBtnColor, @"ic_userplus_outlined_20"),
                     DKRow(DKKeyInsProfileInfoPopoverStyle, @"ic_rectangleportraitmagic_outlined_20"),
+                    DKRow(DKKeyInsMoreMenuStyle, @"ic_rectangleportraitmagic_outlined_20"),
                     DKRow(DKKeyInsLikeAnimation, @"ic_msgheart_outlined_20"),
                 ]),
                 DKSectionWithFooter(@"底部五栏导航", @"液态玻璃五栏纯图标导航（Home / Reels / Direct / 上下文搜索 / Profile），五个按钮均支持下方独立关闭并自动收窄胶囊。底栏首页按钮可自由选择默认 Instagram 首页或接入抖音原生同城/关注/好友/热点/经验/团购/直播；底栏无底色支持关闭、始终无底色与跟随系统三档切换。", @[
@@ -493,6 +496,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                                                          sections:@[
         DKSection(@"顶栏", @[
             DKRow(DKKeyTopBarGlass, @"ic_module_outlined_20"),
+            DKRow(DKKeyTopBarGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyTopBarSelectedStyle, @"ic_magic_outlined_20"),
             DKRow(DKKeyTopBarGlassHeight, @"ic_zoomout_outlined_20"),
             DKRow(DKKeyTopBarGlassLength, @"ic_zoomoutrectangle_outlined"),
@@ -501,6 +505,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"底栏", @[
             DKRow(DKKeyGlassTabBar, @"ic_module_outlined_20"),
+            DKRow(DKKeyGlassTabBarOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyGlassTabBarSelectedStyle, @"ic_magic_outlined_20"),
             DKRow(DKKeyGlassTabBarSelectedInk, @"ic_magic_outlined_20"),
             DKRow(DKKeyGlassTabBarCapsuleHeight, @"ic_zoomout_outlined_20"),
@@ -521,9 +526,11 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"评论区", @[
             DKRow(DKKeyCommentGlass, @"ic_comment_outlined_20"),
+            DKRow(DKKeyCommentGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"聊天页", @[
             DKRow(DKKeyChatInputGlass, @"ic_msg_outlined_20"),
+            DKRow(DKKeyChatInputGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKNotedPage(@"聊天页顶栏自定义", @"ic_rectangleportraitmagic_outlined_20", DKKeyChatTopCustomPage,
                         @"调整聊天页顶栏的模糊效果与头像信息排列，需先开启「聊天页液态玻璃」。", @[
                 DKSection(@"模糊", @[
@@ -542,9 +549,11 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"图文详情页", @[
             DKRow(DKKeyNoteDetailGlass, @"ic_image_outlined_20"),
+            DKRow(DKKeyNoteDetailGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"听抖音", @[
             DKRow(DKKeyListenFeedGlass, @"ic_playbackquaver_outlined"),
+            DKRow(DKKeyListenFeedGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"应用内通知", @[
             DKRow(DKKeyInnerNotiGlass, @"ic_msg_outlined_20"),
@@ -878,6 +887,15 @@ NSArray<NSString *> *DKSettingsLayoutRequires(NSString *key) {
             DKKeySiriaiHideLine:        @[ DKKeyGlassTabBarCollapse ],
             DKKeyAudioVizStyle:          @[ DKKeyAudioVizPosition ],
             DKKeyInnerNotiCorner:        @[ DKKeyInnerNotiGlass ],
+            DKKeyTopBarGlassOpacity: @[ DKKeyTopBarGlass ],
+            DKKeyGlassTabBarOpacity: @[ DKKeyGlassTabBar ],
+            DKKeyCommentGlassOpacity: @[ DKKeyCommentGlass ],
+            DKKeyChatInputGlassOpacity: @[ DKKeyChatInputGlass ],
+            DKKeyNoteDetailGlassOpacity: @[ DKKeyNoteDetailGlass ],
+            DKKeyListenFeedGlassOpacity: @[ DKKeyListenFeedGlass ],
+            DKKeyInnerNotiGlassOpacity: @[ DKKeyInnerNotiGlass ],
+            DKKeyTipsGlassOpacity: @[ DKKeyTipsGlass ],
+            DKKeyMediaSaveGlassOpacity: @[ DKKeyMediaSaveGlass ],
             DKKeyChatTopCustomPage:      @[ DKKeyChatInputGlass ],
             DKKeyChatTopBlur:            @[ DKKeyChatInputGlass ],
             DKKeyChatTopCenter:          @[ DKKeyChatInputGlass ],
@@ -936,6 +954,9 @@ NSArray<NSString *> *DKSettingsLayoutRequires(NSString *key) {
             DKKeyInsProfileHideNoteBubble: @[ DKKeyFeedStyleMode ],
             DKKeyInsProfileHideHeaderName: @[ DKKeyFeedStyleMode ],
             DKKeyInsProfileHideAddFriendBtn: @[ DKKeyFeedStyleMode ],
+            DKKeyInsProfileHideOtherAddFriendBtn: @[ DKKeyFeedStyleMode ],
+            DKKeyInsMoreMenuStyle: @[ DKKeyFeedStyleMode ],
+            DKKeyInsCaptionTagColor: @[ DKKeyFeedStyleMode ],
             DKKeyInsProfileFollowBtnColor: @[ DKKeyFeedStyleMode ],
             DKKeyInsProfileInfoPopoverStyle: @[ DKKeyFeedStyleMode ],
         };

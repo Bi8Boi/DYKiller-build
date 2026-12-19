@@ -301,7 +301,8 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
         if (@available(iOS 26.0, *)) {
             BOOL clear = self.materialKind == DKPromptMaterialClear;
             UIGlassEffect *effect = [UIGlassEffect effectWithStyle:clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
-            effect.tintColor = clear ? DKGlassTintForStyle(self.style) : nil;
+            effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(self.style) : nil, clear, self.style,
+                                                  DKPrefFraction(DKKeyMediaSaveGlassOpacity, 100));
             effect.interactive = YES;
             return effect;
         }

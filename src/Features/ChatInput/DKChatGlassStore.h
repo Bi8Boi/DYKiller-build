@@ -35,6 +35,9 @@ API_AVAILABLE(ios(26.0))
 + (void)removeStoreForOwner:(id)owner;
 
 /// 处于 begin / end 之间；本模块写视图引发的宿主回调据此跳过重入。
+/// 透明度偏好 key（0–100，未写入按 100）；begin 前设置，材质 tint alpha 随之。
+@property (nonatomic, copy) NSString *opacityKey;
+
 @property (nonatomic, readonly) BOOL syncing;
 
 /// 开始一轮声明，材质两档与深浅色对本轮所有玻璃生效。

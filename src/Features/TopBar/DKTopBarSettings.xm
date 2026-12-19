@@ -33,6 +33,10 @@ static AWESettingItemModel *DKTopBarGlassSizeItem(NSString *key, NSString *title
             @"可选模糊玻璃、清透玻璃、视频同款「柔性粉雾」（非液态/非模糊玻璃，#F5F2F6 哑光雾白并自动适配深色文字图标），"
             @"以及「粉雾玻璃」（透明液态玻璃 + 视频同款樱粉微光与珍珠粉雾底色）。");
     });
+    DKSettingsRegister(DKKeyTopBarGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakePercentSlider(DKKeyTopBarGlassOpacity, @"顶栏玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) { DKTopBarGlassRefresh(); });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
+    });
     DKSettingsRegister(DKKeyTopBarSelectedStyle, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeyTopBarSelectedStyle, @"顶栏选中色",
                                                  @[ @"默认", @"柔粉微光" ]);

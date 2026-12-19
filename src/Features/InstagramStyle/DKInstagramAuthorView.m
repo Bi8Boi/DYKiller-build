@@ -16,6 +16,42 @@
 #import <objc/message.h>
 #import <math.h>
 
+// 文案中 #话题 / @提及 的强调色（默认 DYins 浅蓝 #1B84C1 / 亮版 #4FA3FF，可由设置读取；未设置时使用浅蓝）
+static UIColor *DKInsCaptionTagColor(void) {
+    NSString *hex = [[NSUserDefaults standardUserDefaults] stringForKey:@"DYKillerInsCaptionTagColorHex"];
+    if (hex.length == 0) hex = @"#4FA3FF";
+    hex = [hex stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    hex = [hex stringByReplacingOccurrencesOfString:@"#" withString:@""];
+    if (hex.length == 8) hex = [hex substringFromIndex:2]; // #AARRGGBB -> RRGGBB
+    if (hex.length == 3) {
+        unichar c0 = [hex characterAtIndex:0], c1 = [hex characterAtIndex:1], c2 = [hex characterAtIndex:2];
+        hex = [NSString stringWithFormat:@"%C%C%C%C%C%C", c0, c0, c1, c1, c2, c2];
+    }
+    unsigned int rgb = 0;
+    if (hex.length != 6) return [UIColor colorWithRed:0.31 green:0.64 blue:1.0 alpha:1.0];
+    NSScanner *sc = [NSScanner scannerWithString:hex];
+    if (![sc scanHexInt:&rgb]) return [UIColor colorWithRed:0.31 green:0.64 blue:1.0 alpha:1.0];
+    return [UIColor colorWithRed:((rgb >> 16) & 0xFF) / 255.0
+                           green:((rgb >> 8) & 0xFF) / 255.0
+                            blue:(rgb & 0xFF) / 255.0
+                           alpha:1.0];
+}
+
+static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *font, UIColor *baseColor, UIColor *tagColor) {
+    if (text.length == 0) return [[NSAttributedString alloc] initWithString:@"" attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
+    NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:text attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
+    NSError *err = nil;
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"#\\S+|@\\S+" options:0 error:&err];
+    if (re && tagColor) {
+        [re enumerateMatchesInString:text options:0 range:NSMakeRange(0, text.length) usingBlock:^(NSTextCheckingResult *m, __unused NSMatchingFlags flags, __unused BOOL *stop) {
+            if (m.range.location != NSNotFound) {
+                [attr addAttribute:NSForegroundColorAttributeName value:tagColor range:m.range];
+            }
+        }];
+    }
+    return attr;
+}
+
 static const CGFloat kDKInsAvatarSize = 34.0;
 static const CGFloat kDKInsRowGap = 7.0;
 
@@ -449,6 +485,7 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
     _musicNoteLayer.fillColor = whiteHDR.CGColor;
     _captionLabel.textColor = captionHDR;
     _captionDotsLabel.textColor = dotsHDR;
+    [self dk_applyCaptionAttributedText];
     [_followButton setTitleColor:whiteHDR forState:UIControlStateNormal];
 }
 
@@ -793,6 +830,16 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
     _captionDotsWidth = suffixW;
 }
 
+- (void)dk_applyCaptionAttributedText {
+    UIColor *base = _captionLabel.textColor ?: [UIColor colorWithWhite:1.0 alpha:0.95];
+    UIColor *tag = DKInsCaptionTagColor();
+    if (_expanded) {
+        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionText, _captionLabel.font, base, tag);
+    } else {
+        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionLabel.text ?: @"", _captionLabel.font, base, tag);
+    }
+}
+
 - (CGFloat)dk_expandedCaptionHeightForWidth:(CGFloat)width {
     if (_captionText.length == 0 || width <= 16.0) return 0.0;
     CGRect r = [_captionText boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
@@ -912,6 +959,7 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
             _captionLabel.numberOfLines = 0;
             _captionLabel.text = _captionText;
             _captionLabel.frame = _captionButton.bounds;
+            [self dk_applyCaptionAttributedText];
             _captionDotsLabel.hidden = YES;
             _captionDotsLabel.frame = CGRectZero;
         } else {
@@ -928,6 +976,7 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
                 _captionLabel.frame = _captionButton.bounds;
                 _captionDotsLabel.frame = CGRectZero;
             }
+            [self dk_applyCaptionAttributedText];
         }
     }
 }

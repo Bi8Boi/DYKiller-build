@@ -176,9 +176,9 @@ static void DKPlaybackGlassSync(UIView *host, CGRect frame, BOOL enabled, BOOL i
             state.glass.clipsToBounds = material == 2;
             if (material == 1) {
                 UIGlassEffect *liquid = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
-                liquid.tintColor = (style == UIUserInterfaceStyleDark)
-                    ? DKGlassTintForStyle(UIUserInterfaceStyleDark)
-                    : nil;
+                liquid.tintColor = DKGlassOpacityTint((style == UIUserInterfaceStyleDark)
+                    ? DKGlassTintForStyle(UIUserInterfaceStyleDark) : nil,
+                    YES, style, DKPrefFraction(DKKeyGlassTabBarOpacity, 100));
                 liquid.interactive = interactive;
                 state.glass.effect = liquid;
             } else if (material == 2) {

@@ -80,6 +80,7 @@ static void DKChatEmojiTabSync(UICollectionViewCell *cell) {
             return;
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:cell create:YES];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         if (store.syncing) return;
         UIUserInterfaceStyle style = DKChatInputStyle(input);
         UIView *content = cell.contentView;
@@ -123,6 +124,7 @@ static void DKChatEmojiSearchSync(UIView *box) {
             return;
         }
         DKChatGlassStore *store = [DKChatGlassStore storeForOwner:box create:YES];
+        store.opacityKey = DKKeyChatInputGlassOpacity;
         if (store.syncing) return;
         [store beginWithClear:DKPrefBool(DKKeyChatInputGlassClear) style:DKChatInputStyle(input)];
         for (UIView *entry in entries) {
