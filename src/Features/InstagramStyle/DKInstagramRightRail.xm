@@ -16,6 +16,7 @@
 #import "DKInstagramMoreSheetView.h"
 #import "DKInstagramRuntimeBridge.h"
 #import "DKInteractionAppearance.h"
+#import "DKProgressOffset.h"
 #import "DKUtils.h"
 #import "DKKeys.h"
 #import "DKVideoFeedTable.h"
@@ -32,8 +33,25 @@ static char kDKInsRepostRowKey;
 static char kDKInsMoreRowKey;
 static char kDKInsRightSyncingKey;
 static char kDKInsRightHiddenByUsKey;
+static char kDKInsRightResyncPendingKey;
 
 static NSHashTable<AWEElementStackView *> *gInsRightStacks;
+
+static void DKInsScheduleRightRailResync(UIViewController *vc) {
+    if (!vc || objc_getAssociatedObject(vc, &kDKInsRightResyncPendingKey)) return;
+    objc_setAssociatedObject(vc, &kDKInsRightResyncPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIViewController *weakVC = vc;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        UIViewController *strongVC = weakVC;
+        if (!strongVC) return;
+        objc_setAssociatedObject(strongVC, &kDKInsRightResyncPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        DKProgressOffsetRequestPageResync(strongVC);
+        // 行插入/移除后的 UIStackView 布局可能延后一帧，再落定一次最终几何。
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+            if (strongVC.isViewLoaded && strongVC.view.window) DKProgressOffsetRequestPageResync(strongVC);
+        });
+    });
+}
 
 #pragma mark - Repost 行视图（与原生 AWEFeedVideoButton 像素级对齐）
 
@@ -423,20 +441,25 @@ static DKInsRightRowRole DKInsRoleForRightRow(UIView *row) {
     return DKInsRightRowOther;
 }
 
-static void DKInsApplyNativeRightRowVisible(UIView *row, BOOL visible) {
-    if (!row) return;
+static BOOL DKInsApplyNativeRightRowVisible(UIView *row, BOOL visible) {
+    if (!row) return NO;
     BOOL hiddenByUs = [objc_getAssociatedObject(row, &kDKInsRightHiddenByUsKey) boolValue];
     if (!visible) {
+        BOOL changed = NO;
         if (!hiddenByUs) {
             objc_setAssociatedObject(row, &kDKInsRightHiddenByUsKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            changed = YES;
         }
-        if (!row.isHidden) row.hidden = YES;
-        DKAdjustSetSmartCollapsed(row, YES);
+        if (!row.isHidden) { row.hidden = YES; changed = YES; }
+        if (!DKAdjustIsSmartCollapsed(row)) { DKAdjustSetSmartCollapsed(row, YES); changed = YES; }
+        return changed;
     } else if (hiddenByUs) {
         objc_setAssociatedObject(row, &kDKInsRightHiddenByUsKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         DKAdjustSetSmartCollapsed(row, NO);
         if (row.isHidden) row.hidden = NO;
+        return YES;
     }
+    return NO;
 }
 
 static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
@@ -463,6 +486,7 @@ static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
     BOOL active = DKInstagramRightIconsActive();
     DKInsRepostRowView *repostRow = objc_getAssociatedObject(stack, &kDKInsRepostRowKey);
     DKInsMoreRowView *moreRow = objc_getAssociatedObject(stack, &kDKInsMoreRowKey);
+    BOOL mutated = NO;
 
     if (active) {
         // 首次接管记下抖音原生行顺序，供切回「原生」时瞬时精确复原。
@@ -483,14 +507,15 @@ static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
             if (shareIdx != NSNotFound && favIdx != NSNotFound && shareIdx > favIdx) {
                 [stack removeArrangedSubview:shareRow];
                 [stack insertArrangedSubview:shareRow atIndex:favIdx];
+                mutated = YES;
             }
         }
 
         // 2. 应用四个原生键独立显隐开关（Like / Comment / Share / Favorite）
-        DKInsApplyNativeRightRowVisible(likeRow, DKInstagramShowsRightLike());
-        DKInsApplyNativeRightRowVisible(commentRow, DKInstagramShowsRightComment());
-        DKInsApplyNativeRightRowVisible(shareRow, DKInstagramShowsRightShare());
-        DKInsApplyNativeRightRowVisible(favoriteRow, DKInstagramShowsRightFavorite());
+        if (DKInsApplyNativeRightRowVisible(likeRow, DKInstagramShowsRightLike())) mutated = YES;
+        if (DKInsApplyNativeRightRowVisible(commentRow, DKInstagramShowsRightComment())) mutated = YES;
+        if (DKInsApplyNativeRightRowVisible(shareRow, DKInstagramShowsRightShare())) mutated = YES;
+        if (DKInsApplyNativeRightRowVisible(favoriteRow, DKInstagramShowsRightFavorite())) mutated = YES;
 
         // 3. 在 Comment 之后、Share 之前按开关挂载真实 Repost（推荐给朋友）行
         BOOL showRepost = DKInstagramShowsRightRepost();
@@ -504,19 +529,24 @@ static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
             NSUInteger targetIdx = (commentIdx != NSNotFound) ? (commentIdx + 1) : stack.arrangedSubviews.count;
             if (curRepostIdx == NSNotFound) {
                 [stack insertArrangedSubview:repostRow atIndex:MIN(targetIdx, stack.arrangedSubviews.count)];
+                mutated = YES;
             } else if (curRepostIdx != targetIdx && curRepostIdx + 1 != targetIdx) {
                 [stack removeArrangedSubview:repostRow];
                 NSUInteger cIdx2 = [stack.arrangedSubviews indexOfObjectIdenticalTo:commentRow];
                 NSUInteger ins = (cIdx2 != NSNotFound) ? (cIdx2 + 1) : stack.arrangedSubviews.count;
                 [stack insertArrangedSubview:repostRow atIndex:MIN(ins, stack.arrangedSubviews.count)];
+                mutated = YES;
             }
             repostRow.hidden = NO;
             [repostRow syncWithInteractionVC:vc animated:NO];
         } else if (repostRow) {
+            DKAdjustSetDockTranslation(repostRow, 0);
+            DKAdjustTransform(repostRow, CGAffineTransformIdentity);
             [stack removeArrangedSubview:repostRow];
             [repostRow removeFromSuperview];
             objc_setAssociatedObject(stack, &kDKInsRepostRowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             repostRow = nil;
+            mutated = YES;
         }
 
         // 4. 在 Favorite（Save）下方按开关挂载第六键 More（=）行
@@ -534,45 +564,57 @@ static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
             NSUInteger targetIdx = (anchorIdx != NSNotFound) ? (anchorIdx + 1) : stack.arrangedSubviews.count;
             if (curMoreIdx == NSNotFound) {
                 [stack insertArrangedSubview:moreRow atIndex:MIN(targetIdx, stack.arrangedSubviews.count)];
+                mutated = YES;
             } else if (curMoreIdx != targetIdx && curMoreIdx + 1 != targetIdx) {
                 [stack removeArrangedSubview:moreRow];
                 NSUInteger aIdx2 = [stack.arrangedSubviews indexOfObjectIdenticalTo:anchorBeforeMore];
                 NSUInteger ins = (aIdx2 != NSNotFound) ? (aIdx2 + 1) : stack.arrangedSubviews.count;
                 [stack insertArrangedSubview:moreRow atIndex:MIN(ins, stack.arrangedSubviews.count)];
+                mutated = YES;
             }
             moreRow.hidden = NO;
         } else if (moreRow) {
+            DKAdjustSetDockTranslation(moreRow, 0);
+            DKAdjustTransform(moreRow, CGAffineTransformIdentity);
             [stack removeArrangedSubview:moreRow];
             [moreRow removeFromSuperview];
             objc_setAssociatedObject(stack, &kDKInsMoreRowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             moreRow = nil;
+            mutated = YES;
         }
     } else {
         // 关闭 Instagram风 时彻底拆掉 Repost / More 行、还原被单独隐藏的原生键并无损复原抖音原生顺序
         if (repostRow) {
+            DKAdjustSetDockTranslation(repostRow, 0);
+            DKAdjustTransform(repostRow, CGAffineTransformIdentity);
             [stack removeArrangedSubview:repostRow];
             [repostRow removeFromSuperview];
             objc_setAssociatedObject(stack, &kDKInsRepostRowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            mutated = YES;
         }
         if (moreRow) {
+            DKAdjustSetDockTranslation(moreRow, 0);
+            DKAdjustTransform(moreRow, CGAffineTransformIdentity);
             [stack removeArrangedSubview:moreRow];
             [moreRow removeFromSuperview];
             objc_setAssociatedObject(stack, &kDKInsMoreRowKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            mutated = YES;
         }
         for (UIView *r in stack.arrangedSubviews) {
-            DKInsApplyNativeRightRowVisible(r, YES);
+            if (DKInsApplyNativeRightRowVisible(r, YES)) mutated = YES;
         }
         NSArray<UIView *> *orig = objc_getAssociatedObject(stack, &kDKInsRightOrigOrderKey);
         if (orig.count > 0) {
             objc_setAssociatedObject(stack, &kDKInsRightOrigOrderKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             NSUInteger cursor = 0;
             for (UIView *r in orig) {
-                DKInsApplyNativeRightRowVisible(r, YES);
+                if (DKInsApplyNativeRightRowVisible(r, YES)) mutated = YES;
                 if (r.superview == stack && [stack.arrangedSubviews containsObject:r]) {
                     NSUInteger cur = [stack.arrangedSubviews indexOfObjectIdenticalTo:r];
                     if (cur != cursor && cursor < stack.arrangedSubviews.count) {
                         [stack removeArrangedSubview:r];
                         [stack insertArrangedSubview:r atIndex:MIN(cursor, stack.arrangedSubviews.count)];
+                        mutated = YES;
                     }
                     cursor++;
                 }
@@ -580,6 +622,7 @@ static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
         }
     }
 
+    if (mutated) DKInsScheduleRightRailResync(vc);
     objc_setAssociatedObject(stack, &kDKInsRightSyncingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 

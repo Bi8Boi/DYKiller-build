@@ -8,6 +8,10 @@
 // outside the Dock's top touch margin and eliminating excessive caption-to-dock gaps.
 static const double DKProgressDockGap = 5.0;
 
+// Instagram 播放页参考布局：左下作者/文案与右侧互动栏的底边距进度条线顶保持
+// 固定留白，不随图片/视频切换或底部 Dock 运动漂移。
+static const double DKProgressDockInsCaptionGap = 20.5;
+
 // Balanced breathing room above and below the video progress track on detail pages
 // (AWEAwemeDetailTableViewController) sitting above the bottom comment input bar.
 static const double DKDetailProgressGap = 8.0;

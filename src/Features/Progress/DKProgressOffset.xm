@@ -59,10 +59,18 @@ static char kDKStoryDockOwnerKey;
 static char kDKProgressTrackReadyKey;
 static char kDKProgressDetailCachedAnchorKey;
 static BOOL gDKProgressDockRefreshing;
+static BOOL gDKProgressDockLayoutPending;
+static void DKProgressOffsetScheduleDockRefresh(void);
 
 struct DKProgressDockLayoutScope {
     DKProgressDockLayoutScope() { gDKProgressDockRefreshing = YES; }
-    ~DKProgressDockLayoutScope() { gDKProgressDockRefreshing = NO; }
+    ~DKProgressDockLayoutScope() {
+        gDKProgressDockRefreshing = NO;
+        if (gDKProgressDockLayoutPending) {
+            gDKProgressDockLayoutPending = NO;
+            DKProgressOffsetScheduleDockRefresh();
+        }
+    }
 };
 static BOOL gDKProgressDockRefreshScheduled;
 static CFRunLoopObserverRef gDKProgressIdlePrewarmObserver;
@@ -159,6 +167,9 @@ static CGFloat DKProgressOffsetResolveRightBottomLimitCached(AWEPlayInteractionV
 @property (nonatomic, copy) NSString *storyWorkID;
 @property (nonatomic) CGRect storyLine;
 @property (nonatomic) CGFloat storyLayoutTop;
+@property (nonatomic) CGFloat storyLineHeight;
+@property (nonatomic) CGFloat storyNativeBottom;
+@property (nonatomic) BOOL storyNativeBottomValid;
 @property (nonatomic) BOOL usesStory;
 @property (nonatomic, strong) NSHashTable<UIView *> *tracks;
 @property (nonatomic, weak) UIView *relatedStack;
@@ -465,7 +476,10 @@ static void DKProgressOffsetClearDock(DKProgressDockRecord *record, UIView *root
     if (record.leftStack.superview == root) DKAdjustSetDockTranslation(record.leftStack, 0.0);
     if (record.rightStack.superview == root) DKAdjustSetDockTranslation(record.rightStack, 0.0);
     if (record.relatedStack.superview == root) DKAdjustSetDockTranslation(record.relatedStack, 0.0);
-    if (record.storyIndicator.superview == root) DKAdjustSetDockTranslation(record.storyIndicator, 0);
+    if (record.storyIndicator.superview == root) {
+        DKAdjustForceDockTranslationWithAppearance(record.storyIndicator,
+            CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)), 0);
+    }
     if (record.progressContainer.superview == root) DKProgressDockRestoreTrack(record.progressContainer);
     record.trackingProgressGesture = NO;
     record.progressContainer = nil;
@@ -524,6 +538,37 @@ static BOOL DKProgressDockPageExpectsVideoTrack(AWEPlayInteractionViewController
     } @catch (__unused NSException *e) {
         return NO;
     }
+}
+
+static BOOL DKProgressPageIsImagePost(AWEPlayInteractionViewController *page) {
+    if (![page respondsToSelector:@selector(model)]) return NO;
+    id model = [(id<DKProgressDockPageModel>)page model];
+    if (!model) return NO;
+    @try {
+        id awemeType = [model valueForKey:@"awemeType"];
+        return [awemeType respondsToSelector:@selector(integerValue)] && [awemeType integerValue] == 68;
+    } @catch (__unused NSException *e) {
+        return NO;
+    }
+}
+
+static BOOL DKProgressInsCaptionGapActive(void) {
+    return DKInstagramAuthorOverlayActive() && DKInstagramStyleEnabled();
+}
+
+static CGFloat DKProgressDockCaptionGap(void) {
+    return DKProgressInsCaptionGapActive() ? DKProgressDockInsCaptionGap : DKProgressDockGap;
+}
+
+// 图片进度指示器的原生底边必须直接取未变换的布局 frame，
+// 不能从当前 transform 反推：宿主或动画一旦改写 transform，反推会把旧位移再次叠加，形成累计上飘。
+static CGFloat DKStoryIndicatorNativeBottomInRoot(AWEStoryProgressContainerView *story, CGRect line) {
+    if (!story || !story.superview || CGRectIsEmpty(line)) return NAN;
+    CGRect layout = DKAdjustLayoutFrame(story);
+    if (CGRectIsEmpty(layout)) return NAN;
+    CGFloat bottomInBounds = CGRectGetMaxY(line) - CGRectGetMinY(story.bounds);
+    CGFloat bottom = CGRectGetMinY(layout) + bottomInBounds;
+    return isfinite(bottom) ? bottom : NAN;
 }
 
 static void DKProgressDockSample(DKProgressDockRecord *record) {
@@ -711,12 +756,17 @@ static void DKProgressPlacePreloadedText(DKProgressDockRecord *record, CGFloat d
     BOOL story = record.storyIndicator && record.storyIndicator.superview == page.viewIfLoaded
         && [record.storyWorkID isEqualToString:record.itemID] && !CGRectIsEmpty(record.storyLine)
         && !record.storyIndicator.hidden;
-    CGFloat height = story ? CGRectGetHeight(record.storyLine) : 0;
+    if (!story && record.usesStory && record.storyNativeBottomValid && record.storyLineHeight > 0.5
+        && record.storyIndicator && record.storyIndicator.superview == page.viewIfLoaded
+        && (!record.itemID.length || !record.storyWorkID.length || [record.storyWorkID isEqualToString:record.itemID])) {
+        story = YES;
+    }
+    CGFloat height = story ? (record.storyLineHeight > 0.5 ? record.storyLineHeight : CGRectGetHeight(record.storyLine)) : 0;
     if (!story && DKProgressDockPageExpectsVideoTrack(page, NO)) {
         height = record.progressHeight > 0 && !record.usesStory ? record.progressHeight : gDKLastKnownVideoTrackHeight;
     }
     CGFloat target = dockTop - DKProgressDockGap;
-    if (height > 0) target -= height + DKProgressDockGap;
+    if (height > 0) target -= height + DKProgressDockCaptionGap();
     CGFloat reserve = !story && height > 0 ? DKProgressTimeLift(record.leftStack ?: record.rightStack) : 0;
     DKProgressApplyMeasuredText(record, dockTop, target, reserve);
     if (DKInstagramAuthorOverlayActive()) DKInstagramAuthorSyncLayoutForPageWithDockTop(page, dockTop);
@@ -1100,7 +1150,10 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
     NSString *itemID = DKProgressDockItemID(page);
     AWEStoryProgressContainerView *story = record.storyIndicator;
     // 首帧入屏时若图片指示器已挂载但尚未触发自身 layoutSubviews，主动扫描绑定，避免首帧漏留 15pt 后再跳动。
-    if (!story || story.superview != root) {
+    // 记录指向隐藏/零尺寸容器（复用旧作品）时也重新扫描当前可见实例，避免拿着旧进度条算位移。
+    BOOL storyStale = story && (story.superview != root
+        || story.hidden || DKAdjustLayoutAlpha(story) <= 0.01 || CGRectIsEmpty(story.bounds));
+    if (!story || storyStale) {
         Class storyCls = NSClassFromString(@"AWEStoryProgressContainerView");
         if (storyCls) {
             for (UIView *sub in root.subviews) {
@@ -1109,10 +1162,16 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
                 UICollectionView *discoveredCollection = nil;
                 CGRect discoveredLine = DKStoryIndicatorLine((AWEStoryProgressContainerView *)sub, nil, &discoveredCollection);
                 if (!CGRectIsEmpty(discoveredLine)) {
+                    if (record.storyIndicator && record.storyIndicator != (id)sub
+                        && record.storyIndicator.superview == root) {
+                        DKAdjustForceDockTranslationWithAppearance(record.storyIndicator, CGAffineTransformIdentity, 0);
+                    }
                     story = (AWEStoryProgressContainerView *)sub;
                     record.storyIndicator = story;
                     record.storyCollection = discoveredCollection;
                     record.storyLine = discoveredLine;
+                    record.storyLineHeight = CGRectGetHeight(discoveredLine);
+                    record.storyNativeBottomValid = NO;
                     record.storyWorkID = itemID;
                     record.storyLayoutTop = CGRectGetMinY(DKAdjustLayoutFrame(sub));
                     objc_setAssociatedObject(sub, &kDKStoryDockOwnerKey, record, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1122,13 +1181,36 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
         }
     }
     BOOL newRailWork = record.storyWorkID.length && itemID.length && ![record.storyWorkID isEqual:itemID];
+    if (newRailWork) {
+        record.storyNativeBottomValid = NO;
+        record.storyLineHeight = 0.0;
+    }
     if (record.storyCollection && story.superview == root && !story.hidden && DKAdjustLayoutAlpha(story) > 0.01
         && (newRailWork || CGRectIsEmpty(record.storyLine)) && !CGRectIsEmpty(story.bounds)) {
         record.storyLine = DKStoryIndicatorLine(story, nil, NULL);
         record.storyWorkID = CGRectIsEmpty(record.storyLine) ? nil : itemID;
+        if (!CGRectIsEmpty(record.storyLine)) record.storyLineHeight = CGRectGetHeight(record.storyLine);
     }
-    BOOL hasStory = story && story.superview == root && !story.hidden && DKAdjustLayoutAlpha(story) > 0.01
+    BOOL storyVisible = story && story.superview == root && !story.hidden && DKAdjustLayoutAlpha(story) > 0.01
         && !CGRectIsEmpty(story.bounds) && !CGRectIsEmpty(record.storyLine);
+    if (storyVisible) {
+        record.storyLineHeight = CGRectGetHeight(record.storyLine);
+        CGFloat measuredNativeBottom = DKStoryIndicatorNativeBottomInRoot(story, record.storyLine);
+        CGFloat rootHeightForStory = CGRectGetHeight(root.bounds);
+        if (isfinite(measuredNativeBottom) && measuredNativeBottom > rootHeightForStory * 0.45
+            && measuredNativeBottom <= rootHeightForStory + 80.0) {
+            record.storyNativeBottom = measuredNativeBottom;
+            record.storyNativeBottomValid = YES;
+        }
+    }
+    // 图片作品（awemeType == 68）的进度条是分段指示器。换图/翻页瞬间宿主会短暂隐藏或重建
+    // collection，若此时回落到视频轨道分支，右侧栏与文案会先落低再跳回。只要分段条仍在当前页且作品未变，
+    // 就沿用最近一次有效轨道高度与原生底边，保持同一套几何。
+    BOOL imagePost = DKProgressPageIsImagePost(page);
+    BOOL storyOwnerMatches = (!record.storyWorkID.length || !itemID.length || [record.storyWorkID isEqualToString:itemID]);
+    BOOL storySticky = !storyVisible && imagePost && story && story.superview == root
+        && storyOwnerMatches && record.storyNativeBottomValid && record.storyLineHeight > 0.5;
+    BOOL hasStory = storyVisible || storySticky;
     // 同理，首帧入屏时若进度条容器已挂载但尚未走完布局回调，主动登记以提前预留轨道高度，避免首帧文案先落低再上跳 14pt。
     if (!hasStory) {
         if (!record.tracks) record.tracks = [NSHashTable weakObjectsHashTable];
@@ -1149,7 +1231,10 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
         }
     }
     UIView *container = hasStory ? nil : DKProgressDockActiveTrack(root, record.tracks, &track, &applied, &mountedHeight);
-    if (!hasStory && story.superview == root) DKAdjustSetDockTranslation(story, 0);
+    if (!hasStory && story.superview == root) {
+        DKAdjustForceDockTranslationWithAppearance(story,
+            CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)), 0);
+    }
     // 原生拖动进度时锁定轨道和上方文字，结束回调按 Dock 的当前帧对齐。
     UIView *activeContainer = container ?: record.progressContainer;
     if (DKProgressDockGestureActive(hasStory ? story : DKProgressOffsetSliderIn(activeContainer), root, page)) {
@@ -1217,6 +1302,8 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
             record.progressHeight = 0;
             record.hasNativeTrackBottom = NO;
             record.anchoredTrackContainer = nil;
+            record.storyNativeBottomValid = NO;
+            record.storyLineHeight = 0.0;
         }
         if (itemID.length) record.itemID = itemID;
         else if (itemChanged) record.itemID = nil;
@@ -1254,6 +1341,17 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
         CGFloat rawUpper = [record.text contentBottomBeforeLeftLift:appliedLeftLift
             rightLift:appliedRightLift relatedLift:appliedRelatedLift];
         CGFloat rawRight = [record.text rightContentBottomBeforeRightLift:appliedRightLift];
+        // 文字尚未排好（如离屏复用/首帧空行）时不能用 NaN 当有效基准：否则上方三栏永远不会上移，
+        // 而进度条却已按 Dock 抬起，形成“进度条与右栏分离”的漂移。此处用未平移的可见光学底边兜底，
+        // 并立即排队下一轮精确测量。
+        BOOL missingUpper = !isfinite(rawUpper);
+        BOOL missingRight = right && !isfinite(rawRight);
+        if (missingUpper) {
+            CGFloat leftBottom = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, left);
+            CGFloat rightBottom = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, right);
+            rawUpper = isfinite(leftBottom) ? leftBottom : rightBottom;
+        }
+        if (missingRight) rawRight = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, right);
         BOOL primaryOverhang = DKProgressDockStackOverhangsRoot(primaryMaxY, rootH) != 0;
         BOOL relatedOverhang = hasRelatedVisible && (DKProgressDockRelatedOverhangsRoot(relatedMaxY, rootH) != 0);
         CGFloat overhangRefY = primaryOverhang ? primaryMaxY : relatedMaxY;
@@ -1288,6 +1386,12 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
             record.prewarmed = NO;
             record.dirtyLanes = DKFeedDockLaneNone;
             record.needsTextMeasurement = NO;
+            if (missingUpper || missingRight) {
+                record.hasMeasuredGeometry = NO;
+                record.needsTextMeasurement = YES;
+                record.dirtyLanes = DKFeedDockLaneAll;
+                record.deferredDockSync = !motionBusy;
+            }
         }
     }
     record.relatedStack = related;
@@ -1307,9 +1411,14 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
         // 新视频 Cell 首帧入屏尚未进入进度条 Stable 态时，预先按已知轨道高度留位，消除起播后二次上下跳动。
         effectiveTrackHeight = gDKLastKnownVideoTrackHeight;
     }
+    if (!hasStory && effectiveTrackHeight <= 0.0 && imagePost) {
+        // 图片作品始终按分段线名义高度预留，分段条尚未绑定/重建的瞬间也不落低。
+        effectiveTrackHeight = 3.0;
+    }
     record.progressHeight = effectiveTrackHeight;
+    CGFloat captionGap = DKProgressDockCaptionGap();
     CGFloat target = dockTop - DKProgressDockGap;
-    if (record.progressHeight > 0) target -= record.progressHeight + DKProgressDockGap;
+    if (record.progressHeight > 0) target -= record.progressHeight + captionGap;
     if (hasStory) {
         if (record.progressContainer.superview == root) DKProgressDockRestoreTrack(record.progressContainer);
         record.progressContainer = nil;
@@ -1317,15 +1426,30 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
         record.hasNativeTrackBottom = NO;
         // The native photo strip is 23 pt tall for touches; only the track
         // inside it (3 pt on the captured device) sets visual clearance.
-        CGRect visibleLine = [story convertRect:record.storyLine toView:root];
         CGFloat manual = DKAdjustValue(DKKeyStoryIndicatorOffset);
-        CGFloat nativeBottom = CGRectGetMaxY(visibleLine) - DKAdjustDockTranslation(story) + manual;
-        DKProgressDockGeometry geometry = DKProgressDockSolve(nativeBottom, visibleLine.size.height,
-            dockTop, upper, manual, 0);
-        if (geometry.valid) {
-            record.progressHeight = visibleLine.size.height;
-            target = geometry.progressTop + manual - DKProgressDockGap;
-            DKAdjustSetDockTranslation(story, -geometry.automaticProgressLift);
+        CGFloat lineHeight = 0.0;
+        CGFloat nativeBottom = NAN;
+        if (storyVisible && !CGRectIsEmpty(record.storyLine)) {
+            lineHeight = CGRectGetHeight(record.storyLine);
+            nativeBottom = DKStoryIndicatorNativeBottomInRoot(story, record.storyLine);
+        } else if (record.storyNativeBottomValid && record.storyLineHeight > 0.5) {
+            // 图片作品换图/重建期间沿用同一作品最近一次实测的轨道与原生底边。
+            lineHeight = record.storyLineHeight;
+            nativeBottom = record.storyNativeBottom;
+        }
+        if (lineHeight > 0.5 && isfinite(nativeBottom)) {
+            record.storyNativeBottom = nativeBottom;
+            record.storyNativeBottomValid = YES;
+            DKProgressDockGeometry geometry = DKProgressDockSolve(nativeBottom, lineHeight,
+                dockTop, upper, manual, 0);
+            if (geometry.valid) {
+                record.progressHeight = lineHeight;
+                target = geometry.progressTop + manual - captionGap;
+                // 以未变换原生底边解出的绝对位移覆盖写入（外观仅含手动偏移），
+                // 宿主改写 transform 或复用旧位移都不会累计叠加。
+                DKAdjustForceDockTranslationWithAppearance(story,
+                    CGAffineTransformMakeTranslation(0, -manual), -geometry.automaticProgressLift);
+            }
         }
     } else if (container) {
         // 锚定单个稳定进度容器的原生底边基准，并严格校验容器是否已与钉位后的 HUD 根高度 (873pt) 完成对齐：
@@ -1367,7 +1491,7 @@ static void DKProgressOffsetSyncDock(UIView *root, BOOL entering, BOOL pagingSet
             }
             record.progressContainer = container;
             record.progressHeight = CGRectGetHeight(track);
-            target = geometry.progressTop + progressLift - DKProgressDockGap;
+            target = geometry.progressTop + progressLift - captionGap;
             BOOL canCommit = !motionBusy && containerAligned && record.hasNativeTrackBottom;
             DKProgressDockPlaceTrack(container, track, geometry.progressBottom, geometry.automaticProgressLift, canCommit);
         }
@@ -1446,6 +1570,22 @@ CGFloat DKProgressOffsetAuthorDockTopForPage(UIViewController *page) {
     CGFloat top = DKProgressDockTop((AWEPlayInteractionViewController *)page, &viewport);
     if (isfinite(top)) return top;
     return DKProgressOffsetFallbackAuthorDockTopForView(page.viewIfLoaded);
+}
+
+CGFloat DKProgressOffsetInstagramCaptionBottom(UIViewController *page, CGFloat dockTop) {
+    if (!isfinite(dockTop)) return NAN;
+    if (!DKProgressDockSpacingActive()) return dockTop - 2.0 * DKProgressDockGap - 3.0;
+    CGFloat trackHeight = 3.0;
+    UIView *root = (page && page.isViewLoaded) ? page.view : nil;
+    DKProgressDockRecord *record = root ? objc_getAssociatedObject(root, &kDKProgressDockRecordKey) : nil;
+    if (record) {
+        if (record.usesStory && record.storyLineHeight > 0.5) {
+            trackHeight = record.storyLineHeight;
+        } else if (!record.usesStory && record.progressHeight > 0.5 && record.progressHeight <= 16.0) {
+            trackHeight = record.progressHeight;
+        }
+    }
+    return dockTop - DKProgressDockGap - trackHeight - DKProgressDockInsCaptionGap;
 }
 
 static BOOL DKProgressOffsetRootActiveOnScreen(UIView *root, DKProgressDockRecord *record) {
@@ -1609,19 +1749,33 @@ void DKProgressOffsetFollowLiveDockTop(UIWindow *window, CGFloat windowDockTop, 
 
                 record.dockTop = dockTop;
                 CGFloat upper = record.nativeUpperBottom;
+                CGFloat captionGap = DKProgressDockCaptionGap();
                 CGFloat target = dockTop - DKProgressDockGap;
-                if (record.progressHeight > 0.0) target -= record.progressHeight + DKProgressDockGap;
+                if (record.progressHeight > 0.0) target -= record.progressHeight + captionGap;
 
                 if (record.usesStory) {
                     AWEStoryProgressContainerView *story = record.storyIndicator;
-                    if (story && story.superview == root && !CGRectIsEmpty(record.storyLine)) {
-                        CGRect visibleLine = [story convertRect:record.storyLine toView:root];
-                        CGFloat nativeBottom = CGRectGetMaxY(visibleLine) - DKAdjustDockTranslation(story) + storyManual;
-                        DKProgressDockGeometry geometry = DKProgressDockSolve(
-                            nativeBottom, visibleLine.size.height, dockTop, upper, storyManual, 0.0);
-                        if (geometry.valid) {
-                            target = geometry.progressTop + storyManual - DKProgressDockGap;
-                            DKAdjustSetDockTranslation(story, -geometry.automaticProgressLift);
+                    if (story && story.superview == root) {
+                        CGFloat lineHeight = record.storyLineHeight > 0.5 ? record.storyLineHeight : CGRectGetHeight(record.storyLine);
+                        CGFloat nativeBottom = record.storyNativeBottomValid ? record.storyNativeBottom : NAN;
+                        if (!CGRectIsEmpty(record.storyLine)) {
+                            CGFloat measured = DKStoryIndicatorNativeBottomInRoot(story, record.storyLine);
+                            if (isfinite(measured)) {
+                                nativeBottom = measured;
+                                record.storyNativeBottom = measured;
+                                record.storyNativeBottomValid = YES;
+                                record.storyLineHeight = CGRectGetHeight(record.storyLine);
+                                lineHeight = record.storyLineHeight;
+                            }
+                        }
+                        if (lineHeight > 0.5 && isfinite(nativeBottom)) {
+                            DKProgressDockGeometry geometry = DKProgressDockSolve(
+                                nativeBottom, lineHeight, dockTop, upper, storyManual, 0.0);
+                            if (geometry.valid) {
+                                target = geometry.progressTop + storyManual - captionGap;
+                                DKAdjustForceDockTranslationWithAppearance(story,
+                                    CGAffineTransformMakeTranslation(0, -storyManual), -geometry.automaticProgressLift);
+                            }
                         }
                     }
                 } else if (record.progressContainer.superview == root && record.hasNativeTrackBottom) {
@@ -1636,7 +1790,7 @@ void DKProgressOffsetFollowLiveDockTop(UIWindow *window, CGFloat windowDockTop, 
                         DKProgressDockGeometry geometry = DKProgressDockSolve(
                             record.nativeTrackBottom, CGRectGetHeight(track), dockTop, upper, progressManual, 0.0);
                         if (geometry.valid) {
-                            target = geometry.progressTop + progressManual - DKProgressDockGap;
+                            target = geometry.progressTop + progressManual - captionGap;
                             DKProgressDockPlaceTrack(container, track, geometry.progressBottom,
                                                      geometry.automaticProgressLift, NO);
                         }
@@ -1648,6 +1802,9 @@ void DKProgressOffsetFollowLiveDockTop(UIWindow *window, CGFloat windowDockTop, 
                 CGFloat rightLift = textLift + record.rightClearance;
                 if (insAuthorActive) {
                     (void)DKInstagramAuthorSyncLiveDockTopForPage(page, dockTop);
+                    if (record.rightStack && isfinite(record.nativeRightBottom)) {
+                        rightLift = MAX(textLift, record.nativeRightBottom - target);
+                    }
                 } else if (record.rightStack && isfinite(record.nativeRightBottom)) {
                     CGFloat rightLimit = DKProgressOffsetResolveRightBottomLimitCached(
                         page, root, record.leftStack, record.hasMeasuredNativeAvatarTop,
@@ -1739,6 +1896,8 @@ NSUInteger DKProgressOffsetPrewarmIdleNow(NSUInteger maxCount) {
             record.progressHeight = 0;
             record.hasNativeTrackBottom = NO;
             record.anchoredTrackContainer = nil;
+            record.storyNativeBottomValid = NO;
+            record.storyLineHeight = 0.0;
         }
         if (itemID.length) record.itemID = itemID;
         else if (itemChanged) record.itemID = nil;
@@ -1754,6 +1913,14 @@ NSUInteger DKProgressOffsetPrewarmIdleNow(NSUInteger maxCount) {
         CGFloat rawUpper = [record.text contentBottomBeforeLeftLift:appliedLeftLift
             rightLift:appliedRightLift relatedLift:appliedRelatedLift];
         CGFloat rawRight = [record.text rightContentBottomBeforeRightLift:appliedRightLift];
+        BOOL missingUpper = !isfinite(rawUpper);
+        BOOL missingRight = right && !isfinite(rawRight);
+        if (missingUpper) {
+            CGFloat leftBottom = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, left);
+            CGFloat rightBottom = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, right);
+            rawUpper = isfinite(leftBottom) ? leftBottom : rightBottom;
+        }
+        if (missingRight) rawRight = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, right);
         record.relatedStack = related;
         record.leftStack = left;
         record.rightStack = right;
@@ -1788,6 +1955,12 @@ NSUInteger DKProgressOffsetPrewarmIdleNow(NSUInteger maxCount) {
             record.dirtyLanes = DKFeedDockLaneNone;
             record.needsTextMeasurement = NO;
             record.deferredTextMeasurement = NO;
+            if (missingUpper || missingRight) {
+                record.hasMeasuredGeometry = NO;
+                record.needsTextMeasurement = YES;
+                record.dirtyLanes = DKFeedDockLaneAll;
+                record.deferredDockSync = YES;
+            }
         }
         CGFloat prewarmDockTop = DKProgressOffsetAuthorDockTopForPage(page);
         if (isfinite(prewarmDockTop)) {
@@ -1893,6 +2066,23 @@ static BOOL DKProgressCanReuseMovingPage(DKProgressDockRecord *record, UIView *r
         && DKProgressTableInMotion(record.table);
 }
 
+static char kDKProgressSettlePendingKey;
+
+// 页面入屏、图片分段重建、右栏行重排后，动画/布局通知可能分布在相邻几帧。
+// 延迟一次单页校准，只做合并后的最终几何落定，不改变任何测量基准。
+static void DKProgressOffsetScheduleSettleReconcile(UIViewController *page) {
+    if (!page || objc_getAssociatedObject(page, &kDKProgressSettlePendingKey)) return;
+    objc_setAssociatedObject(page, &kDKProgressSettlePendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak UIViewController *weakPage = page;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.12 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        UIViewController *strongPage = weakPage;
+        if (!strongPage) return;
+        objc_setAssociatedObject(strongPage, &kDKProgressSettlePendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (!strongPage.isViewLoaded || !strongPage.view.window) return;
+        DKProgressOffsetRequestPageResync(strongPage);
+    });
+}
+
 void DKProgressOffsetPreparePageBeforeDisplay(UIViewController *page) {
     if (!NSThread.isMainThread || gDKProgressDockRefreshing) return;
     if (!page || ![page isKindOfClass:NSClassFromString(@"AWEPlayInteractionViewController")]) return;
@@ -1918,6 +2108,7 @@ void DKProgressOffsetPreparePageBeforeDisplay(UIViewController *page) {
         }
     }
     DKProgressOffsetSyncSinglePageNow(interaction, YES);
+    DKProgressOffsetScheduleSettleReconcile(interaction);
 }
 
 static void DKProgressOffsetScheduleDockRefresh(void) {
@@ -1983,7 +2174,8 @@ void DKProgressOffsetRequestPageResync(UIViewController *page) {
 static char kDKPendingRowLayout;
 
 void DKProgressOffsetRowDidLayout(UIView *stack) {
-    if (!NSThread.isMainThread || gDKProgressDockRefreshing) return;
+    if (!NSThread.isMainThread) return;
+    if (gDKProgressDockRefreshing) { gDKProgressDockLayoutPending = YES; return; }
     UIView *root = stack.superview;
     if (![root.nextResponder isKindOfClass:%c(AWEPlayInteractionViewController)]) return;
     if (objc_getAssociatedObject(stack, &kDKPendingRowLayout)) return;
@@ -2003,7 +2195,8 @@ void DKProgressOffsetRowDidLayout(UIView *stack) {
 }
 
 void DKProgressOffsetStackDidLayout(UIView *stack) {
-    if (!NSThread.isMainThread || gDKProgressDockRefreshing) return;
+    if (!NSThread.isMainThread) return;
+    if (gDKProgressDockRefreshing) { gDKProgressDockLayoutPending = YES; return; }
     if (objc_getAssociatedObject(stack, &kDKPendingRowLayout))
         objc_setAssociatedObject(stack, &kDKPendingRowLayout, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     AWEPlayInteractionViewController *page = (id)DKPlayInteractionControllerForView(stack);
@@ -2295,7 +2488,8 @@ static BOOL DKStoryIndicatorMeasure(AWEStoryProgressContainerView *view, CGFloat
 }
 
 static void DKStoryIndicatorApply(UIView *view) {
-    DKAdjustTransform(view, CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)));
+    DKAdjustSetAppearanceKeepingDockTranslation(view,
+        CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)));
 }
 
 // Detail pages have no feed Dock. A hidden 40pt search suggestion still
@@ -2305,7 +2499,10 @@ CGFloat DKDetailStoryAuthorBottom(UIView *root, CGFloat limit, BOOL apply) {
     DKProgressDockRecord *record = objc_getAssociatedObject(root, &kDKProgressDockRecordKey);
     UIView *story = record.storyIndicator;
     if (apply && !isfinite(limit)) {
-        if (story.superview == root) DKAdjustSetDockTranslation(story, 0);
+        if (story.superview == root) {
+            DKAdjustForceDockTranslationWithAppearance(story,
+                CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)), 0);
+        }
         return NAN;
     }
     CGRect line = record.storyLine;
@@ -2316,7 +2513,11 @@ CGFloat DKDetailStoryAuthorBottom(UIView *root, CGFloat limit, BOOL apply) {
     DKProgressDockGeometry geometry = DKProgressDockSolve(nativeBottom, CGRectGetHeight(line),
         limit - MAX(0.0, lowerPadding - DKProgressDockGap), NAN, DKAdjustValue(DKKeyStoryIndicatorOffset), 0);
     if (!geometry.valid) return NAN;
-    if (apply) DKAdjustSetDockTranslation(story, -geometry.automaticProgressLift);
+    if (apply) {
+        DKAdjustForceDockTranslationWithAppearance(story,
+            CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)),
+            -geometry.automaticProgressLift);
+    }
     return geometry.progressTop - DKDetailProgressGap;
 }
 
@@ -2360,7 +2561,8 @@ static void DKStoryIndicatorUpdate(UIView *view, UIView *bindingCell) {
                 || CGRectGetMinY(record.storyLine) != CGRectGetMinY(line)
                 || CGRectGetHeight(record.storyLine) != CGRectGetHeight(line);
             if (record.storyIndicator != indicator) {
-                DKAdjustSetDockTranslation(record.storyIndicator, 0);
+                DKAdjustForceDockTranslationWithAppearance(record.storyIndicator,
+                    CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)), 0);
                 record.storyIndicator = indicator;
                 objc_setAssociatedObject(view, &kDKStoryDockOwnerKey, record, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
@@ -2380,12 +2582,25 @@ static void DKStoryIndicatorUpdate(UIView *view, UIView *bindingCell) {
                     CGFloat desiredBottom = record.dockTop - DKProgressDockGap - DKAdjustValue(DKKeyStoryIndicatorOffset);
                     lostPlacement = fabs(CGRectGetMaxY([view convertRect:line toView:page.viewIfLoaded]) - desiredBottom) > 0.34;
                 }
-                if ((changed || lostPlacement) && !gDKProgressDockRefreshing) DKProgressOffsetScheduleDockRefresh();
+                if ((changed || lostPlacement) && !gDKProgressDockRefreshing) {
+                    DKProgressOffsetScheduleDockRefresh();
+                    DKProgressOffsetScheduleSettleReconcile(page);
+                }
             }
         } else if (record.storyIndicator == indicator && !CGRectIsEmpty(record.storyLine)) {
-            record.storyLine = CGRectZero;
-            DKAdjustSetDockTranslation(view, 0);
-            DKProgressOffsetScheduleDockRefresh();
+            // 图片作品换图/重建期间宿主会短暂清空分段单元格：保留已测轨道与原位移，
+            // 只安排一次合并刷新，避免先复位再抬起造成可见闪跳。
+            NSString *ownerID = DKProgressDockItemID(page);
+            BOOL imagePost = DKProgressPageIsImagePost(page);
+            BOOL sameWork = (!record.storyWorkID.length || !ownerID.length || [record.storyWorkID isEqualToString:ownerID]);
+            if (imagePost && sameWork && record.storyNativeBottomValid && record.storyLineHeight > 0.5) {
+                DKProgressOffsetScheduleDockRefresh();
+            } else {
+                record.storyLine = CGRectZero;
+                DKAdjustForceDockTranslationWithAppearance(view,
+                    CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)), 0);
+                DKProgressOffsetScheduleDockRefresh();
+            }
         }
     }
     CGFloat base = 0;
@@ -2593,6 +2808,8 @@ static void DKProgressOffsetPreplaceOffscreenPage(AWEPlayInteractionViewControll
         record.progressHeight = 0;
         record.hasNativeTrackBottom = NO;
         record.anchoredTrackContainer = nil;
+        record.storyNativeBottomValid = NO;
+        record.storyLineHeight = 0.0;
     }
     if (itemID.length) record.itemID = itemID;
     [record.text measureInRoot:root left:left right:right related:related dirtyLanes:DKFeedDockLaneAll];
@@ -2606,6 +2823,14 @@ static void DKProgressOffsetPreplaceOffscreenPage(AWEPlayInteractionViewControll
     CGFloat rawUpper = [record.text contentBottomBeforeLeftLift:appliedLeftLift
         rightLift:appliedRightLift relatedLift:appliedRelatedLift];
     CGFloat rawRight = [record.text rightContentBottomBeforeRightLift:appliedRightLift];
+    BOOL missingUpper = !isfinite(rawUpper);
+    BOOL missingRight = right && !isfinite(rawRight);
+    if (missingUpper) {
+        CGFloat leftBottom = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, left);
+        CGFloat rightBottom = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, right);
+        rawUpper = isfinite(leftBottom) ? leftBottom : rightBottom;
+    }
+    if (missingRight) rawRight = DKProgressOffsetMeasureUntranslatedVisibleStackBottom(root, right);
     record.relatedStack = related;
     record.leftStack = left;
     record.rightStack = right;
@@ -2640,6 +2865,12 @@ static void DKProgressOffsetPreplaceOffscreenPage(AWEPlayInteractionViewControll
         record.dirtyLanes = DKFeedDockLaneNone;
         record.needsTextMeasurement = NO;
         record.deferredTextMeasurement = NO;
+        if (missingUpper || missingRight) {
+            record.hasMeasuredGeometry = NO;
+            record.needsTextMeasurement = YES;
+            record.dirtyLanes = DKFeedDockLaneAll;
+            record.deferredDockSync = YES;
+        }
     }
     DKProgressPlacePreloadedText(record, dockTop);
 }
@@ -2650,7 +2881,8 @@ static void DKProgressOffsetHandlePageContentBind(AWEPlayInteractionViewControll
         dispatch_async(dispatch_get_main_queue(), ^{ DKProgressOffsetHandlePageContentBind(weakPage, forceRemeasure); });
         return;
     }
-    if (!page || !page.isViewLoaded || gDKProgressDockRefreshing) return;
+    if (!page || !page.isViewLoaded) return;
+    if (gDKProgressDockRefreshing) { gDKProgressDockLayoutPending = YES; return; }
     UIView *root = page.view;
     DKProgressDockRecord *record = DKProgressDockRegister(page);
     if (!record) return;

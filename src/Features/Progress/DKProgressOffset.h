@@ -42,6 +42,8 @@ void DKProgressOffsetRegisterSyncObserver(void (^observer)(UIViewController *pag
 CGFloat DKProgressOffsetActiveSyncDockTop(void);
 /// 返回该交互页对应的 Dock 顶边，使用交互层坐标，不依赖滑块起播状态。
 CGFloat DKProgressOffsetAuthorDockTopForPage(UIViewController *page);
+/// Instagram 播放页左下作者/文案与右侧互动栏的统一底边（与进度条保持固定留白）。
+CGFloat DKProgressOffsetInstagramCaptionBottom(UIViewController *page, CGFloat dockTop);
 /// 返回作品详情页（AWEAwemeDetailTableView）底部输入栏（或悬浮玻璃胶囊）的视觉顶边，使用交互层坐标。
 CGFloat DKProgressOffsetDetailBottomAnchorTop(UIViewController *page);
 /// 详情页底部输入栏玻璃胶囊挂载/变更后请求合并刷新详情页进度条与文案间距。

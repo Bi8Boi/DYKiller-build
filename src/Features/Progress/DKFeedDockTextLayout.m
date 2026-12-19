@@ -547,6 +547,9 @@ static CGFloat DKFeedDockSolveRowClearance(NSMutableArray<DKFeedDockTextRow *> *
             // only where an independently positioned row can intersect.
             lift = MAX(lift, DKFeedDockRowLift(row, lower, row.lane == lower.lane ? 0 : 2));
         }
+        // 右侧互动栏是纵向 UIStackView：行本身由原生栈顺序排布，
+        // 只允许整栈随 Dock 平移；逐行防重叠位移会让按钮在行高/文案变化时各自漂移。
+        if (row.laneIndex == 2) lift = 0.0;
         row.lift = lift;
         [placed addObject:row];
         CGFloat rowBottom = CGRectGetMaxY(row.drawing) - lift;
@@ -823,6 +826,11 @@ static CGFloat DKFeedDockSolveRowClearance(NSMutableArray<DKFeedDockTextRow *> *
     _needsRowPlacement = NO;
     for (DKFeedDockTextRow *row in _rows) {
         if (row.view.superview != row.lane || row.lane.superview != _root) continue;
+        if (row.laneIndex == 2) {
+            // 右栏按钮/自定义行只跟随整栈，逐行位移清零，防止与外观缩放/宿主布局叠加后乱飘。
+            DKAdjustSetDockTranslation(row.view, 0);
+            continue;
+        }
         // A row translation is in lane points. Convert the solved root points
         // without inheriting any Dock stretch, rounding, or previous lift.
         UIView *root = row.lane.superview;

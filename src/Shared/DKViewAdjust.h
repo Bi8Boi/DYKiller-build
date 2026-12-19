@@ -52,6 +52,17 @@ void DKAdjustTransform(UIView *view, CGAffineTransform delta);
 /// 在原生与外观 transform 之后，沿父视图的 Y 轴平移。0 清除 Dock 位移。
 void DKAdjustSetDockTranslation(UIView *view, CGFloat translationY);
 
+/// 以已登记的干净外观（DKAdjustTransform 的最终矩阵）为基准，覆盖写入绝对 Dock 位移并丢弃宿主/陈旧位移。
+/// 用于图片进度指示器等由进度布局完全接管纵向位置的视图，避免宿主或动画改写 transform 后重复叠加位移。
+void DKAdjustForceDockTranslation(UIView *view, CGFloat translationY);
+
+/// 显式指定干净外观矩阵并覆盖写入绝对 Dock 位移（0 表示只恢复外观）。进度布局用它把
+/// 图片指示器的手动偏移与自动位移合并为单一确定状态，完全不依赖当前 transform。
+void DKAdjustForceDockTranslationWithAppearance(UIView *view, CGAffineTransform appearance, CGFloat translationY);
+
+/// 更新干净外观矩阵，同时原样保留已登记的 Dock 位移。
+void DKAdjustSetAppearanceKeepingDockTranslation(UIView *view, CGAffineTransform appearance);
+
 /// 当前实际生效的 Dock 位移。宿主已覆盖 transform 时返回 0。
 CGFloat DKAdjustDockTranslation(UIView *view);
 

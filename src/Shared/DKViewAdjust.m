@@ -259,6 +259,70 @@ void DKAdjustSetDockTranslation(UIView *view, CGFloat translationY) {
     DKAdjustApplyDockTransform(view, state, current, appearance, translationY);
 }
 
+void DKAdjustForceDockTranslation(UIView *view, CGFloat translationY) {
+    if (!view || !isfinite(translationY)) return;
+    DKAdjustDockTransformState *state = objc_getAssociatedObject(view, &kDKAdjustDockTransformKey);
+    NSValue *appliedValue = objc_getAssociatedObject(view, &kDKAdjustAppliedTransformKey);
+    NSValue *baseValue = objc_getAssociatedObject(view, &kDKAdjustBaseTransformKey);
+    CGAffineTransform current = view.transform;
+    // DKAdjustTransform 记录的最终矩阵就是含手动偏移的干净外观；
+    // 宿主之后写入的 transform 不应把旧 Dock 位移烧进基线。
+    CGAffineTransform clean = current;
+    if (appliedValue) clean = appliedValue.CGAffineTransformValue;
+    else if (baseValue) clean = baseValue.CGAffineTransformValue;
+    if (translationY == 0.0) {
+        if (state) {
+            if (!CGAffineTransformEqualToTransform(current, clean)) {
+                DKAdjustWriteDockTransform(view, clean);
+            }
+            objc_setAssociatedObject(view, &kDKAdjustDockTransformKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        return;
+    }
+    if (!state) {
+        state = [DKAdjustDockTransformState new];
+        objc_setAssociatedObject(view, &kDKAdjustDockTransformKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    state.hostTempTranslation = CGPointZero;
+    DKAdjustApplyDockTransform(view, state, current, clean, translationY);
+}
+
+void DKAdjustForceDockTranslationWithAppearance(UIView *view, CGAffineTransform appearance, CGFloat translationY) {
+    if (!view || !isfinite(translationY)) return;
+    if (!isfinite(appearance.a) || !isfinite(appearance.b) || !isfinite(appearance.c)
+        || !isfinite(appearance.d) || !isfinite(appearance.tx) || !isfinite(appearance.ty)) return;
+    CGAffineTransform current = view.transform;
+    DKAdjustDockTransformState *state = objc_getAssociatedObject(view, &kDKAdjustDockTransformKey);
+    objc_setAssociatedObject(view, &kDKAdjustBaseTransformKey,
+                             [NSValue valueWithCGAffineTransform:CGAffineTransformIdentity], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(view, &kDKAdjustAppliedTransformKey,
+                             [NSValue valueWithCGAffineTransform:appearance], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (translationY == 0.0) {
+        if (!CGAffineTransformEqualToTransform(current, appearance)) {
+            DKAdjustWriteDockTransform(view, appearance);
+        }
+        if (state) objc_setAssociatedObject(view, &kDKAdjustDockTransformKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    if (!state) {
+        state = [DKAdjustDockTransformState new];
+        objc_setAssociatedObject(view, &kDKAdjustDockTransformKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    state.hostTempTranslation = CGPointZero;
+    DKAdjustApplyDockTransform(view, state, current, appearance, translationY);
+}
+
+void DKAdjustSetAppearanceKeepingDockTranslation(UIView *view, CGAffineTransform appearance) {
+    if (!view) return;
+    DKAdjustDockTransformState *state = objc_getAssociatedObject(view, &kDKAdjustDockTransformKey);
+    CGFloat lift = state ? state.translationY : 0.0;
+    if (state && !DKAdjustDockTransformsEqual(view.transform, state.applied)) {
+        // 宿主改写过 transform：保留已登记的 Dock 位移，但丢弃宿主写入，外观以调用方为准。
+        lift = state.translationY;
+    }
+    DKAdjustForceDockTranslationWithAppearance(view, appearance, lift);
+}
+
 CGFloat DKAdjustDockTranslation(UIView *view) {
     DKAdjustDockTransformState *state = view ? objc_getAssociatedObject(view, &kDKAdjustDockTransformKey) : nil;
     if (!state) return 0.0;

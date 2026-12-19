@@ -1089,7 +1089,10 @@ static CGRect DKInsSolveAuthorCardTargetFrame(AWEPlayInteractionViewController *
         targetBottom = DKDetailAuthorBottom(detailAnchor);
     } else {
         CGFloat dockTop = isfinite(explicitDockTop) ? explicitDockTop : DKProgressOffsetAuthorDockTopForPage(vc);
-        if (isfinite(dockTop)) targetBottom = dockTop - 2.0 * DKProgressDockGap - 3.0;
+        if (isfinite(dockTop)) {
+            CGFloat insBottom = DKProgressOffsetInstagramCaptionBottom(vc, dockTop);
+            targetBottom = isfinite(insBottom) ? insBottom : (dockTop - 2.0 * DKProgressDockGap - 3.0);
+        }
     }
     if (DKInstagramShowsRelatedBar() && bottomStack && DKInsStackHasVisibleContent(bottomStack)) {
         CGFloat relatedTop = CGRectGetMinY(DKAdjustLayoutFrame(bottomStack)) + DKAdjustDockTranslation(bottomStack);
@@ -1259,7 +1262,8 @@ CGFloat DKInstagramAuthorSyncLiveDockTopForPage(UIViewController *page, CGFloat 
         DKInsLayoutAuthorViewWithDockTop(vc, card, dockTop, YES);
         return CGRectGetHeight(card.bounds) > 10.0 ? CGRectGetMinY(card.frame) : NAN;
     }
-    CGFloat targetBottom = dockTop - 2.0 * DKProgressDockGap - 3.0;
+    CGFloat targetBottom = DKProgressOffsetInstagramCaptionBottom(vc, dockTop);
+    if (!isfinite(targetBottom)) targetBottom = dockTop - 2.0 * DKProgressDockGap - 3.0;
     if (DKInstagramShowsRelatedBar()) {
         UIView *bottomStack = DKInsAuthorBottomStack(vc);
         if (bottomStack && DKInsStackHasVisibleContent(bottomStack)) {
