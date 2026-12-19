@@ -111,6 +111,8 @@ BOOL DKInsTriggerFollowToggle(UIViewController *interactionVC, BOOL currentlyFol
 
 /// 打开真实原生作者个人主页 / 音乐详情页。
 BOOL DKInsOpenAuthorProfile(UIViewController *interactionVC);
+/// 按播放页文案 textExtra 实体 ID 打开单个话题或 @ 用户主页。
+BOOL DKInsOpenCaptionTag(UIViewController *interactionVC, NSString *tag, BOOL hashtag, NSRange range);
 BOOL DKInsOpenMusicDetail(UIViewController *interactionVC);
 
 /// 第六键「=」Instagram 底部菜单真实原生功能桥接：拍同款 / 合拍和拼接 / 听抖音 / 无水印保存视频 / 不感兴趣 / 举报 / 原生长按菜单。

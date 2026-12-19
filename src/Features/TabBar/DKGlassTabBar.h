@@ -17,14 +17,42 @@ extern "C" {
 /// 悬浮玻璃底栏是否开启（系统支持且开关打开）。开启时抖音自绘底栏的背景与按钮由玻璃底栏接管。
 BOOL DKGlassTabBarActive(void);
 
-/// 底栏与短视频界面按钮是否采用视频同款「柔性粉雾」（非液态玻璃 / 非模糊玻璃，#F5F2F6 哑光雾白）。
+/// 当前底栏采用 main 的标准液态玻璃材质。
+
+/// 当前底栏采用的合并收缩开关与动效入口（main 实现）。
+BOOL DKGlassTabBarMergedShrinkEnabled(void);
+void DKGlassTabBarSetMergedShrink(BOOL shrink);
+void DKGlassTabBarPlayMergedExpandKick(void);
+void DKGlassTabBarPlayScrollBounce(void);
+
+/// test3 旧 Feed/SiriAI 动态 Dock 的 ABI 兼容接口。main 底栏不再实现该扩展；
+/// 兼容层返回未启用/不接管，Instagram Dock 使用 DKInstagramDock* 独立接口。
+/// 底栏与短视频界面按钮采用 main 的标准玻璃材质，不再使用粉雾扩展。
 BOOL DKGlassTabBarUsesMatte(void);
-
-/// 底栏与短视频界面按钮是否采用「粉雾玻璃」（透明液态玻璃 + 视频同款樱粉微光与珍珠粉雾底色）。
 BOOL DKGlassTabBarUsesPinkMistGlass(void);
-
-/// 底栏选中块是否采用视频同款「柔粉微光」（#EEB1C2 → #E7E5E8）。
 BOOL DKGlassTabBarUsesSakuraSelected(void);
+BOOL DKGlassTabBarFeedCompact(void);
+BOOL DKGlassTabBarFeedReady(void);
+CGFloat DKGlassTabBarCurrentFeedShown(void);
+BOOL DKGlassTabBarFeedMotionBusy(void);
+void DKGlassTabBarSetFeedPaging(UITableView *table, BOOL paging);
+BOOL DKGlassTabBarFeedLineIsHidden(void);
+void DKGlassTabBarSyncSiriaiLineFade(BOOL fading);
+BOOL DKGlassTabBarFeedIsCovered(UIViewController *page);
+CGRect DKGlassTabBarFeedDockFrame(UIViewController *page);
+CGFloat DKGlassTabBarCurrentMacroDockTopInWindow(UIWindow *window);
+CGFloat DKGlassTabBarFallbackMacroDockTopInWindow(UIWindow *window);
+BOOL DKGlassTabBarBeginFeedDrag(CGPoint originInWindow, BOOL *caughtMotion);
+void DKGlassTabBarUpdateFeedDragMotion(CGFloat target, CGFloat translationY, CGFloat velocityY,
+                                      CGFloat windowX, NSTimeInterval timestamp);
+void DKGlassTabBarUpdateFeedDragMotion2D(CGFloat target, CGFloat translationX, CGFloat translationY,
+                                         CGFloat velocityX, CGFloat velocityY,
+                                         CGPoint windowPoint, NSTimeInterval timestamp);
+void DKGlassTabBarEndFeedDrag(BOOL compact, CGFloat velocityY, BOOL cancelReturn);
+void DKGlassTabBarEndFeedDrag2D(BOOL compact, CGFloat velocityX, CGFloat velocityY, BOOL cancelReturn);
+void DKGlassTabBarSetFeedCompact(BOOL compact, BOOL animated);
+void DKGlassTabBarReconcileFeedIdle(BOOL hasActivePan);
+BOOL DKGlassTabBarFeedAllowsHit(UIView *bar, CGPoint point);
 
 /// 当前挂载中的玻璃底栏；功能关闭时为 nil。
 UITabBar *DKGlassTabBarCurrent(void);

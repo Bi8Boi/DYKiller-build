@@ -1,9 +1,5 @@
-//
-//  DKShareTipsGlass.xm
-//  分享成功提示液态玻璃：把「已私信给 xxx」那张白卡片换成系统液态玻璃。
-//  头像不接管；黑系文字按材质与系统深浅改色，彩色文字不动。
-//  与分享面板共用材质设置（DYKillerSharePanelGlass / DYKillerSharePanelGlassClear）。
-//
+// DKShareTipsGlass.xm — 分享成功提示卡片（AWEIMBottomShareTipsView）的液态玻璃替换，共用分享面板材质设置。
+// 不接管头像；黑系文字按材质与系统深浅改色，彩色文字保持原生。
 
 #import "DouyinHeaders.h"
 #import "DKGlassFlexView.h"
@@ -48,11 +44,12 @@ static BOOL DKTipsColorOpaque(UIColor *color) {
 static UIUserInterfaceStyle DKTipsStyleForView(UIView *view) {
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
+    if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
 }
 
 static UIUserInterfaceStyle DKTipsOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? UIUserInterfaceStyleUnspecified : style;
+    return style;
 }
 
 static UIColor *DKTipsTint(BOOL clear, UIUserInterfaceStyle style) {
@@ -120,6 +117,7 @@ static void DKTipsApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVAI
 
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
+        glass.alpha = 1.0;
         if (DKTipsGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -141,8 +139,8 @@ static void DKTipsObserveStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
     if (!scene || scene == gObservedScene) return;
     gObservedScene = scene;
     [scene registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
-                       withHandler:^(__unused UIWindowScene *changed, __unused UITraitCollection *previous) {
-        DKTipsApplyStyle(DKPluginInterfaceStyle(nil), YES);
+                       withHandler:^(UIWindowScene *changed, __unused UITraitCollection *previous) {
+        DKTipsApplyStyle(changed.traitCollection.userInterfaceStyle, YES);
     }];
 }
 
@@ -364,8 +362,11 @@ static void DKTipsSync(AWEIMBottomTipsContainerView *container) API_AVAILABLE(io
 
 %end
 
-// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    if (NO) %init(DKShareTipsGlassHooks); // test3 native panels: never installed
-    // 不安装 DKShareTipsGlassHooks，分享提示走抖音原生。
+    gGlassCarriers = [NSHashTable weakObjectsHashTable];
+    gContainers = [NSHashTable weakObjectsHashTable];
+
+    if (DKGlassOSAvailable()) {
+        %init(DKShareTipsGlassHooks);
+    }
 }

@@ -506,15 +506,13 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"底栏", @[
             DKRow(DKKeyGlassTabBar, @"ic_module_outlined_20"),
             DKRow(DKKeyGlassTabBarOpacity, @"ic_eyeslash_outlined_20"),
-            DKRow(DKKeyGlassTabBarSelectedStyle, @"ic_magic_outlined_20"),
-            DKRow(DKKeyGlassTabBarSelectedInk, @"ic_magic_outlined_20"),
+            DKRow(DKKeyGlassTabBarMergedShrink, @"ic_squaresplit_outlined_20"),
+            DKRow(DKKeyTabBarIconStyle, @"ic_star_outlined_20"),
             DKRow(DKKeyGlassTabBarCapsuleHeight, @"ic_zoomout_outlined_20"),
             DKRow(DKKeyGlassTabBarCapsuleLength, @"ic_zoomoutrectangle_outlined"),
             DKRow(DKKeyGlassTabBarPlusSize, @"ic_camera_outlined"),
             DKRow(DKKeyGlassTabBarCollapse, @"ic_squaresplit_outlined_20"),
-            DKRow(DKKeySiriaiHideLine, @"ic_squaresplit_outlined_20"),
             DKRow(DKKeyGlassTabBarCollapseHideDot, @"ic_bellslash_outlined"),
-            DKRow(DKKeyDockVelocityAdaptiveSpeed, @"ic_playertime_outlined_20"),
             DKRow(DKKeyGlassTabBarPadPosition, @"ic_squaresplit_outlined_20"),
         ]),
         DKSection(@"清屏播放", @[
@@ -527,6 +525,10 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"评论区", @[
             DKRow(DKKeyCommentGlass, @"ic_comment_outlined_20"),
             DKRow(DKKeyCommentGlassOpacity, @"ic_eyeslash_outlined_20"),
+        ]),
+        DKSection(@"分享面板", @[
+            DKRow(DKKeySharePanelGlass, @"ic_share_outlined"),
+            DKRow(DKKeySharePanelGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"聊天页", @[
             DKRow(DKKeyChatInputGlass, @"ic_msg_outlined_20"),
@@ -554,6 +556,10 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"听抖音", @[
             DKRow(DKKeyListenFeedGlass, @"ic_playbackquaver_outlined"),
             DKRow(DKKeyListenFeedGlassOpacity, @"ic_eyeslash_outlined_20"),
+        ]),
+        DKSection(@"长按菜单", @[
+            DKRow(DKKeyFeedMenuGlass, @"ic_squaresplit_outlined_20"),
+            DKRow(DKKeyFeedMenuGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"应用内通知", @[
             DKRow(DKKeyInnerNotiGlass, @"ic_msg_outlined_20"),
@@ -876,20 +882,21 @@ NSArray<NSString *> *DKSettingsLayoutRequires(NSString *key) {
             DKKeyTopBarGlassLength:      @[ DKKeyTopBarGlass ],
             DKKeyTopBarGlassCollapse:    @[ DKKeyTopBarGlass ],
             DKKeyTopBarSiriaiHideLine:   @[ DKKeyTopBarGlassCollapse ],
-            DKKeyGlassTabBarSelectedStyle: @[ DKKeyGlassTabBar ],
-            DKKeyGlassTabBarSelectedInk: @[ DKKeyGlassTabBar ],
             DKKeyAudioVizPosition:       @[ DKKeyGlassTabBar ],
             DKKeyGlassTabBarPadPosition: @[ DKKeyGlassTabBar ],
             DKKeyGlassTabBarCapsuleHeight: @[ DKKeyGlassTabBar ],
             DKKeyGlassTabBarCapsuleLength: @[ DKKeyGlassTabBar ],
             DKKeyGlassTabBarPlusSize:    @[ DKKeyGlassTabBar ],
             DKKeyGlassTabBarCollapseHideDot: @[ DKKeyGlassTabBarCollapse ],
-            DKKeySiriaiHideLine:        @[ DKKeyGlassTabBarCollapse ],
             DKKeyAudioVizStyle:          @[ DKKeyAudioVizPosition ],
             DKKeyInnerNotiCorner:        @[ DKKeyInnerNotiGlass ],
             DKKeyTopBarGlassOpacity: @[ DKKeyTopBarGlass ],
             DKKeyGlassTabBarOpacity: @[ DKKeyGlassTabBar ],
+            DKKeyGlassTabBarMergedShrink: @[ DKKeyGlassTabBar ],
+            DKKeyTabBarIconStyle:      @[ DKKeyGlassTabBar ],
             DKKeyCommentGlassOpacity: @[ DKKeyCommentGlass ],
+            DKKeySharePanelGlassOpacity: @[ DKKeySharePanelGlass ],
+            DKKeyFeedMenuGlassOpacity: @[ DKKeyFeedMenuGlass ],
             DKKeyChatInputGlassOpacity: @[ DKKeyChatInputGlass ],
             DKKeyNoteDetailGlassOpacity: @[ DKKeyNoteDetailGlass ],
             DKKeyListenFeedGlassOpacity: @[ DKKeyListenFeedGlass ],
@@ -969,8 +976,7 @@ NSArray<NSString *> *DKSettingsLayoutRequiresAny(NSString *key) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         requires = @{
-            DKKeyGlassTabBarCollapse: @[ DKKeyGlassTabBar, DKKeyFeedStyleMode ],
-            DKKeyDockVelocityAdaptiveSpeed: @[ DKKeyGlassTabBarCollapse, DKKeyTopBarGlassCollapse ],
+            DKKeyGlassTabBarCollapse: @[ DKKeyGlassTabBar ],
             DKKeyPublishTextColors: @[ DKKeyPublishTimeEnabled, DKKeyPublishLocationEnabled ],
             DKKeyPublishInsPosition: @[ DKKeyPublishTimeEnabled, DKKeyPublishLocationEnabled ],
             DKKeyGeoNamesUsername: @[ DKKeyPublishLocationEnabled, DKKeyProfilePublishLocation ],
@@ -1043,7 +1049,6 @@ NSArray<DKSettingsBlocker *> *DKSettingsLayoutBlockers(NSString *key) {
                               DKBlockOn(DKKeyHidePlusButton, removedPlus) ],
             DKKeyGlassTabBarPlusSize: @[ DKBlockOn(DKKeyHidePlusButton, removedPlus) ],
             DKKeyTopBarSiriaiHideLine: @[ DKBlockEqual(DKKeyTopBarGlassCollapse, DKTopBarCollapseModeTikTok, @"「tiktok交互」下无短线可隐藏") ],
-            DKKeySiriaiHideLine: @[ DKBlockNotEqual(DKKeyGlassTabBarCollapse, DKTabBarCollapseSideSiriai, @"需先选择「Siriai交互」") ],
             DKKeyVideoOriginalWifiOnly: @[ DKBlockNotEqual(DKKeyVideoDefaultQuality, DKVideoQualityOriginalDirect, @"需先在「默认播放画质」中选择「原画直链」") ],
             DKKeyTabTitleHome: DKTitleBlockers(nil),
             DKKeyTabTitleFriends: DKTitleBlockers([DKKeyBottomBarHidePrefix stringByAppendingString:@"homepage_familiar"]),

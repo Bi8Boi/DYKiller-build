@@ -1,18 +1,6 @@
-//
-//  DKFeedMenuGlass.xm
-//  长按菜单：作品长按菜单液态玻璃 —— 面板外壳的模糊换成一层 Regular / Clear 玻璃。
-//
-//  实现：
-//   - 面板外壳是 DUX 弹层的 DUXVisualEffectView（20pt 顶圆角、UIBlurEffect）；只处理装着
-//     作品长按菜单或弹幕设置的外壳。
-//   - 外壳 effect 记下后清空，contentView 最底层挂一块玻璃，满幅的面板底色视图隐藏；原生行的卡片常态底色去掉，
-//     与玻璃融为一体，按下态保持原生高亮。
-//   - 抖音给弹层与外壳 contentView 设了深色主题偏好；接管时取消偏好、之后的深色偏好也拦下，
-//     菜单跟随抖音全局主题：浅色时文字与图标为黑色，深色时为白色。
-//   - 玻璃深浅按菜单文字色判定：浅色文字（深色菜单）用深色玻璃。
-//   - 抖音主题刷新会给 contentView 里的 effect view 重写一个 Regular 玻璃，玻璃上的 effect 写入一律换回当前材质；
-//     外壳后续再写 effect 时也拦下。关闭开关后还原 effect、底色视图与深色偏好，并拿掉玻璃。
-//
+// DKFeedMenuGlass.xm — 作品长按菜单与弹幕设置面板的液态玻璃：外壳模糊换成一层 Regular / Clear 玻璃。
+// 外壳 effect 记下后清空，contentView 最底层挂玻璃，隐藏满幅面板底色并去掉行卡片常态底色；玻璃深浅按菜单文字色判定。
+// 接管时取消并拦下抖音的深色主题偏好，主题刷新重写的 effect 换回当前材质；关闭开关还原 effect、底色视图与深色偏好并拿掉玻璃。
 
 #import "DouyinHeaders.h"
 #import "DKGlassFlexView.h"
@@ -55,9 +43,6 @@ static UIVisualEffectView *DKFeedShell(UIView *view) {
 
 // 菜单文字色是浅色时菜单是深色外观。
 static UIUserInterfaceStyle DKFeedPanelStyle(UIView *view) {
-    if (!DKAppearanceFollowsDouyin()) {
-        return DKPluginInterfaceStyle(view);
-    }
     UITraitCollection *traits = view.traitCollection ?: UITraitCollection.currentTraitCollection;
     Class config = NSClassFromString(@"AWEModernLongPressPanelUIConfig");
     id color = [config respondsToSelector:@selector(itemTitleColor)]
@@ -235,7 +220,8 @@ static void DKFeedApplyGlass(UIVisualEffectView *shell, UIView *anchor, BOOL fol
     DKFeedContentBackground(anchor, YES);
     DKFeedRefreshCards(anchor);
 
-    UIUserInterfaceStyle override = clear ? UIUserInterfaceStyleUnspecified : style;
+    glass.alpha = 1.0;
+    UIUserInterfaceStyle override = style;
     if (glass.overrideUserInterfaceStyle != override) glass.overrideUserInterfaceStyle = override;
     UIGlassEffect *current = [glass.effect isKindOfClass:UIGlassEffect.class] ? (UIGlassEffect *)glass.effect : nil;
     CGFloat opacity = DKPrefFraction(DKKeyFeedMenuGlassOpacity, 100);
@@ -386,10 +372,24 @@ NSString *DKFeedMenuGlassStatus(void) {
 
 %end
 
-// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    if (NO) %init(DKFeedMenuGlassHooks); // test3 native panels: never installed
-    if (NO) %init(DKFeedMenuThemeHooks); // test3 native panels: never installed
     gShells = [NSHashTable weakObjectsHashTable];
-    // 不注册设置、不安装玻璃/主题 Hook，长按面板材质走抖音原生。
+    DKSettingsRegister(DKKeyFeedMenuGlass, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeGlassChoice(DKKeyFeedMenuGlass, DKKeyFeedMenuGlassClear, @"长按菜单液态玻璃", nil);
+        return DKSettingsWithInfo(item,
+            @"视频与图文长按菜单及弹幕设置的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。"
+            @"开启后菜单文字与图标跟随抖音的深浅色：浅色模式为黑色，深色模式为白色。"
+            @"下次打开长按菜单时生效。评论的长按菜单跟随「分享面板液态玻璃」。");
+    });
+    DKSettingsRegister(DKKeyFeedMenuGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyFeedMenuGlassOpacity, @"长按菜单玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, nil);
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
+    });
+    if (!DKGlassOSAvailable()) return;
+    %init(DKFeedMenuGlassHooks);
+    if ([UIView instancesRespondToSelector:@selector(awe_preferDarkTheme)]
+        && [UIView instancesRespondToSelector:@selector(awe_cancelPreferredTheme)]
+        && [UIView instancesRespondToSelector:@selector(awe_hasPreferredTheme)]) {
+        %init(DKFeedMenuThemeHooks);
+    }
 }

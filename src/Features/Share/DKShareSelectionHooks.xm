@@ -1,4 +1,4 @@
-// 分享评论选人后的状态同步与发送按钮布局入口。
+// DKShareSelectionHooks.xm — 分享评论选人后的状态同步与发送按钮布局入口。
 #import "DKShareSelectionHooks.h"
 #import "DKGlassGuard.h"
 #import <objc/runtime.h>
@@ -84,9 +84,20 @@ NSString *DKShareSelectionHooksStatus(void) {
 %end
 %end
 
-// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    if (NO) %init(DKShareSelectionSectionHooks); // test3 native panels: never installed
-    if (NO) %init(DKShareSendButtonLayoutHooks); // test3 native panels: never installed
-    // 不安装选人/发送按钮 Hook，分享面板选人走抖音原生。
+    if (!DKGlassOSAvailable()) return;
+    gSelectionSectionClass = NSClassFromString(@"AWEIMShareImpl.ShareCommentHorizontalSectionController");
+    if (gSelectionSectionClass
+        && class_getInstanceMethod(gSelectionSectionClass,
+            @selector(createAdditionTextAndAppendToViewHierarchyWithShareContactList:))
+        && class_getInstanceMethod(gSelectionSectionClass,
+            @selector(shareContactList:stateDidChangeFromState:toState:))) {
+        %init(DKShareSelectionSectionHooks, DKShareCommentSelectionSection = gSelectionSectionClass);
+    } else {
+        gSelectionSectionClass = Nil;
+    }
+    gSendButtonClass = DKShareFindSendButtonClass();
+    if (gSendButtonClass) {
+        %init(DKShareSendButtonLayoutHooks, DKShareAdditionTextButton = gSendButtonClass);
+    }
 }

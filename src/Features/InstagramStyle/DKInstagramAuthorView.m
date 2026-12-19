@@ -41,7 +41,7 @@ static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *
     if (text.length == 0) return [[NSAttributedString alloc] initWithString:@"" attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
     NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:text attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
     NSError *err = nil;
-    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"#\\S+|@\\S+" options:0 error:&err];
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:&err];
     if (re && tagColor) {
         [re enumerateMatchesInString:text options:0 range:NSMakeRange(0, text.length) usingBlock:^(NSTextCheckingResult *m, __unused NSMatchingFlags flags, __unused BOOL *stop) {
             if (m.range.location != NSNotFound) {
@@ -292,6 +292,35 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
     return [clean componentsJoinedByString:@" "];
 }
 
+// 将折叠文案（换行压成空格、逐行去首尾空格）的 UTF-16 范围映回原文。
+static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
+    if (displayedRange.location == NSNotFound || displayedRange.length == 0) return NSMakeRange(NSNotFound, 0);
+    NSCharacterSet *newlines = NSCharacterSet.newlineCharacterSet;
+    NSCharacterSet *whitespace = NSCharacterSet.whitespaceCharacterSet;
+    NSMutableArray<NSNumber *> *offsets = [NSMutableArray array];
+    NSUInteger cursor = 0;
+    while (cursor <= raw.length) {
+        NSRange search = NSMakeRange(cursor, raw.length - cursor);
+        NSRange newline = [raw rangeOfCharacterFromSet:newlines options:0 range:search];
+        NSUInteger end = newline.location == NSNotFound ? raw.length : newline.location;
+        NSUInteger begin = cursor;
+        while (begin < end && [whitespace characterIsMember:[raw characterAtIndex:begin]]) begin++;
+        while (end > begin && [whitespace characterIsMember:[raw characterAtIndex:end - 1]]) end--;
+        if (end > begin) {
+            if (offsets.count) [offsets addObject:@(NSNotFound)]; // DKInsSingleLineCaption 合成的空格
+            for (NSUInteger i = begin; i < end; i++) [offsets addObject:@(i)];
+        }
+        if (newline.location == NSNotFound) break;
+        cursor = NSMaxRange(newline);
+    }
+    if (displayedRange.location >= offsets.count || displayedRange.length > offsets.count - displayedRange.location)
+        return NSMakeRange(NSNotFound, 0);
+    NSUInteger start = offsets[displayedRange.location].unsignedIntegerValue;
+    NSUInteger last = offsets[NSMaxRange(displayedRange) - 1].unsignedIntegerValue;
+    if (start == NSNotFound || last == NSNotFound || last < start) return NSMakeRange(NSNotFound, 0);
+    return NSMakeRange(start, last - start + 1);
+}
+
 @implementation DKInstagramAuthorView {
     UIButton *_avatarButton;
     UIImageView *_avatarImageView;
@@ -420,7 +449,7 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
         // 5. 第三行：严格单行视频文案（超出单行在行尾内联显示浅色「 ...」，点击拉起完整文案 + 日期 + 评论区）
         _captionButton = [UIButton buttonWithType:UIButtonTypeCustom];
         _captionButton.backgroundColor = UIColor.clearColor;
-        [_captionButton addTarget:self action:@selector(handleCaptionTap) forControlEvents:UIControlEventTouchUpInside];
+        [_captionButton addTarget:self action:@selector(handleCaptionTap:forEvent:) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:_captionButton];
 
         _captionLabel = [[UILabel alloc] init];
@@ -1037,10 +1066,81 @@ static NSString *DKInsSingleLineCaption(NSString *raw, BOOL *hadNewlineOut) {
     if (self.onTapMusic) self.onTapMusic();
 }
 
-- (void)handleCaptionTap {
+- (BOOL)dk_captionTagAtPoint:(CGPoint)point token:(NSString **)tokenOut isHashtag:(BOOL *)hashtagOut range:(NSRange *)rangeOut {
+    NSAttributedString *attributed = _captionLabel.attributedText;
+    NSString *visibleText = attributed.string ?: @"";
+    if (visibleText.length == 0 || !CGRectContainsPoint(_captionLabel.bounds, point)) return NO;
+
+    NSTextStorage *storage = [[NSTextStorage alloc] initWithAttributedString:attributed];
+    NSLayoutManager *layout = [[NSLayoutManager alloc] init];
+    [layout addTextContainer:[[NSTextContainer alloc] initWithSize:_captionLabel.bounds.size]];
+    [storage addLayoutManager:layout];
+    NSTextContainer *container = layout.textContainers.firstObject;
+    container.lineFragmentPadding = 0.0;
+    container.maximumNumberOfLines = _captionLabel.numberOfLines;
+    container.lineBreakMode = _captionLabel.lineBreakMode;
+    [layout ensureLayoutForTextContainer:container];
+    CGRect used = [layout usedRectForTextContainer:container];
+    // UILabel 垂直居中，而 TextKit 从容器顶部排字。
+    point.y -= (CGRectGetHeight(_captionLabel.bounds) - CGRectGetHeight(used)) * 0.5 - CGRectGetMinY(used);
+
+    CGFloat fraction = 0.0;
+    NSUInteger glyph = [layout glyphIndexForPoint:point inTextContainer:container fractionOfDistanceThroughGlyph:&fraction];
+    if (glyph >= layout.numberOfGlyphs) return NO;
+    CGRect glyphRect = [layout boundingRectForGlyphRange:NSMakeRange(glyph, 1) inTextContainer:container];
+    if (!CGRectContainsPoint(CGRectInset(glyphRect, -1.5, -1.5), point)) return NO;
+    NSUInteger character = [layout characterIndexForGlyphAtIndex:glyph];
+    if (character >= visibleText.length) return NO;
+
+    NSError *error = nil;
+    NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:&error];
+    if (!regex) return NO;
+    NSRange fullRange = NSMakeRange(0, visibleText.length);
+    NSTextCheckingResult *match = [regex firstMatchInString:visibleText options:0 range:fullRange];
+    while (match) {
+        if (NSLocationInRange(character, match.range)) {
+            NSString *matchedToken = [visibleText substringWithRange:match.range];
+            BOOL isHashtag = [matchedToken hasPrefix:@"#"];
+            NSString *tag = [matchedToken substringFromIndex:1];
+            NSCharacterSet *punctuation = NSCharacterSet.punctuationCharacterSet;
+            while (tag.length > 0) {
+                unichar last = [tag characterAtIndex:tag.length - 1];
+                if (last == '_' || ![punctuation characterIsMember:last]) break;
+                tag = [tag substringToIndex:tag.length - 1];
+            }
+            if (tag.length == 0) return NO;
+            NSRange clickableRange = NSMakeRange(match.range.location, tag.length + 1);
+            if (!NSLocationInRange(character, clickableRange)) return NO;
+            if (tokenOut) *tokenOut = tag;
+            if (hashtagOut) *hashtagOut = isHashtag;
+            if (rangeOut) *rangeOut = clickableRange;
+            return YES;
+        }
+        NSUInteger next = NSMaxRange(match.range);
+        if (next >= visibleText.length) break;
+        match = [regex firstMatchInString:visibleText options:0 range:NSMakeRange(next, visibleText.length - next)];
+    }
+    return NO;
+}
+
+- (void)handleCaptionTap:(__unused UIButton *)button forEvent:(UIEvent *)event {
     if (_captionText.length == 0) return;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
-    // 仅当文案超出单行（captionTruncated）或已展开时切换原地展开/收起；短文案无操作
+
+    UITouch *touch = event.allTouches.anyObject;
+    if (touch && self.onTapCaptionTag) {
+        CGPoint point = [touch locationInView:_captionLabel];
+        NSString *tag = nil;
+        BOOL hashtag = NO;
+        NSRange range = NSMakeRange(NSNotFound, 0);
+        if ([self dk_captionTagAtPoint:point token:&tag isHashtag:&hashtag range:&range]
+            && tag.length > 0) {
+            NSRange rawRange = _expanded ? range : DKInsCaptionRawRange(_captionText, range);
+            if (rawRange.location != NSNotFound && self.onTapCaptionTag(tag, hashtag, rawRange)) return;
+        }
+    }
+
+    // 非标签点击维持原有行为：仅长文案/已展开文案切换原地展开收起。
     if (!_captionTruncated && !_expanded) return;
     _expanded = !_expanded;
     _hasCachedPreferredHeight = NO;

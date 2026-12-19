@@ -1,9 +1,5 @@
-//
-//  DKSharePanelGlass.xm
-//  分享面板液态玻璃：卡片底色、关闭键、第三行圆钮，以及点头像后的输入覆盖层、
-//  发送按钮和表情栏。分享评论面板（长按评论 → 分享）并入同一开关，复用同一套材质。
-//  通讯录头像与输入文字本身不接管。
-//
+// DKSharePanelGlass.xm — 分享面板与分享评论面板的液态玻璃替换（面板底板、关闭键、功能圆钮、输入覆盖层、发送键与表情栏）。
+// 不接管通讯录头像与输入文字本身。
 
 #import "DouyinHeaders.h"
 #import "DKGlassFlexView.h"
@@ -12,11 +8,6 @@
 #import "DKSettings.h"
 #import "DKShareSelectionHooks.h"
 #import "DKShareImagePlate.h"
-#import "DKShareMenu.h"
-#import "DKInstagramStyle.h"
-
-static const CGFloat kDKInsShareSheetCornerRadius = 34.0;
-static char kSlotAppliedRadiusKey;
 #import "DKUtils.h"
 
 #import <QuartzCore/QuartzCore.h>
@@ -47,7 +38,6 @@ static char kCloseOriginalConfigKey;
 static char kCloseOriginalImageKey;
 static char kCloseOriginalStyleKey;
 static char kCloseAppliedStyleKey;
-static char kCloseAppliedConfigKey;
 static char kCloseModeKey;
 static char kCloseGlassKey;
 static char kCellImageStateKey;
@@ -71,13 +61,46 @@ static char kToolbarGlassKey;
 static char kPlateColorKey;
 static char kPlateOpaqueKey;
 static char kPlateGlassKey;
+static char kMaskColorKey;
+static char kMaskOpaqueKey;
 static char kCardLayerKey;
-static char kCardHiddenKey;
-static char kCommentMaskColorKey;
-static char kCommentMaskOpaqueKey;
+static char kCardFillKey;
 static char kCardGlassKey;
 static char kCardDividerKey;
 static char kCardDividerHiddenKey;
+static char kCommentGlassKey;
+static char kCommentTextStateKey;
+static char kCommentIconStateKey;
+static char kCommentFillStateKey;
+static char kCommentHiddenStateKey;
+
+@interface DKShareCommentTextState : NSObject
+@property (nonatomic, strong) id originalColor;
+@property (nonatomic, strong) UIColor *appliedColor;
+@property (nonatomic, copy) NSAttributedString *originalAttr;
+@property (nonatomic, copy) NSAttributedString *appliedAttr;
+@end
+
+@implementation DKShareCommentTextState
+@end
+
+@interface DKShareCommentIconState : NSObject
+@property (nonatomic, strong) UIImage *nativeImage;
+@property (nonatomic, strong) UIImage *installedImage;
+@property (nonatomic, strong) UIColor *nativeTint;
+@property (nonatomic, strong) UIColor *installedTint;
+@end
+
+@implementation DKShareCommentIconState
+@end
+
+@interface DKShareCommentFillState : NSObject
+@property (nonatomic, strong) id originalColor;
+@property (nonatomic, strong) UIColor *appliedColor;
+@end
+
+@implementation DKShareCommentFillState
+@end
 
 @interface DKShareCircleImageState : NSObject
 @property (nonatomic, strong) UIImage *nativeImage;
@@ -121,10 +144,9 @@ static BOOL DKShareColorOpaque(UIColor *color) {
     return color && CGColorGetAlpha(color.CGColor) >= 0.99;
 }
 
-// 抖音铺的白 / 近白底板（#FFFFFF、#F3F3F4）：不透明 + 高明度 + 低饱和。
-// 与去白底那套用同一对阈值；收 CGColor 是为了同时判 UIColor 与 CALayer 的填充。
-static BOOL DKShareCGColorIsLightFill(CGColorRef color, CGFloat minimumAlpha) {
-    if (!color || CGColorGetAlpha(color) < minimumAlpha) return NO;
+// 判定高明度低饱和浅色填充（不校验 alpha），供不透明白垫与半透明浅灰禁用遮罩共用。
+static BOOL DKShareCGColorIsLightPlate(CGColorRef color) {
+    if (!color) return NO;
     size_t count = CGColorGetNumberOfComponents(color);
     const CGFloat *components = CGColorGetComponents(color);
     if (!components) return NO;
@@ -144,18 +166,27 @@ static BOOL DKShareCGColorIsLightFill(CGColorRef color, CGFloat minimumAlpha) {
     return maximum >= kDKSharePlateLuma && saturation <= kDKSharePlateSat;
 }
 
+// 判定不透明高明度低饱和浅色底板，接收 CGColor 兼容 UIColor 与 CALayer 填充。
 static BOOL DKShareCGColorIsPlate(CGColorRef color) {
-    return DKShareCGColorIsLightFill(color, 0.99);
+    return color && CGColorGetAlpha(color) >= 0.99 && DKShareCGColorIsLightPlate(color);
+}
+
+// 判定选人后盖在上方未遮挡菜单行上的半透明浅灰禁用遮罩（如 rgba(0.9529, 0.9529, 0.9569, 0.8)）。
+static BOOL DKShareCGColorIsPlateMask(CGColorRef color) {
+    if (!color) return NO;
+    CGFloat alpha = CGColorGetAlpha(color);
+    return alpha >= 0.20 && alpha < 0.99 && DKShareCGColorIsLightPlate(color);
 }
 
 static UIUserInterfaceStyle DKShareStyleForView(UIView *view) {
     UIUserInterfaceStyle style = DKPluginInterfaceStyle(view);
     if (style == UIUserInterfaceStyleUnspecified) style = gGlassStyle;
+    if (style == UIUserInterfaceStyleUnspecified) style = view.traitCollection.userInterfaceStyle;
     return style == UIUserInterfaceStyleUnspecified ? UIUserInterfaceStyleLight : style;
 }
 
 static UIUserInterfaceStyle DKShareOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
-    return clear ? UIUserInterfaceStyleUnspecified : style;
+    return style;
 }
 
 static void DKShareApplyCloseStyle(UIButton *button, BOOL clear, UIUserInterfaceStyle style) {
@@ -172,7 +203,8 @@ static UIColor *DKShareTint(BOOL clear, UIUserInterfaceStyle style) {
 static UIColor *DKShareEffectTint(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
     UIColor *fixed = objc_getAssociatedObject(glass, &kGlassFixedTintKey);
-    if (fixed) return fixed;
+    if (fixed) return DKGlassOpacityTint(fixed, clear, style,
+                                         DKPrefFraction(DKKeySharePanelGlassOpacity, 100));
     return DKShareTint(clear, style);
 }
 
@@ -217,8 +249,29 @@ static void DKShareInstallEffect(UIVisualEffectView *glass, BOOL clear, UIUserIn
     objc_setAssociatedObject(glass, &kGlassStyleKey, @(style), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
+static BOOL DKShareIsCommentSheet(UIViewController *controller);
+static UIViewController *DKShareCommentSheetForView(UIView *view);
+
+static BOOL DKShareGlassInCommentSheet(UIVisualEffectView *glass) {
+    if ([objc_getAssociatedObject(glass, &kCommentGlassKey) boolValue]) return YES;
+    if (glass.superview && DKShareCommentSheetForView(glass.superview)) {
+        objc_setAssociatedObject(glass, &kCommentGlassKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return YES;
+    }
+    return NO;
+}
+
+static UIUserInterfaceStyle DKShareGlassEffectiveStyle(UIVisualEffectView *glass,
+                                                       UIUserInterfaceStyle fallback) {
+    if (DKShareGlassInCommentSheet(glass)) {
+        return UIUserInterfaceStyleDark;
+    }
+    return fallback;
+}
+
 static BOOL DKShareGlassNeedsUpdate(UIVisualEffectView *glass, BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
+    style = DKShareGlassEffectiveStyle(glass, style);
     if (glass.overrideUserInterfaceStyle != DKShareOverrideStyle(clear, style)) return YES;
     UIGlassEffect *current = [glass.effect isKindOfClass:UIGlassEffect.class]
         ? (UIGlassEffect *)glass.effect : nil;
@@ -239,6 +292,7 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
     for (UIButton *button in gCloseButtons.allObjects) DKShareApplyCloseStyle(button, clear, style);
     BOOL needs = NO;
     for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
+        glass.alpha = 1.0;
         if (DKShareGlassNeedsUpdate(glass, clear, style)) {
             needs = YES;
             break;
@@ -248,23 +302,21 @@ static void DKShareApplyStyle(UIUserInterfaceStyle style, BOOL animated) API_AVA
 
     DKShareRunAnimation(nil, animated, ^{
         for (UIVisualEffectView *glass in gGlassCarriers.allObjects) {
-            glass.overrideUserInterfaceStyle = DKShareOverrideStyle(clear, style);
+            UIUserInterfaceStyle effective = DKShareGlassEffectiveStyle(glass, style);
+            glass.overrideUserInterfaceStyle = DKShareOverrideStyle(clear, effective);
             if (!glass.effect || !DKShareGlassNeedsUpdate(glass, clear, style)) continue;
-            DKShareInstallEffect(glass, clear, style);
+            DKShareInstallEffect(glass, clear, effective);
         }
     });
 }
-
-static void DKShareRefreshVisible(void);
 
 static void DKShareObserveStyle(UIView *host) API_AVAILABLE(ios(26.0)) {
     UIWindowScene *scene = host.window.windowScene;
     if (!scene || scene == gObservedScene) return;
     gObservedScene = scene;
     [scene registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
-                       withHandler:^(__unused UIWindowScene *changed, __unused UITraitCollection *previous) {
-        DKShareApplyStyle(DKPluginInterfaceStyle(nil), YES);
-        DKShareRefreshVisible();
+                       withHandler:^(UIWindowScene *changed, __unused UITraitCollection *previous) {
+        DKShareApplyStyle(changed.traitCollection.userInterfaceStyle, YES);
     }];
 }
 
@@ -308,7 +360,7 @@ static void DKShareMaterialize(UIVisualEffectView *glass, UIViewController *cont
         return;
     }
     objc_setAssociatedObject(glass, &kGlassMaterializingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    DKShareRunAnimation(controller, controller != nil, ^{
+    DKShareRunAnimation(controller, YES, ^{
         if (!glass.superview || !DKShareEnabled()) {
             objc_setAssociatedObject(glass, &kGlassMaterializingKey,
                                      nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -316,6 +368,7 @@ static void DKShareMaterialize(UIVisualEffectView *glass, UIViewController *cont
         }
         UIUserInterfaceStyle style = gGlassStyle;
         if (style == UIUserInterfaceStyleUnspecified) style = DKShareStyleForView(glass);
+        style = DKShareGlassEffectiveStyle(glass, style);
         BOOL clear = DKShareUsesClear();
         glass.overrideUserInterfaceStyle = DKShareOverrideStyle(clear, style);
         DKShareInstallEffect(glass, clear, style);
@@ -389,7 +442,7 @@ static UIImage *DKShareDestainPlate(UIImage *image) {
 
 #pragma mark - 查找
 
-// 分享面板容器与分享评论面板的外壳都是这个类，取到只为读它的圆角。
+// 取外壳 DUXVisualEffectView 仅用于读取原生圆角。
 static UIView *DKShareEffectView(UIViewController *controller) {
     Class cls = NSClassFromString(kDKShareEffectClass);
     if (!cls || !controller.isViewLoaded) return nil;
@@ -414,7 +467,7 @@ static AWESharePanelViewController *DKShareContentController(UIViewController *c
     return nil;
 }
 
-UIButton *DKShareCloseButton(AWESharePanelViewController *controller) {
+static UIButton *DKShareCloseButton(AWESharePanelViewController *controller) {
     if (!controller.isViewLoaded) return nil;
     NSMutableArray<UIView *> *stack = [NSMutableArray arrayWithObject:controller.view];
     while (stack.count > 0) {
@@ -458,25 +511,17 @@ static UIVisualEffectView *DKShareAttachPanel(UIView *slot, UIView *shell)
     if (!glass) {
         if ([slot.subviews.firstObject isKindOfClass:UIVisualEffectView.class]) return nil;
         glass = DKShareMakeShell();
-        ((DKGlassFlexView *)glass).flexSourceView = slot;
-        objc_setAssociatedObject(slot, &kSlotGlassKey, glass, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [gGlassCarriers addObject:glass];
-        gEverAttached = YES;
-    }
-    BOOL insStyle = DKInstagramStyleEnabled();
-    CGFloat radius = insStyle ? kDKInsShareSheetCornerRadius : shell.layer.cornerRadius;
-    if (radius <= 0.0) radius = kDKShareRadiusFloor;
-    CGFloat encodedRadius = insStyle ? -radius : radius;
-    NSNumber *appliedNum = objc_getAssociatedObject(slot, &kSlotAppliedRadiusKey);
-    if (!appliedNum || fabs(appliedNum.doubleValue - encodedRadius) > 0.25) {
-        UICornerRadius *top = insStyle
-            ? [UICornerRadius fixedRadius:kDKInsShareSheetCornerRadius]
-            : [UICornerRadius containerConcentricRadiusWithMinimum:radius];
+        CGFloat radius = shell.layer.cornerRadius;
+        if (radius <= 0.0) radius = kDKShareRadiusFloor;
+        UICornerRadius *top = [UICornerRadius containerConcentricRadiusWithMinimum:radius];
         glass.cornerConfiguration =
             [UICornerConfiguration configurationWithUniformTopRadius:top
                                                     bottomLeftRadius:nil
                                                    bottomRightRadius:nil];
-        objc_setAssociatedObject(slot, &kSlotAppliedRadiusKey, @(encodedRadius), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        ((DKGlassFlexView *)glass).flexSourceView = slot;
+        objc_setAssociatedObject(slot, &kSlotGlassKey, glass, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [gGlassCarriers addObject:glass];
+        gEverAttached = YES;
     }
     if (!CGRectEqualToRect(glass.frame, slot.bounds)) glass.frame = slot.bounds;
     DKShareEnsureBackmost(slot, glass);
@@ -490,7 +535,6 @@ static void DKShareDetachPanel(UIView *slot) {
     slot.backgroundColor = original;
     objc_setAssociatedObject(slot, &kSlotColorKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(slot, &kSlotGlassKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(slot, &kSlotAppliedRadiusKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 #pragma mark - 关闭键
@@ -535,12 +579,11 @@ static void DKShareRestoreClose(UIButton *button) {
     objc_setAssociatedObject(button, &kCloseOriginalStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(button, &kCloseAppliedStyleKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(button, &kCloseOriginalConfigKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(button, &kCloseAppliedConfigKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(button, &kCloseOriginalImageKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(button, &kCloseModeKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
-static void DKShareApplyCloseOverlay(UIButton *button)
+static void DKShareApplyCloseOverlay(UIButton *button, UIViewController *controller)
     API_AVAILABLE(ios(26.0)) {
     UIImage *original = objc_getAssociatedObject(button, &kCloseOriginalImageKey);
     if (original) {
@@ -563,14 +606,11 @@ static void DKShareApplyCloseOverlay(UIButton *button)
     DKSharePlaceGlass(glass, button.frame, host, button);
     objc_setAssociatedObject(button, &kCloseModeKey,
                              @(DKShareCloseModeOverlay), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    DKShareMaterialize(glass, nil);
+    DKShareMaterialize(glass, controller);
 }
 
 static BOOL DKShareApplyCloseOfficial(UIButton *button) API_AVAILABLE(ios(26.0)) {
     if (![UIButtonConfiguration respondsToSelector:@selector(glassButtonConfiguration)]) return NO;
-    UIButtonConfiguration *applied = objc_getAssociatedObject(button, &kCloseAppliedConfigKey);
-    if (applied && button.configuration == applied
-        && [objc_getAssociatedObject(button, &kCloseModeKey) integerValue] == DKShareCloseModeOfficial) return YES;
     DKShareRemoveCloseOverlay(button);
 
     UIImage *original = objc_getAssociatedObject(button, &kCloseOriginalImageKey);
@@ -579,7 +619,6 @@ static BOOL DKShareApplyCloseOfficial(UIButton *button) API_AVAILABLE(ios(26.0))
     config.contentInsets = NSDirectionalEdgeInsetsZero;
     if (original) config.image = DKShareDestainPlate(original);
     button.configuration = config;
-    objc_setAssociatedObject(button, &kCloseAppliedConfigKey, button.configuration, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(button, &kCloseModeKey,
                              @(DKShareCloseModeOfficial), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     return YES;
@@ -591,7 +630,11 @@ static void DKShareApplyClose(UIButton *button, UIViewController *controller)
     DKShareRememberClose(button);
     [gCloseButtons addObject:button];
     DKShareApplyCloseStyle(button, DKShareUsesClear(), DKShareStyleForView(controller.view));
-    if (DKShareUsesClear() || !DKShareApplyCloseOfficial(button)) DKShareApplyCloseOverlay(button);
+    if (DKShareUsesClear()) {
+        DKShareApplyCloseOverlay(button, controller);
+        return;
+    }
+    if (!DKShareApplyCloseOfficial(button)) DKShareApplyCloseOverlay(button, controller);
 }
 
 #pragma mark - 第三行圆钮
@@ -778,8 +821,7 @@ static void DKShareRestoreOverlay(UIView *overlay) {
     }
 }
 
-// 清底色、摘原生 effect、藏顶部分割线。分享评论面板的覆盖层落在输入区白垫的玻璃上，
-// 只做到这一步；分享面板还要接着自己挂一块玻璃。
+// 清除覆盖层底色、原生 effect 与顶部分割线；分享评论面板复用下层白垫玻璃，不另挂玻璃。
 static void DKShareStripOverlay(UIView *overlay) {
     if (!overlay) return;
     DKShareRememberColor(overlay, &kOverlayColorKey, &kOverlayOpaqueKey);
@@ -792,7 +834,7 @@ static void DKShareStripOverlay(UIView *overlay) {
             objc_setAssociatedObject(overlay, &kOverlayEffectKey,
                                      effectView.effect, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
-        // 本函数会被覆盖层自己的布局回调反复调用，重复写 effect 会再挑一次布局。
+        // 避免在布局回调中重复写 nil 再次触发布局。
         if (effectView.effect) effectView.effect = nil;
     }
     objc_setAssociatedObject(overlay, &kOverlayTakenKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -827,7 +869,6 @@ static BOOL DKShareIsSendButton(UIView *view) {
     if (!view) return NO;
     if (CGRectGetHeight(view.bounds) < 36.0) return NO;
 
-    // 覆盖层内先按语义类名识别，再对其他 UIControl 使用标题判定。
     NSString *className = NSStringFromClass(view.class);
     if ([className containsString:@"ShareAdditionTextButton"]) return YES;
     if (![view isKindOfClass:UIControl.class]) return NO;
@@ -1002,8 +1043,7 @@ static void DKShareRestoreInput(AWESharePanelViewController *content) {
 
 #pragma mark - 分享评论面板
 
-// 不透明浅色底板槽：记原色清透明，最底层挂一块玻璃。
-// corners 为 nil 时圆角交给宿主的裁剪，只在新建玻璃时写一次。
+// 接管不透明浅色底板槽并挂底层玻璃；corners 为 nil 时由宿主裁剪圆角。
 static UIVisualEffectView *DKShareApplyPlate(UIView *slot, UICornerConfiguration *corners,
                                              UIViewController *controller)
     API_AVAILABLE(ios(26.0)) {
@@ -1017,6 +1057,7 @@ static UIVisualEffectView *DKShareApplyPlate(UIView *slot, UICornerConfiguration
 
     BOOL fresh = objc_getAssociatedObject(slot, &kPlateGlassKey) == nil;
     UIVisualEffectView *glass = DKShareEnsureGlass(slot, &kPlateGlassKey, slot);
+    objc_setAssociatedObject(glass, &kCommentGlassKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     if (fresh && corners) glass.cornerConfiguration = corners;
     if (!CGRectEqualToRect(glass.frame, slot.bounds)) glass.frame = slot.bounds;
     DKShareEnsureBackmost(slot, glass);
@@ -1030,8 +1071,28 @@ static void DKShareRestorePlate(UIView *slot) {
     DKShareRestoreColor(slot, &kPlateColorKey, &kPlateOpaqueKey);
 }
 
-// 白卡片底画在行内一层非视图 CALayer 上：CAShapeLayer 看 fillColor、普通层看 backgroundColor。
-// 同一行还有一层行间分割线，靠「够不够一块卡片大」把它排除掉。
+// 选人后抖音在输入区白垫上方与联系人行之间盖一层半透明浅灰禁用遮罩（仍拦截点击），改成暗色玻璃匹配的深色轻压暗或清掉灰雾。
+static UIColor *DKSharePlateMaskColor(void) {
+    return [UIColor colorWithWhite:0.0 alpha:0.28];
+}
+
+static void DKShareApplyPlateMask(UIView *mask) {
+    if (!mask) return;
+    BOOL taken = objc_getAssociatedObject(mask, &kMaskColorKey) != nil;
+    if (!taken && !DKShareCGColorIsPlateMask(mask.backgroundColor.CGColor)) return;
+    DKShareRememberColor(mask, &kMaskColorKey, &kMaskOpaqueKey);
+    UIColor *want = DKSharePlateMaskColor();
+    if (![mask.backgroundColor isEqual:want]) mask.backgroundColor = want;
+    mask.opaque = NO;
+    gEverAttached = YES;
+}
+
+static void DKShareRestorePlateMask(UIView *mask) {
+    if (!mask) return;
+    DKShareRestoreColor(mask, &kMaskColorKey, &kMaskOpaqueKey);
+}
+
+// 卡片底为行内非视图 CALayer（CAShapeLayer 或普通层），按可用尺寸排除同层分割线。
 static CGRect DKShareCardRect(CALayer *layer) {
     if ([layer isKindOfClass:CAShapeLayer.class]) {
         CGPathRef path = ((CAShapeLayer *)layer).path;
@@ -1048,7 +1109,7 @@ static CGRect DKShareCardRect(CALayer *layer) {
 static CALayer *DKShareCardLayer(UIView *view, NSUInteger depth) {
     if (!view || depth > 3) return nil;
     for (CALayer *layer in view.layer.sublayers) {
-        // 视图自带的层由视图那条路处理，只认抖音直接加上来的绘制层。
+        // 跳过 UIView 宿主层，仅匹配直接添加的绘制 sublayer。
         if ([layer.delegate isKindOfClass:UIView.class]) continue;
         CGColorRef fill = [layer isKindOfClass:CAShapeLayer.class]
             ? ((CAShapeLayer *)layer).fillColor : layer.backgroundColor;
@@ -1063,12 +1124,8 @@ static CALayer *DKShareCardLayer(UIView *view, NSUInteger depth) {
     return nil;
 }
 
-// 行间分割线与卡片底是同一层视图上的两个非视图 sublayer。每行成了独立胶囊之后那条线会浮在
-// 两枚胶囊中间的空隙里，要藏起来。判据与 DKShareFindDivider 同款，只是那条找视图、这条找层：
-// 卡片层本身按指针排除，剩下的按「细长」认——卡片有一整行那么高，分割线是亚像素。
-// 只接管当前可见的那条：抖音自己就藏起来的（末行、或它另有判断）不必碰，
-// 也就不会在还原时把一条本不该出现的线写回去。
-// 高度不设下限——描边画的一条线，路径包围盒高度是 0。
+// 行间分割线与卡片底同为非视图 sublayer，拆成独立胶囊后隐藏可见的细长分割线。
+// 高度不设下限（描边路径包围盒高度可为 0）；跳过已隐藏的层，避免还原时误显。
 static CALayer *DKShareFindCardDivider(UIView *host, CALayer *card) {
     for (CALayer *layer in host.layer.sublayers) {
         if (layer == card || layer.hidden || [layer.delegate isKindOfClass:UIView.class]) continue;
@@ -1078,7 +1135,7 @@ static CALayer *DKShareFindCardDivider(UIView *host, CALayer *card) {
     return nil;
 }
 
-// 抖音复用行之后会把 hidden 写回来，每轮布局都重设一次。记着的层脱离层级就重新找。
+// 复用后会重写 hidden，每轮布局重设；层脱离层级时重新查找。
 static void DKShareHideCardDivider(UICollectionViewCell *cell, UIView *host, CALayer *card) {
     CALayer *divider = objc_getAssociatedObject(cell, &kCardDividerKey);
     if (divider && !divider.superlayer) {
@@ -1089,7 +1146,6 @@ static void DKShareHideCardDivider(UICollectionViewCell *cell, UIView *host, CAL
     if (!divider) {
         divider = DKShareFindCardDivider(host, card);
         if (!divider) return;
-        // 判据已经排掉了藏着的层，记下的原状态恒为「可见」。
         objc_setAssociatedObject(cell, &kCardDividerKey, divider, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(cell, &kCardDividerHiddenKey, @NO, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -1106,24 +1162,27 @@ static void DKShareRestoreCardDivider(UICollectionViewCell *cell) {
 
 static void DKShareRestoreCardCell(UICollectionViewCell *cell) {
     CALayer *layer = objc_getAssociatedObject(cell, &kCardLayerKey);
-    NSNumber *hidden = objc_getAssociatedObject(cell, &kCardHiddenKey);
-    if (layer && hidden) layer.hidden = hidden.boolValue;
+    UIColor *fill = objc_getAssociatedObject(cell, &kCardFillKey);
+    if (layer && fill) {
+        if ([layer isKindOfClass:CAShapeLayer.class]) ((CAShapeLayer *)layer).fillColor = fill.CGColor;
+        else layer.backgroundColor = fill.CGColor;
+    }
     DKShareRestoreCardDivider(cell);
     DKShareDiscardGlass(cell, &kCardGlassKey);
     objc_setAssociatedObject(cell, &kCardLayerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    objc_setAssociatedObject(cell, &kCardHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(cell, &kCardFillKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [gCardCells removeObject:cell];
 }
 
-// 每行一枚独立胶囊：矩形取抖音那块卡片底的实际几何，上下各内缩 kDKShareCardGapInset 让相邻两行
-// 之间露出面板玻璃，圆角交给系统 capsuleConfiguration 按内缩后的高度算，行序与行数都不参与。
-static void DKShareApplyCardCell(UICollectionViewCell *cell, UIViewController *controller)
+// 按卡片层几何上下内缩挂独立胶囊玻璃。covered 表示被输入区白垫遮盖：
+// 此时隐藏卡片玻璃避免三层叠加，同时保持清除填充与隐藏分割线。
+static void DKShareApplyCardCell(UICollectionViewCell *cell, UIViewController *controller,
+                                 BOOL covered)
     API_AVAILABLE(ios(26.0)) {
     CALayer *layer = objc_getAssociatedObject(cell, &kCardLayerKey);
-    // 抖音换掉绘制层时旧层会脱离层级，记着的那个再清也没用，重新找一次。
     if (layer && !layer.superlayer) {
         objc_setAssociatedObject(cell, &kCardLayerKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(cell, &kCardHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(cell, &kCardFillKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         layer = nil;
     }
     BOOL taken = layer != nil;
@@ -1133,25 +1192,29 @@ static void DKShareApplyCardCell(UICollectionViewCell *cell, UIViewController *c
         ? (UIView *)layer.superlayer.delegate : nil;
     if (!host) return;
 
-    // 玻璃挂到行最底层，而不是塞进持有卡片底的那层视图：那层里还有别的裸 sublayer，
-    // insertSubview:atIndex:0 只在视图之间排序，玻璃会排到裸层之后把它们盖掉。
+    // 玻璃挂在 cell 最底层而非卡片宿主视图内，避免 insertSubview:atIndex:0 盖住宿主上的裸 sublayer。
     CGRect rect = CGRectInset([host convertRect:DKShareCardRect(layer) toView:cell],
                               0.0, kDKShareCardGapInset);
     if (!DKShareRectUsable(rect)) return;
 
+    BOOL shape = [layer isKindOfClass:CAShapeLayer.class];
     if (!taken) {
+        CGColorRef fill = shape ? ((CAShapeLayer *)layer).fillColor : layer.backgroundColor;
         objc_setAssociatedObject(cell, &kCardLayerKey, layer, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        objc_setAssociatedObject(cell, &kCardHiddenKey, @(layer.hidden), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(cell, &kCardFillKey, [UIColor colorWithCGColor:fill],
+                                 OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [gCardCells addObject:cell];
     }
-    // Theme updates can write the native fill back independently of the cell's layout.
-    // Keep the plate hidden while retaining its geometry and native fill for reuse.
-    if (!layer.hidden) layer.hidden = YES;
+    // 复用后会重写填充与分割线，每轮布局补清。
+    if (shape) ((CAShapeLayer *)layer).fillColor = NULL;
+    else layer.backgroundColor = NULL;
     DKShareHideCardDivider(cell, host, layer);
 
     BOOL fresh = objc_getAssociatedObject(cell, &kCardGlassKey) == nil;
     UIVisualEffectView *glass = DKShareEnsureGlass(cell, &kCardGlassKey, cell);
+    objc_setAssociatedObject(glass, &kCommentGlassKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     glass.autoresizingMask = UIViewAutoresizingNone;
+    if (glass.hidden != covered) glass.hidden = covered;
     if (fresh) glass.cornerConfiguration = [UICornerConfiguration capsuleConfiguration];
     DKSharePlaceGlass(glass, rect, cell, nil);
     DKShareMaterialize(glass, controller);
@@ -1171,8 +1234,7 @@ static BOOL DKShareIsCommentSheet(UIViewController *controller) {
     return [NSStringFromClass(controller.class) isEqualToString:kDKShareCommentSheetClass];
 }
 
-// 底色槽只按「画底的普通视图」排除，不按类名精确匹配：
-// KVO / 动画会给视图换 isa，object_getClass 拿到的是运行时子类，精确比类会漏判。
+// 排除已知非底板基类而非精确比对 UIView 类名，避免 KVO/动画动态子类漏判。
 static BOOL DKShareCanBePlate(UIView *view) {
     return ![view isKindOfClass:UIScrollView.class]
         && ![view isKindOfClass:UIVisualEffectView.class]
@@ -1181,7 +1243,6 @@ static BOOL DKShareCanBePlate(UIView *view) {
         && ![view isKindOfClass:UILabel.class];
 }
 
-// 面板底色槽：外壳 contentView 里那张满幅不透明浅底。
 static UIView *DKShareCommentSlot(UIView *shell) {
     UIView *host = [shell isKindOfClass:UIVisualEffectView.class]
         ? ((UIVisualEffectView *)shell).contentView : shell;
@@ -1197,11 +1258,13 @@ static UIView *DKShareCommentSlot(UIView *shell) {
 }
 
 // 输入区白垫盖住列表，且比覆盖层高（还罩着表情面板那一段），玻璃挂它、覆盖层只清底色。
+// 当菜单项较多（如有「保存到相册」）导致白垫未完全盖到联系人底部时，抖音还会在缝隙上铺一层半透明浅灰禁用遮罩（mask）。
 static void DKShareCommentWalk(UIViewController *list, UIView **overlay,
-                               UIView **plate, UIView **toolbar) {
+                               UIView **plate, UIView **toolbar, UIView **mask) {
     if (overlay) *overlay = nil;
     if (plate) *plate = nil;
     if (toolbar) *toolbar = nil;
+    if (mask) *mask = nil;
     if (!list.isViewLoaded) return;
 
     Class overlayClass = DKShareOverlayClass();
@@ -1214,53 +1277,378 @@ static void DKShareCommentWalk(UIViewController *list, UIView **overlay,
         }
     }
     if (overlay) *overlay = found;
-    if (!plate) return;
+    if (!plate && !mask) return;
     for (UIView *subview in list.view.subviews) {
         if (subview == found || (toolbar && subview == *toolbar)) continue;
-        if (objc_getAssociatedObject(subview, &kPlateColorKey)) {
-            *plate = subview;
-            return;
+        if (plate && !*plate) {
+            if (objc_getAssociatedObject(subview, &kPlateColorKey)) {
+                *plate = subview;
+                continue;
+            }
+            if (found && DKShareCanBePlate(subview)
+                && DKShareCGColorIsPlate(subview.backgroundColor.CGColor)
+                && CGRectGetMinY(subview.frame) <= CGRectGetMinY(found.frame) + 1.0
+                && CGRectGetMaxY(subview.frame) >= CGRectGetMaxY(found.frame) - 1.0
+                && CGRectGetWidth(subview.frame) >= CGRectGetWidth(found.frame) - 1.0) {
+                *plate = subview;
+                continue;
+            }
         }
-        if (!found || !DKShareCanBePlate(subview)) continue;
-        if (!DKShareCGColorIsPlate(subview.backgroundColor.CGColor)) continue;
-        // 1pt 余量：白垫和覆盖层顶边对齐，浮点噪声不该判成「没框住」。
-        if (CGRectGetMinY(subview.frame) > CGRectGetMinY(found.frame) + 1.0) continue;
-        if (CGRectGetMaxY(subview.frame) < CGRectGetMaxY(found.frame) - 1.0) continue;
-        if (CGRectGetWidth(subview.frame) < CGRectGetWidth(found.frame) - 1.0) continue;
-        *plate = subview;
-        return;
+        if (mask && !*mask) {
+            if (objc_getAssociatedObject(subview, &kMaskColorKey)) {
+                *mask = subview;
+                continue;
+            }
+            if (found && DKShareCanBePlate(subview)
+                && DKShareCGColorIsPlateMask(subview.backgroundColor.CGColor)
+                && CGRectGetWidth(subview.frame) >= CGRectGetWidth(found.frame) - 1.0
+                && CGRectGetMaxY(subview.frame) <= CGRectGetMinY(found.frame) + 2.0) {
+                *mask = subview;
+                continue;
+            }
+        }
     }
-}
-
-// The selection mask sits above the composer and continues to block the action rows.
-static UIView *DKShareCommentActionMask(UIView *host, UIView *overlay) {
-    for (UIView *view in host.subviews) {
-        if (objc_getAssociatedObject(view, &kCommentMaskColorKey)) return view;
-        if (!overlay || view == overlay || !DKShareCanBePlate(view)) continue;
-        if (!DKShareCGColorIsLightFill(view.backgroundColor.CGColor, 0.5)) continue;
-        if (fabs(CGRectGetWidth(view.frame) - CGRectGetWidth(overlay.frame)) > 1.0
-            || fabs(CGRectGetMaxY(view.frame) - CGRectGetMinY(overlay.frame)) > 1.0
-            || CGRectGetHeight(view.frame) < 40.0) continue;
-        return view;
-    }
-    return nil;
 }
 
 static UIViewController *DKShareCommentList(UIViewController *sheet) {
     return DKChildControllerNamed(sheet, kDKShareCommentListClass);
 }
 
+#pragma mark - 分享评论面板浅色字体与按钮图标
+
+static BOOL gCommentStyling = NO;
+
+// 将黑系色转为保留原透明度的浅白色；火焰橙、红点红等彩色或已为浅色则保持不变。
+static UIColor *DKShareLightInkForColor(UIColor *color) {
+    if (!color) return nil;
+    UITraitCollection *traits =
+        [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleLight];
+    UIColor *resolved = [color resolvedColorWithTraitCollection:traits];
+    if (!DKGlassColorIsInk(resolved)) return color;
+    CGFloat alpha = CGColorGetAlpha(resolved.CGColor);
+    if (alpha <= 0.0) alpha = 1.0;
+    return [UIColor colorWithWhite:1.0 alpha:MIN(1.0, MAX(alpha, 0.92))];
+}
+
+static NSAttributedString *DKShareLightAttributedText(NSAttributedString *attr, BOOL *changed) {
+    if (changed) *changed = NO;
+    if (!attr.length) return attr;
+    NSMutableAttributedString *mutableAttr = [attr mutableCopy];
+    __block BOOL didChange = NO;
+    [attr enumerateAttribute:NSForegroundColorAttributeName
+                     inRange:NSMakeRange(0, attr.length)
+                     options:0
+                  usingBlock:^(id value, NSRange range, __unused BOOL *stop) {
+        if (![value isKindOfClass:UIColor.class]) return;
+        UIColor *light = DKShareLightInkForColor((UIColor *)value);
+        if (light && ![light isEqual:value]) {
+            [mutableAttr addAttribute:NSForegroundColorAttributeName value:light range:range];
+            didChange = YES;
+        }
+    }];
+    if (changed) *changed = didChange;
+    return didChange ? mutableAttr : attr;
+}
+
+static void DKShareApplyCommentLabel(UILabel *label) {
+    if (!label) return;
+    DKShareCommentTextState *state = objc_getAssociatedObject(label, &kCommentTextStateKey);
+    if (!state) {
+        state = [DKShareCommentTextState new];
+        objc_setAssociatedObject(label, &kCommentTextStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+
+    UIColor *current = label.textColor;
+    if (!state.originalColor
+        || (current && ![current isEqual:state.originalColor] && ![current isEqual:state.appliedColor])) {
+        state.originalColor = current ?: [NSNull null];
+    }
+    UIColor *base = [state.originalColor isKindOfClass:UIColor.class]
+        ? (UIColor *)state.originalColor : current;
+    UIColor *want = DKShareLightInkForColor(base);
+    if (want && ![current isEqual:want]) label.textColor = want;
+    state.appliedColor = want;
+
+    NSAttributedString *attr = label.attributedText;
+    if (attr.length) {
+        if (!state.originalAttr
+            || (![attr isEqualToAttributedString:state.originalAttr]
+                && (!state.appliedAttr || ![attr isEqualToAttributedString:state.appliedAttr]))) {
+            state.originalAttr = attr;
+        }
+        BOOL changed = NO;
+        NSAttributedString *lightAttr = DKShareLightAttributedText(state.originalAttr ?: attr, &changed);
+        if (changed && ![attr isEqualToAttributedString:lightAttr]) {
+            label.attributedText = lightAttr;
+            state.appliedAttr = lightAttr;
+        }
+    }
+}
+
+static void DKShareRestoreCommentLabel(UILabel *label) {
+    DKShareCommentTextState *state = objc_getAssociatedObject(label, &kCommentTextStateKey);
+    if (!state) return;
+    objc_setAssociatedObject(label, &kCommentTextStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([state.originalColor isKindOfClass:UIColor.class]) {
+        label.textColor = (UIColor *)state.originalColor;
+    }
+    if (state.originalAttr && state.appliedAttr
+        && [label.attributedText isEqualToAttributedString:state.appliedAttr]) {
+        label.attributedText = state.originalAttr;
+    }
+}
+
+static void DKShareApplyCommentTextView(UITextView *textView) {
+    if (!textView) return;
+    DKShareCommentTextState *state = objc_getAssociatedObject(textView, &kCommentTextStateKey);
+    if (!state) {
+        state = [DKShareCommentTextState new];
+        objc_setAssociatedObject(textView, &kCommentTextStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    UIColor *current = textView.textColor;
+    if (!state.originalColor
+        || (current && ![current isEqual:state.originalColor] && ![current isEqual:state.appliedColor])) {
+        state.originalColor = current ?: [NSNull null];
+    }
+    UIColor *base = [state.originalColor isKindOfClass:UIColor.class]
+        ? (UIColor *)state.originalColor : current;
+    UIColor *want = DKShareLightInkForColor(base) ?: [UIColor colorWithWhite:1.0 alpha:0.95];
+    if (want && ![current isEqual:want]) textView.textColor = want;
+    state.appliedColor = want;
+    textView.tintColor = [UIColor colorWithWhite:1.0 alpha:0.92];
+}
+
+static void DKShareRestoreCommentTextView(UITextView *textView) {
+    DKShareCommentTextState *state = objc_getAssociatedObject(textView, &kCommentTextStateKey);
+    if (!state) return;
+    objc_setAssociatedObject(textView, &kCommentTextStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if ([state.originalColor isKindOfClass:UIColor.class]) {
+        textView.textColor = (UIColor *)state.originalColor;
+    }
+}
+
+// 判定单色深灰/纯黑线条小图标（排除彩色火焰、微信绿标、头像照片等）。
+static BOOL DKShareImageIsDarkMonochrome(UIImage *image) {
+    if (!image) return NO;
+    if (image.renderingMode == UIImageRenderingModeAlwaysTemplate) return YES;
+    CGImageRef cgImage = image.CGImage;
+    if (!cgImage) return NO;
+    size_t width = CGImageGetWidth(cgImage);
+    size_t height = CGImageGetHeight(cgImage);
+    if (width == 0 || height == 0 || width > 128 || height > 128) return NO;
+
+    size_t sampleW = MIN(width, (size_t)32);
+    size_t sampleH = MIN(height, (size_t)32);
+    uint8_t pixels[32 * 32 * 4] = {0};
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef ctx = CGBitmapContextCreate(
+        pixels, sampleW, sampleH, 8, sampleW * 4, space,
+        kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(space);
+    if (!ctx) return NO;
+    CGContextDrawImage(ctx, CGRectMake(0, 0, sampleW, sampleH), cgImage);
+    CGContextRelease(ctx);
+
+    NSUInteger visible = 0;
+    NSUInteger darkMono = 0;
+    for (size_t i = 0; i < sampleW * sampleH; i++) {
+        uint8_t r = pixels[i * 4 + 0];
+        uint8_t g = pixels[i * 4 + 1];
+        uint8_t b = pixels[i * 4 + 2];
+        uint8_t a = pixels[i * 4 + 3];
+        if (a < 38) continue;
+        visible++;
+        CGFloat rf = r / (CGFloat)a;
+        CGFloat gf = g / (CGFloat)a;
+        CGFloat bf = b / (CGFloat)a;
+        CGFloat maxC = MAX(rf, MAX(gf, bf));
+        CGFloat minC = MIN(rf, MIN(gf, bf));
+        CGFloat sat = maxC > 0.01 ? (maxC - minC) / maxC : 0.0;
+        if (maxC <= 0.42 && sat <= 0.45) darkMono++;
+    }
+    return visible > 0 && (darkMono * 100 / visible) >= 80;
+}
+
+static BOOL DKShareViewInsideAvatarOrStreak(UIView *view) {
+    for (UIView *node = view; node; node = node.superview) {
+        NSString *cls = NSStringFromClass(node.class);
+        if ([cls containsString:@"StreakFlame"]) return YES;
+        if ([cls containsString:@"ShareContactListTargetCell"]
+            || [cls containsString:@"ShareContactListCustomCell"]) {
+            return YES;
+        }
+        if ([cls isEqualToString:kDKShareCommentSheetClass]) break;
+    }
+    return NO;
+}
+
+static void DKShareApplyCommentIcon(UIImageView *imageView) {
+    if (!imageView || DKShareViewInsideAvatarOrStreak(imageView)) return;
+    CGSize size = imageView.bounds.size;
+    if (size.width > 36.0 || size.height > 36.0) return;
+
+    DKShareCommentIconState *state = objc_getAssociatedObject(imageView, &kCommentIconStateKey);
+    UIImage *current = imageView.image;
+    if (!current) return;
+
+    if (state && current == state.installedImage) {
+        UIColor *tint = [UIColor colorWithWhite:1.0 alpha:0.92];
+        if (![imageView.tintColor isEqual:tint]) imageView.tintColor = tint;
+        state.installedTint = tint;
+        return;
+    }
+
+    UIImage *base = (state && current == state.installedImage) ? state.nativeImage : current;
+    if (!DKShareImageIsDarkMonochrome(base)) return;
+
+    if (!state) {
+        state = [DKShareCommentIconState new];
+        state.nativeTint = imageView.tintColor;
+        objc_setAssociatedObject(imageView, &kCommentIconStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    state.nativeImage = base;
+    UIImage *templated = [base imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    UIColor *tint = [UIColor colorWithWhite:1.0 alpha:0.92];
+    state.installedImage = templated;
+    state.installedTint = tint;
+    if (imageView.image != templated) imageView.image = templated;
+    if (![imageView.tintColor isEqual:tint]) imageView.tintColor = tint;
+}
+
+static void DKShareRestoreCommentIcon(UIImageView *imageView) {
+    DKShareCommentIconState *state = objc_getAssociatedObject(imageView, &kCommentIconStateKey);
+    if (!state) return;
+    objc_setAssociatedObject(imageView, &kCommentIconStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (imageView.image == state.installedImage && state.nativeImage) {
+        imageView.image = state.nativeImage;
+    }
+    if (state.nativeTint) imageView.tintColor = state.nativeTint;
+}
+
+static void DKShareApplyCommentDecoration(UIView *view) {
+    if (!view || [view isKindOfClass:UILabel.class] || [view isKindOfClass:UIImageView.class]
+        || [view isKindOfClass:UIVisualEffectView.class] || [view isKindOfClass:UIControl.class]) {
+        return;
+    }
+    CGRect bounds = view.bounds;
+    UIColor *bg = view.backgroundColor;
+    if (!bg) return;
+    CGFloat alpha = CGColorGetAlpha(bg.CGColor);
+
+    // 1) 顶部拖拽指示小横条（宽约 32、高约 4，半透明黑灰）改成半透明浅白。
+    if (bounds.size.width >= 24.0 && bounds.size.width <= 48.0
+        && bounds.size.height >= 2.5 && bounds.size.height <= 6.0
+        && alpha > 0.05 && alpha < 0.6) {
+        DKShareCommentFillState *state = objc_getAssociatedObject(view, &kCommentFillStateKey);
+        if (!state) {
+            state = [DKShareCommentFillState new];
+            state.originalColor = bg;
+            objc_setAssociatedObject(view, &kCommentFillStateKey, state, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        UIColor *lightBar = [UIColor colorWithWhite:1.0 alpha:0.38];
+        state.appliedColor = lightBar;
+        if (![bg isEqual:lightBar]) view.backgroundColor = lightBar;
+        return;
+    }
+
+    // 2) UICollectionReusableView 里的深色细横分割线（高 <= 1.5、宽 >= 200）在独立胶囊玻璃间隐藏。
+    if (bounds.size.height > 0.05 && bounds.size.height <= 1.5 && bounds.size.width >= 200.0
+        && alpha > 0.01 && alpha < 0.5) {
+        if (!objc_getAssociatedObject(view, &kCommentHiddenStateKey)) {
+            objc_setAssociatedObject(view, &kCommentHiddenStateKey, @(view.hidden),
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        if (!view.hidden) view.hidden = YES;
+    }
+}
+
+static void DKShareRestoreCommentDecoration(UIView *view) {
+    DKShareCommentFillState *fill = objc_getAssociatedObject(view, &kCommentFillStateKey);
+    if (fill) {
+        objc_setAssociatedObject(view, &kCommentFillStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if ([fill.originalColor isKindOfClass:UIColor.class]) {
+            view.backgroundColor = (UIColor *)fill.originalColor;
+        }
+    }
+    NSNumber *hidden = objc_getAssociatedObject(view, &kCommentHiddenStateKey);
+    if (hidden) {
+        objc_setAssociatedObject(view, &kCommentHiddenStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        view.hidden = hidden.boolValue;
+    }
+}
+
+static void DKShareStyleCommentSubtree(UIView *root, NSUInteger depth) {
+    if (!root || depth > 18) return;
+    if ([root isKindOfClass:DKGlassFlexView.class]) return;
+    if ([root isKindOfClass:UILabel.class]) {
+        DKShareApplyCommentLabel((UILabel *)root);
+    } else if ([root isKindOfClass:UITextView.class]) {
+        DKShareApplyCommentTextView((UITextView *)root);
+    } else if ([root isKindOfClass:UIImageView.class]) {
+        DKShareApplyCommentIcon((UIImageView *)root);
+    } else if ([root isKindOfClass:UIButton.class]) {
+        UIButton *btn = (UIButton *)root;
+        if (!DKShareIsSendButton(btn)) {
+            DKShareApplyCommentLabel(btn.titleLabel);
+            DKShareApplyCommentIcon(btn.imageView);
+        }
+    } else {
+        DKShareApplyCommentDecoration(root);
+    }
+    for (UIView *sub in root.subviews) {
+        DKShareStyleCommentSubtree(sub, depth + 1);
+    }
+}
+
+static void DKShareRestoreCommentSubtree(UIView *root, NSUInteger depth) {
+    if (!root || depth > 18) return;
+    if ([root isKindOfClass:UILabel.class]) {
+        DKShareRestoreCommentLabel((UILabel *)root);
+    } else if ([root isKindOfClass:UITextView.class]) {
+        DKShareRestoreCommentTextView((UITextView *)root);
+    } else if ([root isKindOfClass:UIImageView.class]) {
+        DKShareRestoreCommentIcon((UIImageView *)root);
+    } else if ([root isKindOfClass:UIButton.class]) {
+        UIButton *btn = (UIButton *)root;
+        DKShareRestoreCommentLabel(btn.titleLabel);
+        DKShareRestoreCommentIcon(btn.imageView);
+    } else {
+        DKShareRestoreCommentDecoration(root);
+    }
+    for (UIView *sub in root.subviews) {
+        DKShareRestoreCommentSubtree(sub, depth + 1);
+    }
+}
+
+static void DKShareStyleCommentViewsIn(UIView *root) {
+    if (!root || gCommentStyling) return;
+    gCommentStyling = YES;
+    DKShareStyleCommentSubtree(root, 0);
+    gCommentStyling = NO;
+}
+
+static BOOL DKShareCellCoveredByPlate(UICollectionViewCell *cell, UIView *plate) {
+    if (!cell || !plate || plate.hidden) return NO;
+    UIView *common = plate.superview;
+    if (!common || !cell.superview) return YES;
+    CGRect cellInCommon = [cell.superview convertRect:cell.frame toView:common];
+    CGRect hit = CGRectIntersection(cellInCommon, plate.frame);
+    if (CGRectIsNull(hit) || CGRectIsEmpty(hit)) return NO;
+    CGFloat cellHeight = CGRectGetHeight(cellInCommon);
+    return cellHeight > 1.0 && (CGRectGetHeight(hit) >= cellHeight * 0.5);
+}
+
 static void DKShareRestoreCommentSheet(UIViewController *sheet) {
     if (sheet.isViewLoaded) {
         DKShareRestorePlate(DKShareCommentSlot(DKShareEffectView(sheet) ?: sheet.view));
+        DKShareRestoreCommentSubtree(sheet.view, 0);
     }
     UIViewController *list = DKShareCommentList(sheet);
     UIView *overlay = nil;
     UIView *plate = nil;
     UIView *toolbar = nil;
-    DKShareCommentWalk(list, &overlay, &plate, &toolbar);
-    DKShareRestoreColor(DKShareCommentActionMask(list.viewIfLoaded, overlay),
-                        &kCommentMaskColorKey, &kCommentMaskOpaqueKey);
+    UIView *mask = nil;
+    DKShareCommentWalk(list, &overlay, &plate, &toolbar, &mask);
     if (overlay) {
         NSMutableArray<UIView *> *buttons = [NSMutableArray array];
         DKShareCollectSendButtons(overlay, buttons, 0);
@@ -1268,6 +1656,7 @@ static void DKShareRestoreCommentSheet(UIViewController *sheet) {
         DKShareRestoreOverlay(overlay);
     }
     if (plate) DKShareRestorePlate(plate);
+    if (mask) DKShareRestorePlateMask(mask);
     if (toolbar) DKShareRestoreToolbar(toolbar);
     for (UICollectionViewCell *cell in gCardCells.allObjects) {
         if (!list.viewIfLoaded || [cell isDescendantOfView:list.view]) DKShareRestoreCardCell(cell);
@@ -1295,8 +1684,8 @@ static void DKShareCommentSync(UIViewController *sheet) API_AVAILABLE(ios(26.0))
     UIView *overlay = nil;
     UIView *plate = nil;
     UIView *toolbar = nil;
-    DKShareCommentWalk(list, &overlay, &plate, &toolbar);
-    UIView *actionMask = DKShareCommentActionMask(list.viewIfLoaded, overlay);
+    UIView *mask = nil;
+    DKShareCommentWalk(list, &overlay, &plate, &toolbar, &mask);
 
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -1311,33 +1700,33 @@ static void DKShareCommentSync(UIViewController *sheet) API_AVAILABLE(ios(26.0))
                                                    bottomRightRadius:nil];
         panel = DKShareApplyPlate(slot, corners, controller);
     }
-    BOOL inputUp = overlay && !overlay.hidden && overlay.alpha > 0.01;
-    if (inputUp && actionMask) {
-        DKShareRememberColor(actionMask, &kCommentMaskColorKey, &kCommentMaskOpaqueKey);
-        actionMask.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.20];
-        actionMask.opaque = NO;
-    } else {
-        DKShareRestoreColor(actionMask, &kCommentMaskColorKey, &kCommentMaskOpaqueKey);
-    }
+    BOOL inputUp = overlay && !overlay.hidden;
     if (inputUp) {
         DKShareStripOverlay(overlay);
         DKShareApplySendButtons(overlay, controller);
-        DKShareApplyPlate(plate, nil, controller);
+        if (!DKShareApplyPlate(plate, nil, controller)) plate = nil;
+        if (mask && !mask.hidden) DKShareApplyPlateMask(mask);
+        else if (mask) DKShareRestorePlateMask(mask);
     } else {
         if (overlay) DKShareRestoreOverlay(overlay);
         if (plate) DKShareRestorePlate(plate);
+        if (mask) DKShareRestorePlateMask(mask);
+        plate = nil;
     }
     if (toolbar) DKShareApplyToolbar(toolbar, controller);
 
     NSMutableArray<UICollectionViewCell *> *cells = [NSMutableArray array];
     DKShareCollectCardCells(list.viewIfLoaded, cells, 0);
-    for (UICollectionViewCell *cell in cells) DKShareApplyCardCell(cell, controller);
+    for (UICollectionViewCell *cell in cells) {
+        BOOL covered = DKShareCellCoveredByPlate(cell, plate);
+        DKShareApplyCardCell(cell, controller, covered);
+    }
+    DKShareStyleCommentViewsIn(sheet.view);
     [CATransaction commit];
 
     if (panel) DKShareApplyStyle(style, YES);
 }
 
-// 面板外壳是 Swift 类、布局回调不保证经过被挂钩的基类，行自己也能把整面板的同步带起来。
 static UIViewController *DKShareCommentSheetForView(UIView *view) {
     for (UIResponder *responder = view.nextResponder; responder; responder = responder.nextResponder) {
         if ([responder isKindOfClass:UIViewController.class]
@@ -1378,7 +1767,8 @@ BOOL DKShareCommentSelectionChanged(id section, UIView *overlay) {
     if (!overlay) {
         UIView *unusedPlate = nil;
         UIView *unusedToolbar = nil;
-        DKShareCommentWalk(controller, &overlay, &unusedPlate, &unusedToolbar);
+        UIView *unusedMask = nil;
+        DKShareCommentWalk(controller, &overlay, &unusedPlate, &unusedToolbar, &unusedMask);
     }
     if (!overlay) return NO;
     UIViewController *sheet = DKShareCommentSheetForView(overlay);
@@ -1450,12 +1840,13 @@ static void DKShareSync(AWESharePanelContainerViewController *container) API_AVA
     [CATransaction setDisableActions:YES];
     UIVisualEffectView *panel = DKShareAttachPanel(content.view, shell ?: content.view);
     DKShareApplyClose(DKShareCloseButton(content), content);
+    DKShareApplyVisibleCells(content);
     DKShareSyncInput(content);
     [CATransaction commit];
 
     if (panel) {
-        DKShareApplyStyle(style, NO);
-        DKShareMaterialize(panel, nil);
+        DKShareApplyStyle(style, YES);
+        DKShareMaterialize(panel, content);
     }
 }
 
@@ -1464,9 +1855,6 @@ static void DKShareRefreshVisible(void) {
     if (!enabled) DKShareRestoreAll();
     for (AWESharePanelContainerViewController *container in gContainers.allObjects) {
         [container.viewIfLoaded setNeedsLayout];
-        if (enabled) {
-            if (@available(iOS 26.0, *)) DKShareApplyVisibleCells(DKShareContentController(container));
-        }
     }
     for (UIViewController *sheet in gCommentSheets.allObjects) {
         [sheet.viewIfLoaded setNeedsLayout];
@@ -1509,8 +1897,9 @@ static void DKShareRefreshVisible(void) {
     while (parent && ![parent isKindOfClass:%c(AWESharePanelContainerViewController)]) {
         parent = parent.parentViewController;
     }
-    if ([parent isKindOfClass:%c(AWESharePanelContainerViewController)] && DKShareEnabled()) {
-        if (@available(iOS 26.0, *)) DKShareSyncInput(self);
+    if ([parent isKindOfClass:%c(AWESharePanelContainerViewController)]
+        && @available(iOS 26.0, *)) {
+        DKShareSync((AWESharePanelContainerViewController *)parent);
     }
 }
 
@@ -1573,8 +1962,45 @@ static void DKShareRefreshVisible(void) {
         state.nativeImage = image;
         image = DKShareDestainPlate(image);
         state.installedImage = image;
+    } else if (!gCommentStyling && gCommentSheets.count > 0 && image && DKShareEnabled()) {
+        DKShareCommentIconState *iconState = objc_getAssociatedObject(self, &kCommentIconStateKey);
+        CGSize refSize = self.bounds.size;
+        if (refSize.width <= 0.1 || refSize.height <= 0.1) refSize = image.size;
+        if (refSize.width <= 36.0 && refSize.height <= 36.0
+            && (iconState || DKShareCommentSheetForView(self))
+            && !DKShareViewInsideAvatarOrStreak(self)
+            && DKShareImageIsDarkMonochrome(image)) {
+            if (!iconState) {
+                iconState = [DKShareCommentIconState new];
+                iconState.nativeTint = self.tintColor;
+                objc_setAssociatedObject(self, &kCommentIconStateKey, iconState,
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            iconState.nativeImage = image;
+            image = [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+            iconState.installedImage = image;
+            UIColor *tint = [UIColor colorWithWhite:1.0 alpha:0.92];
+            iconState.installedTint = tint;
+            %orig(image);
+            gCommentStyling = YES;
+            if (![self.tintColor isEqual:tint]) self.tintColor = tint;
+            gCommentStyling = NO;
+            return;
+        }
     }
     %orig(image);
+}
+
+- (void)setTintColor:(UIColor *)tintColor {
+    if (!gCommentStyling && gCommentSheets.count > 0 && DKShareEnabled()) {
+        DKShareCommentIconState *iconState = objc_getAssociatedObject(self, &kCommentIconStateKey);
+        if (iconState && iconState.installedTint && DKShareCommentSheetForView(self)) {
+            iconState.nativeTint = tintColor;
+            %orig(iconState.installedTint);
+            return;
+        }
+    }
+    %orig(tintColor);
 }
 
 - (void)setBackgroundColor:(UIColor *)color {
@@ -1585,6 +2011,46 @@ static void DKShareRefreshVisible(void) {
         state.installedColor = color;
     }
     %orig(color);
+}
+
+%end
+
+%hook UILabel
+
+- (void)setTextColor:(UIColor *)color {
+    %orig(color);
+    if (gCommentStyling || gCommentSheets.count == 0 || !DKShareEnabled()) return;
+    if (objc_getAssociatedObject(self, &kCommentTextStateKey) || DKShareCommentSheetForView(self)) {
+        gCommentStyling = YES;
+        DKShareApplyCommentLabel(self);
+        gCommentStyling = NO;
+    }
+}
+
+- (void)setAttributedText:(NSAttributedString *)attributedText {
+    %orig(attributedText);
+    if (gCommentStyling || gCommentSheets.count == 0 || !DKShareEnabled()) return;
+    if (objc_getAssociatedObject(self, &kCommentTextStateKey) || DKShareCommentSheetForView(self)) {
+        gCommentStyling = YES;
+        DKShareApplyCommentLabel(self);
+        gCommentStyling = NO;
+    }
+}
+
+%end
+
+%hook UICollectionViewCell
+
+- (void)layoutSubviews {
+    %orig;
+    if (gCommentStyling || gCommentSheets.count == 0 || !DKShareEnabled()) return;
+    NSString *cls = NSStringFromClass(self.class);
+    if (([cls containsString:@"ShareContactList"]
+         || [cls containsString:@"CommentHorizontalSectionCell"]
+         || [cls containsString:@"CommentLongPressPanelNormal"])
+        && DKShareCommentSheetForView(self)) {
+        DKShareStyleCommentViewsIn(self);
+    }
 }
 
 %end
@@ -1615,7 +2081,7 @@ static void DKShareRefreshVisible(void) {
 
 %end
 
-// 分享评论面板的外壳，按类名只认这一种 DUX 弹层；分享面板走它自己那条 hook。
+// 仅处理分享评论面板的 DUXContentSheet。
 %hook DUXContentSheet
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -1646,8 +2112,7 @@ static void DKShareRefreshVisible(void) {
         if (objc_getAssociatedObject(self, &kCardGlassKey)) DKShareRestoreCardCell(self);
         return;
     }
-    // 面板外壳是 Swift 类、它的布局回调不保证经过被挂钩的基类，行这一路是同步的主驱动：
-    // 白垫是选人之后才加进来的，只有每次列表布局都重扫一遍才接得住。
+    // 面板外壳为 Swift 类，基类布局回调不保证触发，以行布局驱动整面板与选人白垫重扫。
     if (@available(iOS 26.0, *)) {
         UIViewController *sheet = DKShareCommentSheetForView(self);
         if (sheet) DKShareCommentSync(sheet);
@@ -1655,8 +2120,8 @@ static void DKShareRefreshVisible(void) {
 }
 
 - (void)prepareForReuse {
-    if (objc_getAssociatedObject(self, &kCardLayerKey)) DKShareRestoreCardCell(self);
     %orig;
+    if (!DKShareEnabled()) DKShareRestoreCardCell(self);
 }
 
 %end
@@ -1671,9 +2136,7 @@ static void DKShareRefreshVisible(void) {
     %orig;
 }
 
-// 单选 ↔ 多选切换只换发送按钮、不改覆盖层高度，面板那层布局回调不一定跑，
-// 由被接管的覆盖层自己补一次。判据先看关联对象，未接管的 effect view 直接返回。
-// 分享评论面板还要顺带重扫一次白垫——它和覆盖层不是同时到位的。
+// 单选/多选切换可能不触发面板布局，在已接管覆盖层布局时补同步发送按钮及评论面板白垫。
 - (void)layoutSubviews {
     %orig;
     if (!objc_getAssociatedObject(self, &kOverlayTakenKey) || !DKShareEnabled()) return;
@@ -1689,18 +2152,21 @@ static void DKShareRefreshVisible(void) {
 %hook UIView
 
 - (void)setBackgroundColor:(UIColor *)color {
-    if (DKShareEnabled() && objc_getAssociatedObject(self, &kCommentMaskColorKey)
-        && DKShareCGColorIsLightFill(color.CGColor, 0.5)) {
-        %orig([UIColor colorWithWhite:0.0 alpha:0.20]);
-        return;
-    }
-    if (DKShareEnabled() && DKShareColorOpaque(color)
-        && (objc_getAssociatedObject(self, &kOverlayColorKey)
-            || objc_getAssociatedObject(self, &kButtonColorKey)
-            || objc_getAssociatedObject(self, &kToolbarColorKey)
-            || objc_getAssociatedObject(self, &kPlateColorKey))) {
-        %orig(UIColor.clearColor);
-        return;
+    if (DKShareEnabled()) {
+        if (DKShareColorOpaque(color)
+            && (objc_getAssociatedObject(self, &kOverlayColorKey)
+                || objc_getAssociatedObject(self, &kButtonColorKey)
+                || objc_getAssociatedObject(self, &kToolbarColorKey)
+                || objc_getAssociatedObject(self, &kPlateColorKey))) {
+            %orig(UIColor.clearColor);
+            return;
+        }
+        if (objc_getAssociatedObject(self, &kMaskColorKey)
+            && color && DKShareCGColorIsPlateMask(color.CGColor)) {
+            objc_setAssociatedObject(self, &kMaskColorKey, color, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            %orig(DKSharePlateMaskColor());
+            return;
+        }
     }
     %orig;
 }
@@ -1711,8 +2177,40 @@ static void DKShareRefreshVisible(void) {
 
 #pragma mark - 设置
 
-// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    if (NO) %init(DKSharePanelGlassHooks); // test3 native panels: never installed
-    // 不注册设置、不安装 DKSharePanelGlassHooks，分享面板材质走抖音原生。
+    gGlassCarriers = [NSHashTable weakObjectsHashTable];
+    gContainers = [NSHashTable weakObjectsHashTable];
+    gCells = [NSHashTable weakObjectsHashTable];
+    gCircleImages = [NSHashTable weakObjectsHashTable];
+    gCloseButtons = [NSHashTable weakObjectsHashTable];
+    gCommentSheets = [NSHashTable weakObjectsHashTable];
+    gCardCells = [NSHashTable weakObjectsHashTable];
+    gSendButtons = [NSHashTable weakObjectsHashTable];
+
+    DKSettingsRegister(DKKeySharePanelGlass, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeGlassChoice(DKKeySharePanelGlass, DKKeySharePanelGlassClear, @"分享面板液态玻璃", ^{
+            void (^refresh)(void) = ^{
+                if (@available(iOS 26.0, *)) {
+                    UIUserInterfaceStyle style = gGlassStyle;
+                    if (style == UIUserInterfaceStyleUnspecified) {
+                        style = UIScreen.mainScreen.traitCollection.userInterfaceStyle;
+                    }
+                    DKShareApplyStyle(style, YES);
+                    DKShareRefreshVisible();
+                }
+            };
+            if (NSThread.isMainThread) refresh();
+            else dispatch_async(dispatch_get_main_queue(), refresh);
+        });
+        return DKSettingsWithInfo(item,
+            @"分享面板、分享评论面板与分享成功提示的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
+    });
+    DKSettingsRegister(DKKeySharePanelGlassOpacity, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeySharePanelGlassOpacity, @"分享面板玻璃透明度", @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, ^(__unused NSInteger percent) { if (@available(iOS 26.0, *)) { DKShareApplyStyle(gGlassStyle == UIUserInterfaceStyleUnspecified ? DKPluginInterfaceStyle(nil) : gGlassStyle, YES); DKShareRefreshVisible(); } });
+        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
+    });
+
+    if (DKGlassOSAvailable()) {
+        %init(DKSharePanelGlassHooks);
+    }
 }

@@ -1386,6 +1386,10 @@ static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL re
                 [rCard updateFollowStatus:s.followStatus isSelfAuthor:s.isSelfAuthor];
             });
         };
+        card.onTapCaptionTag = ^BOOL(NSString *tag, BOOL hashtag, NSRange range) {
+            AWEPlayInteractionViewController *sVC = weakVC;
+            return sVC ? DKInsOpenCaptionTag(sVC, tag, hashtag, range) : NO;
+        };
         card.onTapExpandCaption = ^{
             AWEPlayInteractionViewController *sVC = weakVC;
             if (sVC) DKInsOpenExpandedCaptionWithComments(sVC);

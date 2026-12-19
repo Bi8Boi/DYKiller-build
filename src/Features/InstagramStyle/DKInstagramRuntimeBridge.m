@@ -2611,6 +2611,97 @@ static BOOL DKInsOpenRouterURL(NSString *urlString) {
     return NO;
 }
 
+static NSString *DKInsCaptionStringField(id object, NSArray<NSString *> *keys) {
+    for (NSString *key in keys) {
+        id value = DKInsSafeValue(object, key);
+        if ([value isKindOfClass:NSString.class] && [(NSString *)value length] > 0) return value;
+        if ([value isKindOfClass:NSNumber.class]) return [(NSNumber *)value stringValue];
+    }
+    return nil;
+}
+
+static long long DKInsCaptionIntegerField(id object, NSArray<NSString *> *keys, BOOL *found) {
+    if (found) *found = NO;
+    for (NSString *key in keys) {
+        id value = DKInsSafeValue(object, key);
+        if ([value respondsToSelector:@selector(longLongValue)]) {
+            if (found) *found = YES;
+            return [value longLongValue];
+        }
+    }
+    return 0;
+}
+
+static BOOL DKInsCaptionEntityMatches(id entity, NSString *tag, BOOL hashtag, NSRange range) {
+    NSArray<NSString *> *nameKeys = hashtag
+        ? @[ @"hashtagName", @"hashTagName", @"challengeName", @"chaName" ]
+        : @[ @"mentionName", @"userName", @"nickname" ];
+    NSString *candidate = DKInsCaptionStringField(entity, nameKeys);
+    if ([candidate hasPrefix:@"#"] || [candidate hasPrefix:@"@"])
+        candidate = [candidate substringFromIndex:1];
+
+    BOOL hasStart = NO, hasEnd = NO;
+    long long start = DKInsCaptionIntegerField(entity, @[ @"start", @"startIndex", @"location" ], &hasStart);
+    long long end = DKInsCaptionIntegerField(entity, @[ @"end", @"endIndex" ], &hasEnd);
+    if (!hasEnd && hasStart) {
+        BOOL hasLength = NO;
+        long long length = DKInsCaptionIntegerField(entity, @[ @"length", @"textLength" ], &hasLength);
+        if (hasLength && length >= 0) { end = start + length; hasEnd = YES; }
+    }
+    if (hasStart && hasEnd && start >= 0 && end >= start) {
+        NSRange entityRange = NSMakeRange((NSUInteger)start, (NSUInteger)(end - start));
+        if (NSIntersectionRange(entityRange, range).length > 0) {
+            // 不把折叠行中被截掉的半个标签当成完整链接。
+            return entityRange.length <= range.length;
+        }
+    }
+    // 文案被单行/换行归一化后偏移可能变化；名称匹配作为保守回退。
+    return candidate.length > 0 && [candidate isEqualToString:tag];
+}
+
+static NSString *DKInsCaptionTagTargetID(id model, NSString *tag, BOOL hashtag, NSRange range) {
+    id extras = DKInsSafeValue(model, @"textExtra") ?: DKInsSafeValue(model, @"textExtras");
+    if ([extras isKindOfClass:NSArray.class]) {
+        for (id extra in (NSArray *)extras) {
+            if (!DKInsCaptionEntityMatches(extra, tag, hashtag, range)) continue;
+            NSString *targetID = DKInsCaptionStringField(extra, hashtag
+                ? @[ @"targetID", @"challengeID", @"challengeId", @"hashtagID", @"hashtagId", @"cid", @"id" ]
+                : @[ @"targetID", @"userID", @"userId", @"uid" ]);
+            if (targetID.length && ![targetID isEqualToString:@"0"]) return targetID;
+        }
+    }
+    if (hashtag) {
+        id challenges = DKInsSafeValue(model, @"challengeList") ?: DKInsSafeValue(model, @"chaList");
+        if ([challenges isKindOfClass:NSArray.class]) {
+            for (id challenge in (NSArray *)challenges) {
+                NSString *name = DKInsCaptionStringField(challenge, @[ @"challengeName", @"chaName", @"name" ]);
+                if (![name isEqualToString:tag]) continue;
+                NSString *cid = DKInsCaptionStringField(challenge, @[ @"challengeID", @"challengeId", @"cid", @"id" ]);
+                if (cid.length && ![cid isEqualToString:@"0"]) return cid;
+            }
+        }
+    }
+    return nil;
+}
+
+BOOL DKInsOpenCaptionTag(UIViewController *interactionVC, NSString *tag, BOOL hashtag, NSRange range) {
+    if (!interactionVC || !tag.length || range.location == NSNotFound) return NO;
+    id model = DKInsModelForInteraction(interactionVC);
+    NSString *targetID = DKInsCaptionTagTargetID(model, tag, hashtag, range);
+    if (!targetID.length) return NO;
+    NSMutableCharacterSet *safeIDCharacters = [NSCharacterSet.alphanumericCharacterSet mutableCopy];
+    [safeIDCharacters addCharactersInString:@"-._~"];
+    NSString *escapedID = [targetID stringByAddingPercentEncodingWithAllowedCharacters:safeIDCharacters];
+    if (!escapedID.length) return NO;
+    NSString *awemeURL = hashtag
+        ? [NSString stringWithFormat:@"aweme://challenge/detail/%@", escapedID]
+        : [NSString stringWithFormat:@"aweme://user/profile/%@", escapedID];
+    NSString *nativeURL = hashtag
+        ? [NSString stringWithFormat:@"snssdk1128://challenge/detail/%@", escapedID]
+        : [NSString stringWithFormat:@"snssdk1128://user/profile/%@", escapedID];
+    return DKInsOpenRouterURL(awemeURL) || DKInsOpenRouterURL(nativeURL);
+}
+
 static NSString *DKInsExtractMusicID(id model) {
     id music = DKInsSafeValue(model, @"music");
     if (!music) return nil;
