@@ -207,6 +207,7 @@ static CGFloat DKProgressOffsetResolveRightBottomLimitCached(AWEPlayInteractionV
 @property (nonatomic) CGFloat textClearance;
 @property (nonatomic) CGFloat rightClearance;
 @property (nonatomic) CGFloat nativeRightBottom;
+@property (nonatomic) CGFloat insRightAnchor;
 @end
 @implementation DKProgressDockRecord
 @end
@@ -508,6 +509,7 @@ static void DKProgressOffsetClearDock(DKProgressDockRecord *record, UIView *root
     record.rightClearance = 0;
     record.nativeRightBottom = NAN;
     record.dirtyLanes = DKFeedDockLaneAll;
+    record.insRightAnchor = 0.0;
     record.hasMeasuredGeometry = NO;
     record.prewarmed = NO;
     record.needsTextMeasurement = YES;
@@ -611,11 +613,17 @@ static void DKProgressOffsetScheduleColdStartVerify(void) {
 // 杜绝将透明容器空框计入防重叠护栏导致文案与进度条之间间距被多顶高 12~16pt。
 static CGFloat DKProgressOffsetMeasureNodeOpticalBottomInRoot(UIView *node, UIView *root,
                                                               CGFloat accumDockTy, NSUInteger depth) {
-    if (!node || !root || depth > 6 || node.hidden || node.alpha <= 0.01
+    if (!node || !root || depth > 6 || node.hidden
         || DKAdjustIsSmartCollapsed(node) || DKAdjustFadeFactor(node) <= 0.01
         || CGRectIsEmpty(node.bounds)) {
         return NAN;
     }
+    // INS 第六键（更多 = / 音乐封面交叉淡入）只改子视图 alpha，几何恒定；按行 bounds 测量，避免每 3 秒交替触发整栏重排。
+    if ([NSStringFromClass(node.class) isEqualToString:@"DKInsMoreRowView"]) {
+        CGRect rowInRoot = [node convertRect:node.bounds toView:root];
+        return CGRectGetMaxY(rowInRoot) - accumDockTy;
+    }
+    if (node.alpha <= 0.01) return NAN;
     CGFloat totalTy = accumDockTy + DKAdjustDockTranslation(node);
 
     CGRect textRect = DKFeedDockTextDrawingRect(node);
@@ -730,7 +738,7 @@ static void DKProgressApplyMeasuredText(DKProgressDockRecord *record, CGFloat do
         CGFloat rightLimit = DKProgressOffsetResolveRightBottomLimitCached(
             page, root, left, record.hasMeasuredNativeAvatarTop, record.measuredNativeAvatarTop, dockTop, textTarget, textLift);
         if (DKInstagramAuthorOverlayActive()) {
-            rightLift = MAX(rightLift, record.nativeRightBottom - rightLimit);
+            rightLift = MAX(rightLift, record.nativeRightBottom - target);
         } else if (isfinite(rightLimit) && rightLimit < textTarget) {
             rightLift = MAX(rightLift, record.nativeRightBottom - rightLimit);
         }
@@ -748,6 +756,7 @@ static void DKProgressApplyMeasuredText(DKProgressDockRecord *record, CGFloat do
     record.textClearance = isfinite(upper) ? textLift - (upper - target) : 0;
     record.rightClearance = rightLift - textLift;
     record.upperBottom = record.text.contentBottom - textLift;
+    record.insRightAnchor = target;
     [record.text applyWithLift:textLift rightLift:rightLift];
 }
 
@@ -1803,7 +1812,8 @@ void DKProgressOffsetFollowLiveDockTop(UIWindow *window, CGFloat windowDockTop, 
                 if (insAuthorActive) {
                     (void)DKInstagramAuthorSyncLiveDockTopForPage(page, dockTop);
                     if (record.rightStack && isfinite(record.nativeRightBottom)) {
-                        rightLift = MAX(textLift, record.nativeRightBottom - target);
+                        CGFloat insAnchor = (record.insRightAnchor > 0.0 && isfinite(record.insRightAnchor)) ? record.insRightAnchor : target;
+                        rightLift = MAX(textLift, record.nativeRightBottom - insAnchor);
                     }
                 } else if (record.rightStack && isfinite(record.nativeRightBottom)) {
                     CGFloat rightLimit = DKProgressOffsetResolveRightBottomLimitCached(

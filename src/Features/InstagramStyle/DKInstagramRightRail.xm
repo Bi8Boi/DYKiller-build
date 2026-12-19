@@ -33,25 +33,9 @@ static char kDKInsRepostRowKey;
 static char kDKInsMoreRowKey;
 static char kDKInsRightSyncingKey;
 static char kDKInsRightHiddenByUsKey;
-static char kDKInsRightResyncPendingKey;
+
 
 static NSHashTable<AWEElementStackView *> *gInsRightStacks;
-
-static void DKInsScheduleRightRailResync(UIViewController *vc) {
-    if (!vc || objc_getAssociatedObject(vc, &kDKInsRightResyncPendingKey)) return;
-    objc_setAssociatedObject(vc, &kDKInsRightResyncPendingKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    __weak UIViewController *weakVC = vc;
-    dispatch_async(dispatch_get_main_queue(), ^{
-        UIViewController *strongVC = weakVC;
-        if (!strongVC) return;
-        objc_setAssociatedObject(strongVC, &kDKInsRightResyncPendingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        DKProgressOffsetRequestPageResync(strongVC);
-        // 行插入/移除后的 UIStackView 布局可能延后一帧，再落定一次最终几何。
-        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.15 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-            if (strongVC.isViewLoaded && strongVC.view.window) DKProgressOffsetRequestPageResync(strongVC);
-        });
-    });
-}
 
 #pragma mark - Repost 行视图（与原生 AWEFeedVideoButton 像素级对齐）
 
@@ -622,7 +606,6 @@ static void DKInsSyncRightRailStack(AWEElementStackView *stack) {
         }
     }
 
-    if (mutated) DKInsScheduleRightRailResync(vc);
     objc_setAssociatedObject(stack, &kDKInsRightSyncingKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
@@ -647,7 +630,7 @@ void DKInstagramRightRailRefresh(void) {
 // The stack layout hook applies the rail before native layout and
 // DKElementStackHooks notifies the progress layer afterwards. Avoid doing
 // both twice, and let offscreen model binds share the upcoming display pass.
-static void DKInsPrepareRightRail(AWEPlayInteractionViewController *page, BOOL entering) {
+void DKInsPrepareRightRail(AWEPlayInteractionViewController *page, BOOL entering) {
     if (!DKInstagramRightIconsActive()) return;
     UIView *right = page.rightContainerView;
     if (![right isKindOfClass:%c(AWEElementStackView)]) return;
@@ -667,20 +650,6 @@ static void DKInsPrepareRightRail(AWEPlayInteractionViewController *page, BOOL e
     }
     [UIView performWithoutAnimation:^{ [right layoutIfNeeded]; }];
 }
-
-%hook AWEPlayInteractionViewController
-
-- (void)setModel:(id)model {
-    %orig;
-    DKInsPrepareRightRail(self, NO);
-}
-
-- (void)willDisplay {
-    %orig;
-    DKInsPrepareRightRail(self, YES);
-}
-
-%end
 
 %group DKInsLongPressDismissHook
 %hook AWELongPressPanelManager
