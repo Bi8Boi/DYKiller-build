@@ -13,6 +13,7 @@
 //
 
 #import "DKInstagramStyle.h"
+#import "DKAdjustRange.h"
 #import "DKCommentGlass.h"
 #import "DKCommentHeaderClean.h"
 #import "DKInstagramAuthorView.h"
@@ -1062,12 +1063,16 @@ static CGRect DKInsSolveAuthorCardTargetFrame(AWEPlayInteractionViewController *
     UIView *rightStack = DKInsAuthorRightStack(vc);
     UIView *bottomStack = DKInsAuthorBottomStack(vc);
 
-    CGFloat leftX = 14.0;
+    // 用户自由调节：作者区（头像/昵称/关注/文案）水平与垂直偏移，正值右移 / 上移。
+    CGFloat authorOffX = (CGFloat)DKAdjustValue(DKKeyInsAuthorOffsetX);
+    CGFloat authorOffY = (CGFloat)DKAdjustValue(DKKeyInsAuthorOffsetY);
+    CGFloat leftX = 14.0 + authorOffX;
+    leftX = MAX(0.0, MIN(leftX, MAX(0.0, w - 180.0)));
     CGFloat rightEdge = w - 88.0;
     if (rightStack && !rightStack.isHidden) {
         CGRect rightRest = DKAdjustLayoutFrame(rightStack);
         if (CGRectGetMinX(rightRest) > w * 0.5) {
-            rightEdge = MIN(rightEdge, CGRectGetMinX(rightRest) - 8.0);
+            rightEdge = MIN(rightEdge, CGRectGetMinX(rightRest) - 8.0 + DKInsRailHorizontalOffset());
         }
     }
     CGFloat maxW = floor(MAX(180.0, rightEdge - leftX));
@@ -1122,7 +1127,7 @@ static CGRect DKInsSolveAuthorCardTargetFrame(AWEPlayInteractionViewController *
 
     CGFloat scale = MAX(1.0, root.traitCollection.displayScale);
     CGFloat cardH = ceil([card preferredHeightForWidth:maxW]);
-    CGFloat bottom = round(MAX(120.0 + cardH, targetBottom) * scale) / scale;
+    CGFloat bottom = round(MAX(120.0 + cardH, targetBottom - authorOffY) * scale) / scale;
     return CGRectMake(leftX, bottom - cardH, maxW, cardH);
 }
 
@@ -1277,20 +1282,24 @@ CGFloat DKInstagramAuthorSyncLiveDockTopForPage(UIViewController *page, CGFloat 
         }
     }
     if (!(targetBottom > rootH * 0.35 && targetBottom <= rootH + 110.0)) return NAN;
-    // 120Hz 连续运动帧保持浮点亚像素平滑中心，不执行 @3x 像素阶梯量化、不触发 preferredHeightForWidth: 文字重测，
-    // 并直接返回同一帧的连续浮点头像顶边供右侧栏「=」1:1 零误差同步跟随。
-    CGFloat clampedBottom = MAX(120.0 + cardSize.height, targetBottom);
+    // 用户自由调节：与 DKInsSolveAuthorCardTargetFrame 同一套偏移（正值右移 / 上移）。
+    CGFloat authorOffX = (CGFloat)DKAdjustValue(DKKeyInsAuthorOffsetX);
+    CGFloat authorOffY = (CGFloat)DKAdjustValue(DKKeyInsAuthorOffsetY);
+    CGFloat rawBottom = MAX(120.0 + cardSize.height, targetBottom);
+    CGFloat clampedBottom = rawBottom - authorOffY;
     CGFloat liveAvatarTop = clampedBottom - cardSize.height;
     CGFloat targetCenterY = clampedBottom - cardSize.height * 0.5;
-    if (fabs(card.center.y - targetCenterY) <= 0.04
+    CGFloat cardLeft = MAX(0.0, MIN(14.0 + authorOffX, MAX(0.0, CGRectGetWidth(vc.view.bounds) - 180.0)));
+    CGFloat targetCenterX = cardLeft + cardSize.width * 0.5;
+    if (fabs(card.center.y - targetCenterY) <= 0.04 && fabs(card.center.x - targetCenterX) <= 0.04
         && objc_getAssociatedObject(card, &kDKInsAuthorProgressAnchorKey) != nil) {
         DKInstagramRightRailAlignToAuthorCard(vc);
         return liveAvatarTop;
     }
     [card.layer removeAnimationForKey:@"position"];
-    card.center = CGPointMake(card.center.x, targetCenterY);
+    card.center = CGPointMake(targetCenterX, targetCenterY);
     objc_setAssociatedObject(card, &kDKInsAuthorProgressAnchorKey,
-                             [NSValue valueWithCGPoint:CGPointMake(rootH, clampedBottom)], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                             [NSValue valueWithCGPoint:CGPointMake(rootH, rawBottom)], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(card, &kDKInsAuthorLastAvatarTopKey,
                              @(liveAvatarTop), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     DKInstagramRightRailAlignToAuthorCard(vc);

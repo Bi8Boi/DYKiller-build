@@ -7,10 +7,22 @@
 
 #import "DKInstagramPalette.h"
 #import "DKInstagramStyle.h"
+#import "DKInteractionAppearance.h"
 #import "DKKeys.h"
 #import "DKSettings.h"
 #import "DKTopBarEntrance.h"
 #import "DKUtils.h"
+
+// INS 互动栏 / 作者区自由调节滑块变化后：立即重排作者卡、右栏对齐与互动栏外观矩阵。
+static void DKInsFreeAdjustRefresh(void) {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ DKInsFreeAdjustRefresh(); });
+        return;
+    }
+    DKInstagramAuthorOverlayRefresh();
+    DKInstagramRightRailRefresh();
+    DKInteractionAppearanceRefresh();
+}
 
 static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSString *info) {
     AWESettingItemModel *item = DKMakeInvertedSwitch(key, title, info);
@@ -149,6 +161,34 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
             DKInstagramStyleRefresh();
         });
         return item;
+    });
+
+    DKSettingsRegister(DKKeyInsRailOffsetY, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeAdjustSlider(DKKeyInsRailOffsetY, @"互动栏上下位置",
+            @"调整 INS 播放页右侧互动栏（点赞 / 评论 / 转发 / 分享 / 收藏 / =）的纵向位置。",
+            ^(__unused NSInteger value) { DKInsFreeAdjustRefresh(); });
+        return DKSettingsWithInfo(item, @"正值上移，负值下移；只移动右侧互动栏，左下角昵称头像文案保持原位。默认 0 为与文案底边对齐。");
+    });
+
+    DKSettingsRegister(DKKeyInsRailOffsetX, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeAdjustSlider(DKKeyInsRailOffsetX, @"互动栏左右位置",
+            @"调整 INS 播放页右侧互动栏（点赞 / 评论 / 转发 / 分享 / 收藏 / =）的横向位置。",
+            ^(__unused NSInteger value) { DKInsFreeAdjustRefresh(); });
+        return DKSettingsWithInfo(item, @"正值右移，负值左移；只移动右侧互动栏，不影响作者文案。默认 0 为 Instagram 原位。");
+    });
+
+    DKSettingsRegister(DKKeyInsAuthorOffsetY, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeAdjustSlider(DKKeyInsAuthorOffsetY, @"昵称头像文案上下位置",
+            @"调整 INS 播放页左下角作者头像、昵称、关注按钮与文案的纵向位置。",
+            ^(__unused NSInteger value) { DKInsFreeAdjustRefresh(); });
+        return DKSettingsWithInfo(item, @"正值上移，负值下移；右侧互动栏默认跟随文案底边一起移动，再用「互动栏上下位置」可单独微调右栏。");
+    });
+
+    DKSettingsRegister(DKKeyInsAuthorOffsetX, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeAdjustSlider(DKKeyInsAuthorOffsetX, @"昵称头像文案左右位置",
+            @"调整 INS 播放页左下角作者头像、昵称、关注按钮与文案的横向位置。",
+            ^(__unused NSInteger value) { DKInsFreeAdjustRefresh(); });
+        return DKSettingsWithInfo(item, @"正值右移，负值左移；文案宽度会随左边界自动收窄以避免与右侧互动栏重叠。默认 0 为 Instagram 原位。");
     });
 
     DKSettingsRegister(DKKeyInsCommentGrabber, ^AWESettingItemModel *{

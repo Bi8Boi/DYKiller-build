@@ -53,6 +53,11 @@ static void DKAdjustLoad(NSArray<NSString *> **outKeys, NSDictionary<NSString *,
         DKAdjustAdd(list, map, DKKeyProgressOffset, DKAdjustKindOffset, 0, 100, 0);
         DKAdjustAdd(list, map, DKKeyRelatedBarOffset, DKAdjustKindOffset, 0, 100, 0);
         DKAdjustAdd(list, map, DKKeyStoryIndicatorOffset, DKAdjustKindOffset, 0, 100, 0);
+        // INS 播放页互动栏与作者区自由调节（可上移/下移、左移/右移）
+        DKAdjustAdd(list, map, DKKeyInsRailOffsetY, DKAdjustKindOffset, -100, 100, 0);
+        DKAdjustAdd(list, map, DKKeyInsRailOffsetX, DKAdjustKindOffset, -60, 60, 0);
+        DKAdjustAdd(list, map, DKKeyInsAuthorOffsetY, DKAdjustKindOffset, -100, 100, 0);
+        DKAdjustAdd(list, map, DKKeyInsAuthorOffsetX, DKAdjustKindOffset, -60, 60, 0);
         // 顶栏液态玻璃
         DKAdjustAdd(list, map, DKKeyTopBarGlassHeight, DKAdjustKindScale, 70, 100, 100);
         DKAdjustAdd(list, map, DKKeyTopBarGlassLength, DKAdjustKindScale, 50, 100, 100);
@@ -121,7 +126,8 @@ DKAdjustBounds DKAdjustExtendedBounds(NSString *key) {
     if (!spec) return (DKAdjustBounds){ 0, 0 };
     switch (spec.kind) {
         case DKAdjustKindScale: return (DKAdjustBounds){ 0, 200 };
-        case DKAdjustKindOffset: return (DKAdjustBounds){ -100, 200 };
+        // 扩展范围始终覆盖常规范围（常规即可双向调节的项不会因开启扩展反而变窄）。
+        case DKAdjustKindOffset: return (DKAdjustBounds){ MIN(-100, spec.normal.minimum), MAX(200, spec.normal.maximum) };
     }
     return spec.normal;
 }

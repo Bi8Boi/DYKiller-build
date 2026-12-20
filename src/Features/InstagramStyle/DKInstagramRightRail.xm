@@ -11,6 +11,7 @@
 //
 
 #import "DKInstagramStyle.h"
+#import "DKAdjustRange.h"
 #import "DKInstagramHDR.h"
 #import "DKInstagramIconView.h"
 #import "DKInstagramMoreSheetView.h"
@@ -187,6 +188,75 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 @property (nonatomic, strong, readonly) UIButton *hitButton;
 @property (nonatomic, strong, readonly) DKInstagramIconView *iconView;
 - (void)syncWithInteractionVC:(UIViewController *)vc;
+- (void)dk_handleFallbackTap;
+@end
+
+// 第六键点击轨迹（最近 14 条），供探针输出定位「点击无响应」断在哪一层：按钮触摸 / 手势取消 / 行 Tap / 动作结果。
+static NSMutableArray<NSString *> *gDKInsMoreTapTrace;
+static void DKInsMoreTraceAppend(NSString *event) {
+    if (!event.length || !NSThread.isMainThread) return;
+    if (!gDKInsMoreTapTrace) gDKInsMoreTapTrace = [NSMutableArray array];
+    [gDKInsMoreTapTrace addObject:event];
+    while (gDKInsMoreTapTrace.count > 14) [gDKInsMoreTapTrace removeObjectAtIndex:0];
+}
+static NSString *DKInsMoreTapTraceText(void) {
+    return gDKInsMoreTapTrace.count ? [gDKInsMoreTapTrace componentsJoinedByString:@"→"] : @"无";
+}
+
+// 祖先链上是否有「非 Tap」手势已识别（长按/滑动/捏合等）：被这类手势取消的触摸不算点击，避免滑动时误弹面板。
+static BOOL DKInsMoreAncestorNonTapGestureActive(UIView *view) {
+    for (UIView *v = view.superview; v; v = v.superview) {
+        for (UIGestureRecognizer *g in v.gestureRecognizers) {
+            if (!g.enabled) continue;
+            UIGestureRecognizerState st = g.state;
+            if (st != UIGestureRecognizerStateBegan && st != UIGestureRecognizerStateChanged
+                && st != UIGestureRecognizerStateRecognized) continue;
+            if ([g isKindOfClass:UITapGestureRecognizer.class]) continue;
+            return YES;
+        }
+    }
+    return NO;
+}
+
+// 行内命中按钮：除常规 TouchUpInside 外，若原生手势（cancelsTouchesInView=1）抢走触摸把按钮触摸取消，
+// 只要抬手时仍是「短按 + 未拖动 + 落点在本行内」且不是长按/滑动手势，就按一次点击补发，保证整行左右都能触发。
+@interface DKInsMoreHitButton : UIButton
+@property (nonatomic, weak) DKInsMoreRowView *ownerRow;
+@end
+
+@implementation DKInsMoreHitButton {
+    CGPoint _dkDownPoint;
+    CFTimeInterval _dkDownTime;
+}
+
+- (void)touchesBegan:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    UITouch *touch = touches.anyObject;
+    _dkDownPoint = [touch locationInView:self];
+    _dkDownTime = CACurrentMediaTime();
+    DKInsMoreTraceAppend(@"按下");
+    [super touchesBegan:touches withEvent:event];
+}
+
+- (void)touchesEnded:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    DKInsMoreTraceAppend(@"抬起");
+    [super touchesEnded:touches withEvent:event];
+}
+
+- (void)touchesCancelled:(NSSet<UITouch *> *)touches withEvent:(UIEvent *)event {
+    UITouch *touch = touches.anyObject;
+    CGPoint point = [touch locationInView:self];
+    CFTimeInterval duration = CACurrentMediaTime() - _dkDownTime;
+    CGFloat dx = point.x - _dkDownPoint.x;
+    CGFloat dy = point.y - _dkDownPoint.y;
+    CGFloat moved = sqrt(dx * dx + dy * dy);
+    BOOL inside = CGRectContainsPoint(self.bounds, point);
+    BOOL otherGesture = DKInsMoreAncestorNonTapGestureActive(self);
+    BOOL tapLike = inside && duration < 0.55 && moved < 18.0 && !otherGesture;
+    DKInsMoreTraceAppend([NSString stringWithFormat:@"取消(%.2fs 移%.0f %@%@)", duration, moved,
+                          inside ? @"内" : @"外", otherGesture ? @" 其它手势" : @""]);
+    [super touchesCancelled:touches withEvent:event];
+    if (tapLike && self.ownerRow) [self.ownerRow dk_handleFallbackTap];
+}
 @end
 
 static const CGFloat kDKInsMusicTileSide = 26.0;
@@ -217,7 +287,9 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
         _heightConstraint.priority = UILayoutPriorityRequired - 1;
         _heightConstraint.active = YES;
 
-        _hitButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        DKInsMoreHitButton *moreButton = [DKInsMoreHitButton buttonWithType:UIButtonTypeCustom];
+        moreButton.ownerRow = self;
+        _hitButton = moreButton;
         _hitButton.backgroundColor = UIColor.clearColor;
         _hitButton.accessibilityLabel = @"更多选项";
         [_hitButton addTarget:self action:@selector(handleDown)
@@ -341,7 +413,15 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
 }
 
 - (void)handleRowTapGesture:(UITapGestureRecognizer *)tap {
-    if (tap.state == UIGestureRecognizerStateEnded) [self handleTap];
+    if (tap.state != UIGestureRecognizerStateEnded) return;
+    DKInsMoreTraceAppend(@"行Tap");
+    [self handleTap];
+}
+
+// 按钮触摸被原生手势取消后的补发入口（与 TouchUpInside / 行 Tap 共用 handleTap 的 0.3s 去重）。
+- (void)dk_handleFallbackTap {
+    DKInsMoreTraceAppend(@"取消补发");
+    [self handleTap];
 }
 
 - (void)handleDown {
@@ -449,20 +529,29 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
 - (void)handleTap {
     [_iconView setPressed:NO];
     UIViewController *vc = _interactionVC;
-    if (!vc) return;
+    if (!vc) {
+        DKInsMoreTraceAppend(@"点击(无控制器)");
+        return;
+    }
     // 行内按钮 TouchUpInside 与行级 Tap 手势共用本入口：0.3s 内只触发一次。
     CFTimeInterval now = CACurrentMediaTime();
-    if (now - _lastTapTime < 0.30) return;
+    if (now - _lastTapTime < 0.30) {
+        DKInsMoreTraceAppend(@"去重");
+        return;
+    }
     _lastTapTime = now;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
 
     if (_showingCover) {
-        DKInsOpenMusicDetail(vc);
+        DKInsMoreTraceAppend(@"点击(音乐封面)");
+        BOOL opened = DKInsOpenMusicDetail(vc);
+        DKInsMoreTraceAppend(opened ? @"结果(音乐页)" : @"结果(音乐未打开)");
         return;
     }
 
     // 更多态直接弹出抖音原生长按菜单
-    DKInsTriggerNativeLongPressPanel(vc);
+    BOOL triggered = DKInsTriggerNativeLongPressPanel(vc);
+    DKInsMoreTraceAppend(triggered ? @"点击(更多)=已触发" : @"点击(更多)=未触发");
 }
 
 @end
@@ -691,6 +780,12 @@ void DKInstagramRightRailRefresh(void) {
 // 平移写入 Dock 平移通道（DKAdjustSetDockTranslation），与「互动区域上移」的外观偏移叠加，互不覆盖。
 static char kDKInsRailAlignLastDyKey;
 
+// 用户自由调节：INS 播放页右侧互动栏的左右偏移（正值右移）。纵向偏移在下方对齐计算里与作者卡底边叠加。
+CGFloat DKInsRailHorizontalOffset(void) {
+    if (!DKInstagramStyleEnabled()) return 0.0;
+    return (CGFloat)DKAdjustValue(DKKeyInsRailOffsetX);
+}
+
 void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
     if (!NSThread.isMainThread || !page) return;
     if (!page.isViewLoaded) return;
@@ -768,7 +863,7 @@ void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
     CGFloat dockNow = DKAdjustDockTranslation(right);
     CGFloat appearanceTy = right.transform.ty - dockNow;
     if (!isfinite(appearanceTy)) appearanceTy = 0.0;
-    CGFloat dy = cardBottom - (restOpticalBottom + appearanceTy);
+    CGFloat dy = (cardBottom - (CGFloat)DKAdjustValue(DKKeyInsRailOffsetY)) - (restOpticalBottom + appearanceTy);
     if (!isfinite(dy) || fabs(dy) > 240.0) return;
     NSNumber *prev = objc_getAssociatedObject(right, &kDKInsRailAlignLastDyKey);
     if (prev && fabs(prev.doubleValue - dy) < 0.25 && fabs(dockNow - dy) < 0.25) return;
@@ -839,12 +934,21 @@ NSString *DKInstagramMoreRowHitDiagnostics(void) {
     NSUInteger depth = 0;
     for (UIView *v = row; v && v != window && depth < 8; v = v.superview, depth++) {
         for (UIGestureRecognizer *g in v.gestureRecognizers) {
-            [gestures addObject:[NSString stringWithFormat:@"%@/cancels=%d", NSStringFromClass(g.class), (int)g.cancelsTouchesInView]];
+            NSString *extra = @"";
+            if ([g isKindOfClass:UITapGestureRecognizer.class]) {
+                extra = [NSString stringWithFormat:@"/taps=%lu", (unsigned long)((UITapGestureRecognizer *)g).numberOfTapsRequired];
+            } else if ([g isKindOfClass:UILongPressGestureRecognizer.class]) {
+                extra = [NSString stringWithFormat:@"/press=%.2f", ((UILongPressGestureRecognizer *)g).minimumPressDuration];
+            }
+            [gestures addObject:[NSString stringWithFormat:@"%@%@/cancels=%d", NSStringFromClass(g.class), extra,
+                                 (int)g.cancelsTouchesInView]];
         }
     }
-    return [NSString stringWithFormat:@"更多行命中 row=%@ 按钮=%@ 探针[%@] 祖先手势[%@]",
-            NSStringFromCGRect(row.frame), NSStringFromCGRect(((DKInsMoreRowView *)row).hitButton.frame),
-            [probes componentsJoinedByString:@" "],
+    DKInsMoreRowView *moreRow = (DKInsMoreRowView *)row;
+    return [NSString stringWithFormat:@"更多行命中 row=%@ 按钮=%@ 探针[%@] 轨迹[%@] 手势启用=%d 祖先手势[%@]",
+            NSStringFromCGRect(row.frame), NSStringFromCGRect(moreRow.hitButton.frame),
+            [probes componentsJoinedByString:@" "], DKInsMoreTapTraceText(),
+            (int)(moreRow.gestureRecognizers.count > 0),
             gestures.count ? [gestures componentsJoinedByString:@","] : @"无"];
 }
 

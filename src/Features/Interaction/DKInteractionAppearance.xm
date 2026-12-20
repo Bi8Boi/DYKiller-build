@@ -351,7 +351,9 @@ void DKInteractionAppearanceApplyStack(AWEElementStackView *stack) {
                       ^CGFloat(UIView *row) { return nativeScale ? 1.0 : DKInteractionRowScale(row); },
                       ^CGFloat(UIView *row) { return DKInteractionRowContentBottom(row); });
     // 上移整栈：栈的 bounds 随之上移，命中范围与显示一致；父视图不裁剪且高度覆盖上移范围。
-    DKAdjustTransform(stack, CGAffineTransformMakeTranslation(0, -DKInteractionAppearanceOffset(stack)));
+    // INS 播放页「互动栏左右位置」并入同一外观矩阵（纵向偏移由 INS 右栏对齐写入 Dock 平移通道）。
+    CGFloat insDx = DKInstagramStyleEnabled() ? DKInsRailHorizontalOffset() : 0.0;
+    DKAdjustTransform(stack, CGAffineTransformMakeTranslation(insDx, -DKInteractionAppearanceOffset(stack)));
 }
 
 #pragma mark - 移除

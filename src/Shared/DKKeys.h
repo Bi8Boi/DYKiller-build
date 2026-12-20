@@ -688,6 +688,12 @@ static NSString *const DKKeyInsMessagesUI            = @"DYKillerInsDisableMessa
 static NSString *const DKKeyInsProfileUI             = @"DYKillerInsDisableProfileUI";
 static NSString *const DKKeyInsLikeAnimation         = @"DYKillerInsDisableLikeAnimation";
 
+// INS 播放页「互动栏 / 作者区」自由调节（pt，整数；正值上移、右移，负值下移、左移）。
+static NSString *const DKKeyInsRailOffsetY           = @"DYKillerInsRailOffsetY";
+static NSString *const DKKeyInsRailOffsetX           = @"DYKillerInsRailOffsetX";
+static NSString *const DKKeyInsAuthorOffsetY         = @"DYKillerInsAuthorOffsetY";
+static NSString *const DKKeyInsAuthorOffsetX         = @"DYKillerInsAuthorOffsetX";
+
 // 播放器一键静音与记忆偏好（显示静音按钮默认开启，记忆静音状态默认关闭）。
 static NSString *const DKKeyPlayerMuteButtonEnabled  = @"DYKillerDisablePlayerMuteButton";
 static NSString *const DKKeyPlayerMuteRemember       = @"DYKillerPlayerMuteRemember";
