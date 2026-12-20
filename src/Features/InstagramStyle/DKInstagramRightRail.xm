@@ -218,6 +218,31 @@ static BOOL DKInsMoreAncestorNonTapGestureActive(UIView *view) {
     return NO;
 }
 
+// 原生抖音长按面板是否真的已经出现在屏幕上（呈现的 VC 链或窗口视图树里能看到 LongPressPanel 类）。
+static BOOL DKInsLongPressPanelShowingInView(UIView *view, NSInteger depth) {
+    if (!view || depth > 7) return NO;
+    NSString *cls = NSStringFromClass(view.class);
+    if ([cls containsString:@"LongPressPanel"] && !view.hidden && view.alpha > 0.01) return YES;
+    for (UIView *sub in view.subviews) {
+        if (DKInsLongPressPanelShowingInView(sub, depth + 1)) return YES;
+    }
+    return NO;
+}
+
+static BOOL DKInsLongPressPanelShowing(void) {
+    for (UIWindow *window in UIApplication.sharedApplication.windows) {
+        if (window.hidden || window.alpha <= 0.01) continue;
+        UIViewController *vc = window.rootViewController;
+        NSInteger guard = 0;
+        while (vc && guard++ < 12) {
+            if ([NSStringFromClass(vc.class) containsString:@"LongPressPanel"]) return YES;
+            vc = (vc.presentedViewController && !vc.presentedViewController.isBeingDismissed) ? vc.presentedViewController : nil;
+        }
+        if (DKInsLongPressPanelShowingInView(window, 0)) return YES;
+    }
+    return NO;
+}
+
 // 行内命中按钮：除常规 TouchUpInside 外，若原生手势（cancelsTouchesInView=1）抢走触摸把按钮触摸取消，
 // 只要抬手时仍是「短按 + 未拖动 + 落点在本行内」且不是长按/滑动手势，就按一次点击补发，保证整行左右都能触发。
 @interface DKInsMoreHitButton : UIButton
@@ -549,9 +574,50 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
         return;
     }
 
-    // 更多态直接弹出抖音原生长按菜单
+    // 更多态：先走原生 showDislikeOnVideo。抖音 41.5 上该入口会返回成功但并不弹面板，
+    // 因此 0.45s 后确认原生面板是否真的出现；没有则兜底弹出 INS 底部操作面板，保证点击必有响应。
     BOOL triggered = DKInsTriggerNativeLongPressPanel(vc);
     DKInsMoreTraceAppend(triggered ? @"点击(更多)=已触发" : @"点击(更多)=未触发");
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        DKInsMoreRowView *row = weakSelf;
+        if (!row || !row.window || row.hidden) return;
+        if (DKInsLongPressPanelShowing()) {
+            DKInsMoreTraceAppend(@"原生面板已显示");
+            return;
+        }
+        DKInsMoreTraceAppend(@"原生未显示→INS面板");
+        [row presentInsMoreSheet];
+    });
+}
+
+// 兜底：弹出 Instagram 风格三段底部操作面板（音乐头 / 拍同款 / 合拍和拼接 / 听抖音 / 保存视频 / 播放与更多选项 / 不感兴趣 / 举报）。
+- (void)presentInsMoreSheet {
+    UIViewController *vc = _interactionVC;
+    if (!vc) return;
+    UIWindow *win = self.window ?: vc.viewIfLoaded.window;
+    if (!win) return;
+    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
+    NSString *title = snap.musicTitle.length
+        ? snap.musicTitle
+        : (snap.authorName.length ? [NSString stringWithFormat:@"原创音频 · %@", snap.authorName] : @"原创音频");
+    __weak UIViewController *weakVC = vc;
+    [DKInstagramMoreSheetView presentInWindow:win
+                                        style:DKPrefInteger(DKKeyInsMoreSheetStyle)
+                                   audioTitle:title
+                                audioSubtitle:@"音频 · 去听音乐"
+                                   coverImage:snap.liveMusicCoverImage
+                                     coverURL:snap.musicCoverURL
+                                    configure:^(DKInstagramMoreSheetView *sheet) {
+        sheet.onTapMusic = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsOpenMusicDetail(sVC); };
+        sheet.onTapShootSame = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerShootSame(sVC); };
+        sheet.onTapDuet = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerDuet(sVC); };
+        sheet.onTapListenDouyin = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerListenDouyin(sVC); };
+        sheet.onTapSaveMedia = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerSaveMedia(sVC); };
+        sheet.onTapMoreNative = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerNativeLongPressPanel(sVC); };
+        sheet.onTapDislike = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerDislike(sVC); };
+        sheet.onTapReport = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerReport(sVC); };
+    }];
 }
 
 @end

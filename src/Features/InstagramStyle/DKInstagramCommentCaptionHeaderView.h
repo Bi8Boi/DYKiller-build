@@ -23,6 +23,8 @@
 
 @property (nonatomic, assign) BOOL lightAppearance;
 @property (nonatomic, assign) BOOL showFollowButton;
+/// 文案里真实 #话题 / @提及 的字符范围（来自作品 textExtra）；为空时退回正则识别。
+@property (nonatomic, copy) NSArray<NSValue *> *captionTagRanges;
 @property (nonatomic, readonly, copy) NSString *captionText;
 @property (nonatomic, readonly, copy) NSString *publishDateText;
 @property (nonatomic, readonly) NSInteger followStatus;

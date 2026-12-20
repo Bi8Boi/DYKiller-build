@@ -17,6 +17,8 @@
 @interface DKInstagramAuthorView : UIView
 
 @property (nonatomic, copy) NSAttributedString *publishInfoText;
+/// 文案里真实 #话题 / @提及 的字符范围（来自作品 textExtra）；为空时退回正则识别。
+@property (nonatomic, copy) NSArray<NSValue *> *captionTagRanges;
 @property (nonatomic, copy) void (^onTapAuthor)(void);
 @property (nonatomic, copy) void (^onTapFollow)(BOOL currentlyFollowed);
 @property (nonatomic, copy) void (^onTapMusic)(void);

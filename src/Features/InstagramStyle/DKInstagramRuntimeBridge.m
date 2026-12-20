@@ -2532,6 +2532,40 @@ DKInsAuthorSnapshot *DKInsReadAuthorSnapshotFast(UIViewController *interactionVC
         }
     }
     snap.captionText = desc ?: @"";
+    // 文案标签范围：取作品 textExtra 的真实 start/end（仅保留 # / @ 开头的实体），
+    // 避免正则把「#/@ 之后直到空白」的整段普通文案误当成标签一起染蓝。
+    {
+        NSMutableArray<NSValue *> *tagRanges = [NSMutableArray array];
+        id textExtras = DKInsSafeValue(model, @"textExtra") ?: DKInsSafeValue(model, @"textExtras");
+        NSUInteger captionLength = snap.captionText.length;
+        if ([textExtras isKindOfClass:NSArray.class] && captionLength > 0) {
+            for (id extra in (NSArray *)textExtras) {
+                long long start = -1, end = -1;
+                BOOL hasStart = NO, hasEnd = NO;
+                for (NSString *k in @[ @"start", @"startIndex", @"location" ]) {
+                    id v = DKInsSafeValue(extra, k);
+                    if ([v respondsToSelector:@selector(longLongValue)]) { start = [v longLongValue]; hasStart = YES; break; }
+                }
+                for (NSString *k in @[ @"end", @"endIndex" ]) {
+                    id v = DKInsSafeValue(extra, k);
+                    if ([v respondsToSelector:@selector(longLongValue)]) { end = [v longLongValue]; hasEnd = YES; break; }
+                }
+                if (!hasEnd && hasStart) {
+                    for (NSString *k in @[ @"length", @"textLength" ]) {
+                        id v = DKInsSafeValue(extra, k);
+                        if ([v respondsToSelector:@selector(longLongValue)]) { end = start + [v longLongValue]; hasEnd = YES; break; }
+                    }
+                }
+                if (!hasStart || !hasEnd || start < 0 || end <= start) continue;
+                if ((unsigned long long)end > captionLength) continue;
+                NSRange r = NSMakeRange((NSUInteger)start, (NSUInteger)(end - start));
+                unichar first = [snap.captionText characterAtIndex:r.location];
+                if (first != '#' && first != '@' && first != 0xFF03 && first != 0xFF20) continue;
+                [tagRanges addObject:[NSValue valueWithRange:r]];
+            }
+        }
+        snap.captionTagRanges = tagRanges;
+    }
 
     // 真实发布日期（如「11月27日」或跨年「2025年11月27日」，与 Instagram 图四完全一致）
     BOOL ctFound = NO;

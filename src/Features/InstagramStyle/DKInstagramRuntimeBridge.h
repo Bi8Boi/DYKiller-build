@@ -89,6 +89,9 @@ BOOL DKInsTriggerRepostAction(UIViewController *interactionVC);
 @property (nonatomic, copy) NSString *musicCoverURL;
 @property (nonatomic, strong) UIImage *liveMusicCoverImage;
 @property (nonatomic, copy) NSString *captionText;
+/// 文案里真实 #话题 / @提及 的字符范围（来自作品 textExtra，UTF-16，按 captionText 计）。
+/// 用于只给真正的标签上色：正则会把「#/＠ 后直到空白」的整段普通文案误判成标签（整句变蓝）。
+@property (nonatomic, copy) NSArray<NSValue *> *captionTagRanges;
 @property (nonatomic, copy) NSString *publishDateText;
 @end
 

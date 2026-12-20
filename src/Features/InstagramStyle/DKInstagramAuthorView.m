@@ -37,12 +37,25 @@ static UIColor *DKInsCaptionTagColor(void) {
                            alpha:1.0];
 }
 
-static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *font, UIColor *baseColor, UIColor *tagColor) {
+static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *font, UIColor *baseColor, UIColor *tagColor, NSArray<NSValue *> *tagRanges) {
     if (text.length == 0) return [[NSAttributedString alloc] initWithString:@"" attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
     NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:text attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
+    if (!tagColor) return attr;
+    // 优先用作品 textExtra 给出的真实标签范围：只有真正的 #话题 / @提及 才上色。
+    // （正则会把 #/@ 之后直到空白的整段普通文案当成标签，导致整句文案跟着变蓝。）
+    BOOL usedRanges = NO;
+    for (NSValue *value in tagRanges) {
+        NSRange r = value.rangeValue;
+        if (r.location == NSNotFound || r.length == 0 || r.location >= text.length) continue;
+        NSUInteger len = MIN(r.length, text.length - r.location);
+        if (len == 0) continue;
+        [attr addAttribute:NSForegroundColorAttributeName value:tagColor range:NSMakeRange(r.location, len)];
+        usedRanges = YES;
+    }
+    if (usedRanges) return attr;
     NSError *err = nil;
     NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:&err];
-    if (re && tagColor) {
+    if (re) {
         [re enumerateMatchesInString:text options:0 range:NSMakeRange(0, text.length) usingBlock:^(NSTextCheckingResult *m, __unused NSMatchingFlags flags, __unused BOOL *stop) {
             if (m.range.location != NSNotFound) {
                 [attr addAttribute:NSForegroundColorAttributeName value:tagColor range:m.range];
@@ -349,6 +362,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
     BOOL _isSelfAuthor;
     BOOL _expanded;
     BOOL _captionTruncated;
+    BOOL _captionHadNewline;
     CGFloat _captionPrefixWidth;
     CGFloat _captionDotsWidth;
     CGFloat _lastCaptionMeasuredWidth;
@@ -813,6 +827,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
 
     BOOL hadNewline = NO;
     NSString *singleLine = DKInsSingleLineCaption(_captionText, &hadNewline);
+    _captionHadNewline = hadNewline;
     CGFloat fullW = ceil([singleLine sizeWithAttributes:fontAttrs].width);
     if (!hadNewline && fullW <= width) {
         _captionTruncated = NO;
@@ -862,10 +877,12 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
 - (void)dk_applyCaptionAttributedText {
     UIColor *base = _captionLabel.textColor ?: [UIColor colorWithWhite:1.0 alpha:0.95];
     UIColor *tag = DKInsCaptionTagColor();
+    // 换行被压成空格后字符偏移会变，单行态不使用原始 textExtra 范围，退回正则识别。
+    NSArray<NSValue *> *ranges = (!_expanded && _captionHadNewline) ? nil : self.captionTagRanges;
     if (_expanded) {
-        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionText, _captionLabel.font, base, tag);
+        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionText, _captionLabel.font, base, tag, ranges);
     } else {
-        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionLabel.text ?: @"", _captionLabel.font, base, tag);
+        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionLabel.text ?: @"", _captionLabel.font, base, tag, ranges);
     }
 }
 

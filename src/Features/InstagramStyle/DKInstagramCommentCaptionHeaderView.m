@@ -277,7 +277,24 @@ static const CGFloat kDKCapTextLeft = kDKCapPadLeft + kDKCapAvatarSide + kDKCapA
     }];
 
     NSRegularExpression *regex = [self.class topicAndMentionRegex];
-    if (regex) {
+    // 优先按作品 textExtra 的真实标签范围上色，只有真正的 #话题 / @提及 才变色；
+    // 没有范围时退回正则（正则会把 #/@ 之后直到空白的整段普通文案当成标签）。
+    NSArray<NSValue *> *ranges = self.captionTagRanges;
+    BOOL usedRanges = NO;
+    if (ranges.count > 0) {
+        for (NSValue *value in ranges) {
+            NSRange r = value.rangeValue;
+            if (r.location == NSNotFound || r.length == 0 || r.location >= _captionText.length) continue;
+            NSUInteger len = MIN(r.length, _captionText.length - r.location);
+            if (len == 0) continue;
+            [attr addAttributes:@{
+                NSForegroundColorAttributeName: tagColor,
+                NSFontAttributeName: tagFont,
+            } range:NSMakeRange(r.location, len)];
+            usedRanges = YES;
+        }
+    }
+    if (!usedRanges && regex) {
         NSArray<NSTextCheckingResult *> *matches = [regex matchesInString:_captionText options:0 range:NSMakeRange(0, _captionText.length)];
         for (NSTextCheckingResult *m in matches) {
             if (m.range.location != NSNotFound && m.range.length > 1) {
@@ -289,6 +306,20 @@ static const CGFloat kDKCapTextLeft = kDKCapPadLeft + kDKCapAvatarSide + kDKCapA
         }
     }
     _captionLabel.attributedText = attr;
+}
+
+- (void)setCaptionTagRanges:(NSArray<NSValue *> *)captionTagRanges {
+    NSArray<NSValue *> *copy = [captionTagRanges copy];
+    BOOL same = (_captionTagRanges.count == copy.count);
+    if (same && copy.count) {
+        for (NSUInteger i = 0; i < copy.count; i++) {
+            if (!NSEqualRanges(_captionTagRanges[i].rangeValue, copy[i].rangeValue)) { same = NO; break; }
+        }
+    }
+    if (same) return;
+    _captionTagRanges = copy;
+    _captionDirty = YES;
+    [self setNeedsLayout];
 }
 
 - (void)applyThemeColors {

@@ -681,6 +681,7 @@ static void DKInsSyncCommentCaptionHeader(UIViewController *commentVC) {
                            isSelfAuthor:snap.isSelfAuthor
                             captionText:snap.captionText
                         publishDateText:snap.publishDateText];
+        header.captionTagRanges = snap.captionTagRanges;
         __weak AWEPlayInteractionViewController *weakInter = session.interactionVC;
         __weak DKInstagramCommentCaptionHeaderView *weakHeader = header;
         __weak UIViewController *weakCommentVC = commentVC;
@@ -1322,6 +1323,7 @@ static void DKInsPopulateAuthorView(AWEPlayInteractionViewController *vc, DKInst
                   isSelfAuthor:snap.isSelfAuthor
                     musicTitle:nil
                    captionText:snap.captionText];
+    card.captionTagRanges = snap.captionTagRanges;
     DKInsBindPublishRow(card, snap.model);
 }
 
