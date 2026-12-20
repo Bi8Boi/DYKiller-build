@@ -256,6 +256,9 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
 }
 
 // 把面板全部操作项并入 INS 更多菜单目录（DKLongPressMenuInsSheet），设置页据此列出移除开关。
+#ifdef __cplusplus
+extern "C"
+#endif
 void DKInsMoreSheetCatalogRecord(void) {
     DKLongPressMenuRecord(DKLongPressMenuInsSheet, [DKInstagramMoreSheetView catalogEntries]);
 }

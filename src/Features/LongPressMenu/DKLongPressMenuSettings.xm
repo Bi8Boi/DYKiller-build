@@ -10,6 +10,9 @@
 #import "DKSettings.h"
 
 /// INS 更多菜单操作项目录登记（DKInstagramMoreSheetView.m）。
+#ifdef __cplusplus
+extern "C"
+#endif
 void DKInsMoreSheetCatalogRecord(void);
 
 static NSArray<NSString *> *DKColumnOptions(void) {
