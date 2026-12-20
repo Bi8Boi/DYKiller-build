@@ -14,6 +14,7 @@
 
 #import "DKInstagramStyle.h"
 #import "DKAdjustRange.h"
+#import "DKKeys.h"
 #import "DKCommentGlass.h"
 #import "DKCommentHeaderClean.h"
 #import "DKInstagramAuthorView.h"
