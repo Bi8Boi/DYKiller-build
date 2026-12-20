@@ -112,6 +112,8 @@ static long long DKInsSafeLongLong(id object, NSString *key, BOOL *foundOut) {
     return 0;
 }
 
+static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *caption);
+
 static UIWindow *DKInsActiveKeyWindow(void) {
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
         if (![scene isKindOfClass:UIWindowScene.class]) continue;
@@ -2532,40 +2534,9 @@ DKInsAuthorSnapshot *DKInsReadAuthorSnapshotFast(UIViewController *interactionVC
         }
     }
     snap.captionText = desc ?: @"";
-    // 文案标签范围：取作品 textExtra 的真实 start/end（仅保留 # / @ 开头的实体），
+    // 文案标签范围：取作品 textExtra 的真实范围（偏移对不上时按实体名称在文案里定位），
     // 避免正则把「#/@ 之后直到空白」的整段普通文案误当成标签一起染蓝。
-    {
-        NSMutableArray<NSValue *> *tagRanges = [NSMutableArray array];
-        id textExtras = DKInsSafeValue(model, @"textExtra") ?: DKInsSafeValue(model, @"textExtras");
-        NSUInteger captionLength = snap.captionText.length;
-        if ([textExtras isKindOfClass:NSArray.class] && captionLength > 0) {
-            for (id extra in (NSArray *)textExtras) {
-                long long start = -1, end = -1;
-                BOOL hasStart = NO, hasEnd = NO;
-                for (NSString *k in @[ @"start", @"startIndex", @"location" ]) {
-                    id v = DKInsSafeValue(extra, k);
-                    if ([v respondsToSelector:@selector(longLongValue)]) { start = [v longLongValue]; hasStart = YES; break; }
-                }
-                for (NSString *k in @[ @"end", @"endIndex" ]) {
-                    id v = DKInsSafeValue(extra, k);
-                    if ([v respondsToSelector:@selector(longLongValue)]) { end = [v longLongValue]; hasEnd = YES; break; }
-                }
-                if (!hasEnd && hasStart) {
-                    for (NSString *k in @[ @"length", @"textLength" ]) {
-                        id v = DKInsSafeValue(extra, k);
-                        if ([v respondsToSelector:@selector(longLongValue)]) { end = start + [v longLongValue]; hasEnd = YES; break; }
-                    }
-                }
-                if (!hasStart || !hasEnd || start < 0 || end <= start) continue;
-                if ((unsigned long long)end > captionLength) continue;
-                NSRange r = NSMakeRange((NSUInteger)start, (NSUInteger)(end - start));
-                unichar first = [snap.captionText characterAtIndex:r.location];
-                if (first != '#' && first != '@' && first != 0xFF03 && first != 0xFF20) continue;
-                [tagRanges addObject:[NSValue valueWithRange:r]];
-            }
-        }
-        snap.captionTagRanges = tagRanges;
-    }
+    snap.captionTagRanges = DKInsCaptionTagRangesForModel(model, snap.captionText);
 
     // 真实发布日期（如「11月27日」或跨年「2025年11月27日」，与 Instagram 图四完全一致）
     BOOL ctFound = NO;
@@ -2665,6 +2636,57 @@ static long long DKInsCaptionIntegerField(id object, NSArray<NSString *> *keys, 
         }
     }
     return 0;
+}
+
+// 文案里真正的 #话题 / @提及 范围：优先用作品 textExtra 的 start/end；
+// 偏移越界或与文案对不上（descriptionString 与 desc 不同、start 指到 # 后一位等）时，
+// 用实体的 hashtagName / 昵称在文案里直接定位。单个标签异常过长（整句被当成标签）时忽略。
+static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *caption) {
+    NSMutableArray<NSValue *> *result = [NSMutableArray array];
+    if (!caption.length) return result;
+    id extras = DKInsSafeValue(model, @"textExtra") ?: DKInsSafeValue(model, @"textExtras");
+    if (![extras isKindOfClass:NSArray.class]) return result;
+    NSUInteger captionLength = caption.length;
+    for (id extra in (NSArray *)extras) {
+        NSRange resolved = NSMakeRange(NSNotFound, 0);
+        BOOL hasStart = NO, hasEnd = NO;
+        long long start = DKInsCaptionIntegerField(extra, @[ @"start", @"startIndex", @"location" ], &hasStart);
+        long long end = DKInsCaptionIntegerField(extra, @[ @"end", @"endIndex" ], &hasEnd);
+        if (!hasEnd && hasStart) {
+            BOOL hasLength = NO;
+            long long length = DKInsCaptionIntegerField(extra, @[ @"length", @"textLength" ], &hasLength);
+            if (hasLength && length >= 0) { end = start + length; hasEnd = YES; }
+        }
+        if (hasStart && hasEnd && start >= 0 && end > start && (unsigned long long)end <= captionLength) {
+            NSRange r = NSMakeRange((NSUInteger)start, (NSUInteger)(end - start));
+            unichar first = [caption characterAtIndex:r.location];
+            if (first == '#' || first == '@' || first == 0xFF03 || first == 0xFF20) {
+                resolved = r;
+            } else if (r.location > 0) {
+                // 有些版本 start 指向 #/@ 后一位：向前补一个字符。
+                unichar prev = [caption characterAtIndex:r.location - 1];
+                if (prev == '#' || prev == '@' || prev == 0xFF03 || prev == 0xFF20) {
+                    resolved = NSMakeRange(r.location - 1, r.length + 1);
+                }
+            }
+        }
+        if (resolved.location == NSNotFound) {
+            NSString *name = DKInsCaptionStringField(extra, @[ @"hashtagName", @"hashTagName", @"challengeName", @"chaName",
+                                                               @"mentionName", @"userName", @"nickname" ]);
+            if ([name hasPrefix:@"#"] || [name hasPrefix:@"@"]) name = [name substringFromIndex:1];
+            if (name.length) {
+                for (NSString *prefix in @[ @"#", @"@", @"＃", @"＠" ]) {
+                    NSRange found = [caption rangeOfString:[prefix stringByAppendingString:name] options:0];
+                    if (found.location != NSNotFound && found.length > 0) { resolved = found; break; }
+                }
+            }
+        }
+        if (resolved.location == NSNotFound || resolved.length == 0) continue;
+        if (resolved.length > 40) continue;
+        if (NSMaxRange(resolved) > captionLength) continue;
+        [result addObject:[NSValue valueWithRange:resolved]];
+    }
+    return result;
 }
 
 static BOOL DKInsCaptionEntityMatches(id entity, NSString *tag, BOOL hashtag, NSRange range) {

@@ -57,7 +57,8 @@ static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *
     NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:&err];
     if (re) {
         [re enumerateMatchesInString:text options:0 range:NSMakeRange(0, text.length) usingBlock:^(NSTextCheckingResult *m, __unused NSMatchingFlags flags, __unused BOOL *stop) {
-            if (m.range.location != NSNotFound) {
+            // 没有 textExtra 时才用正则：过长的「标签」（多半是整句普通文案）不上色，避免整条文案变蓝。
+            if (m.range.location != NSNotFound && m.range.length > 0 && m.range.length <= 30) {
                 [attr addAttribute:NSForegroundColorAttributeName value:tagColor range:m.range];
             }
         }];
@@ -874,15 +875,31 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
     _captionDotsWidth = suffixW;
 }
 
+// 换行折叠后字符偏移变化：把原始文案里的标签片段在显示文案里重新定位（按片段文本查找）。
+static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString *displayedText, NSArray<NSValue *> *ranges) {
+    if (!ranges.count || !displayedText.length || !rawText.length) return nil;
+    NSMutableArray<NSValue *> *out = [NSMutableArray array];
+    for (NSValue *value in ranges) {
+        NSRange r = value.rangeValue;
+        if (r.location == NSNotFound || r.length == 0 || NSMaxRange(r) > rawText.length) continue;
+        NSString *token = [rawText substringWithRange:r];
+        if (!token.length) continue;
+        NSRange found = [displayedText rangeOfString:token options:0];
+        if (found.location != NSNotFound && found.length > 0) [out addObject:[NSValue valueWithRange:found]];
+    }
+    return out.count ? out : nil;
+}
+
 - (void)dk_applyCaptionAttributedText {
     UIColor *base = _captionLabel.textColor ?: [UIColor colorWithWhite:1.0 alpha:0.95];
     UIColor *tag = DKInsCaptionTagColor();
-    // 换行被压成空格后字符偏移会变，单行态不使用原始 textExtra 范围，退回正则识别。
-    NSArray<NSValue *> *ranges = (!_expanded && _captionHadNewline) ? nil : self.captionTagRanges;
     if (_expanded) {
-        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionText, _captionLabel.font, base, tag, ranges);
+        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionText, _captionLabel.font, base, tag, self.captionTagRanges);
     } else {
-        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionLabel.text ?: @"", _captionLabel.font, base, tag, ranges);
+        NSString *displayed = _captionLabel.text ?: @"";
+        NSArray<NSValue *> *ranges = self.captionTagRanges;
+        if (_captionHadNewline) ranges = DKInsAdaptTagRangesToText(_captionText, displayed, ranges);
+        _captionLabel.attributedText = DKInsCaptionAttributedString(displayed, _captionLabel.font, base, tag, ranges);
     }
 }
 
@@ -1108,6 +1125,34 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
     if (!CGRectContainsPoint(CGRectInset(glyphRect, -1.5, -1.5), point)) return NO;
     NSUInteger character = [layout characterIndexForGlyphAtIndex:glyph];
     if (character >= visibleText.length) return NO;
+
+    // 有作品 textExtra 真实范围时只按真实标签判定：范围外的整段文案不再被正则当成标签可点。
+    NSArray<NSValue *> *tagRanges = self.captionTagRanges;
+    if (!_expanded && _captionHadNewline) tagRanges = DKInsAdaptTagRangesToText(_captionText, visibleText, tagRanges);
+    if (tagRanges.count) {
+        for (NSValue *value in tagRanges) {
+            NSRange r = value.rangeValue;
+            if (r.location == NSNotFound || r.length == 0 || r.location >= visibleText.length) continue;
+            if (NSMaxRange(r) > visibleText.length) r.length = visibleText.length - r.location;
+            if (!NSLocationInRange(character, r)) continue;
+            NSString *matchedToken = [visibleText substringWithRange:r];
+            BOOL isHashtag = [matchedToken hasPrefix:@"#"] || [matchedToken hasPrefix:@"＃"];
+            NSString *tag = [matchedToken substringFromIndex:1];
+            NSCharacterSet *punctuation = NSCharacterSet.punctuationCharacterSet;
+            while (tag.length > 0) {
+                unichar last = [tag characterAtIndex:tag.length - 1];
+                if (last == '_' || ![punctuation characterIsMember:last]) break;
+                tag = [tag substringToIndex:tag.length - 1];
+            }
+            if (tag.length == 0) return NO;
+            NSRange clickableRange = NSMakeRange(r.location, tag.length + 1);
+            if (tokenOut) *tokenOut = tag;
+            if (hashtagOut) *hashtagOut = isHashtag;
+            if (rangeOut) *rangeOut = clickableRange;
+            return YES;
+        }
+        return NO;
+    }
 
     NSError *error = nil;
     NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:&error];

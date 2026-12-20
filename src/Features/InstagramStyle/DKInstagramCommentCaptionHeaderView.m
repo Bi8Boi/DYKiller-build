@@ -297,7 +297,8 @@ static const CGFloat kDKCapTextLeft = kDKCapPadLeft + kDKCapAvatarSide + kDKCapA
     if (!usedRanges && regex) {
         NSArray<NSTextCheckingResult *> *matches = [regex matchesInString:_captionText options:0 range:NSMakeRange(0, _captionText.length)];
         for (NSTextCheckingResult *m in matches) {
-            if (m.range.location != NSNotFound && m.range.length > 1) {
+            // 没有 textExtra 时才用正则：过长的「标签」（多半是整句普通文案）不上色。
+            if (m.range.location != NSNotFound && m.range.length > 1 && m.range.length <= 30) {
                 [attr addAttributes:@{
                     NSForegroundColorAttributeName: tagColor,
                     NSFontAttributeName: tagFont,
