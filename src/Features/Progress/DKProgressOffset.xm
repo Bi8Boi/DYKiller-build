@@ -74,6 +74,7 @@ struct DKProgressDockLayoutScope {
 };
 static BOOL gDKProgressDockRefreshScheduled;
 static CFRunLoopObserverRef gDKProgressIdlePrewarmObserver;
+static void DKProgressOffsetInsReconcileOverlay(UIViewController *page, UIView *root);
 static NSMutableArray<void (^)(UIViewController *)> *gDKProgressSyncObservers;
 static CGFloat gDKLastKnownVideoTrackHeight = 3.0;
 
