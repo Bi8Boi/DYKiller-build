@@ -690,6 +690,18 @@ static CGFloat DKProgressOffsetMeasureUntranslatedVisibleStackBottom(UIView *roo
     return maxBottom;
 }
 
+// INS 作者/文案卡底边（页面坐标）。宏观 Dock 不可用时以卡片自身底边为锚，避免退回 NAN 让右栏停在原生位置。
+static CGFloat DKProgressOffsetInsAuthorCardBottom(UIViewController *page) {
+    if (!page || !page.isViewLoaded) return NAN;
+    Class cardCls = NSClassFromString(@"DKInstagramAuthorView");
+    if (!cardCls) return NAN;
+    for (UIView *sub in page.view.subviews) {
+        if (![sub isKindOfClass:cardCls] || sub.hidden || sub.alpha <= 0.01 || CGRectIsEmpty(sub.bounds)) continue;
+        return CGRectGetMaxY(sub.frame);
+    }
+    return NAN;
+}
+
 // Preloaded, returning and visible cells share the same text clearance.
 // Only the moving Dock path uses the cached result between measurements.
 // INS 右栏固定锚：用窗口宏观 Dock 顶（静止布局坐标）换算到页面坐标，不随逐帧 dockTop / 左栈文案行数变化。
@@ -755,14 +767,14 @@ static void DKProgressApplyMeasuredText(DKProgressDockRecord *record, CGFloat do
 
     // INS 作者浮层激活时：右栏的底边只以「Instagram 文案底边」为锚（与左文案是否展开为多行无关），
     // 且不再与 textLift（左栈文案上移量）联动，避免文案展开/收起或 3 行时把整栏和进度条一起顶上去。
+    // 位移可正可负：原生布局把右栏顶高时向下落回锚点，低于锚点时才上抬，保证每一条视频的右栏底边都贴着锚点。
     if (DKInstagramAuthorOverlayActive()) {
         CGFloat anchor = DKProgressOffsetInstagramCaptionBottom(page, DKProgressOffsetInsRightAnchorDockTop(root, dockTop));
+        if (!isfinite(anchor)) anchor = DKProgressOffsetInsAuthorCardBottom(page);
         if (!isfinite(anchor)) anchor = target;
         CGFloat rightLift = 0.0;
-        if (right) {
-            if (isfinite(record.nativeRightBottom)) {
-                rightLift = MAX(0.0, record.nativeRightBottom - anchor);
-            }
+        if (right && isfinite(anchor) && isfinite(record.nativeRightBottom)) {
+            rightLift = record.nativeRightBottom - anchor;
         }
         record.textClearance = isfinite(upper) ? textLift - (upper - target) : 0;
         record.rightClearance = rightLift;

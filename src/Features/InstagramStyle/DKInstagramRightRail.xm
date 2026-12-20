@@ -26,6 +26,7 @@
 
 #import <objc/message.h>
 #import <objc/runtime.h>
+#import <QuartzCore/QuartzCore.h>
 #import <math.h>
 
 static char kDKInsRightOrigOrderKey;
@@ -98,14 +99,16 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     CGFloat h = CGRectGetHeight(self.bounds);
     if (w <= 1.0 || h <= 1.0) return;
 
-    // 与抖音原生右侧 AWEFeedVideoButton（frame={{22, 7}, {58, 53}}，容器 80×67）逐像素对齐
+    // 与抖音原生右侧 AWEFeedVideoButton（frame={{22, 7}, {58, 53}}，容器 80×67）逐像素对齐。
+    // 命中按钮铺满整行：UIControl 只在触点落于按钮 bounds 内时才派发 TouchUpInside，
+    // 之前按钮只占右侧 58pt（x=22），左侧 22pt 即使命中到按钮也会被当成 TouchUpOutside。
     CGFloat btnW = MIN(w, 58.0);
     CGFloat btnX = MAX(0.0, w - btnW);
     CGFloat btnH = MIN(53.0, MAX(48.0, h - 10.0));
     CGFloat btnY = (h >= 60.0) ? 7.0 : MAX(0.0, (h - btnH) * 0.5);
-    _hitButton.frame = CGRectMake(btnX, btnY, btnW, btnH);
-    _iconView.frame = CGRectMake((btnW - 36.0) * 0.5, 0.0, 36.0, 36.0);
-    _countLabel.frame = CGRectMake(0.0, 37.0, btnW, 16.0);
+    _hitButton.frame = CGRectMake(0.0, 0.0, w, h);
+    _iconView.frame = CGRectMake(btnX + (btnW - 36.0) * 0.5, btnY, 36.0, 36.0);
+    _countLabel.frame = CGRectMake(btnX, btnY + 37.0, btnW, 16.0);
 }
 
 - (void)syncWithInteractionVC:(UIViewController *)vc animated:(BOOL)animated {
@@ -274,13 +277,15 @@ static const CGFloat kDKInsMusicTileSide = 26.0;
     CGFloat h = CGRectGetHeight(self.bounds);
     if (w <= 1.0 || h <= 1.0) return;
 
+    // 命中按钮铺满整行：UIControl 只在触点落于按钮 bounds 内时才派发 TouchUpInside，
+    // 之前按钮只占右侧 58pt（x=22），左侧 22pt 即使命中到按钮也会被当成 TouchUpOutside 而无响应。
     CGFloat btnW = MIN(w, 58.0);
-    CGFloat btnX = MAX(0.0, w - btnW);
-    _hitButton.frame = CGRectMake(btnX, -5.0, btnW, h + 10.0);
-    CGRect glyphFrame = CGRectMake((btnW - 36.0) * 0.5, (CGRectGetHeight(_hitButton.bounds) - 36.0) * 0.5, 36.0, 36.0);
+    CGFloat glyphCenterX = w - btnW * 0.5;
+    _hitButton.frame = CGRectMake(0.0, -5.0, w, h + 10.0);
+    CGRect glyphFrame = CGRectMake(glyphCenterX - 18.0, (CGRectGetHeight(_hitButton.bounds) - 36.0) * 0.5, 36.0, 36.0);
     _iconView.frame = glyphFrame;
     // 对齐 DKInstagramIconView 内部 +1.6pt 纵向光学中心，使 26×26 音乐方块与「=」双横杠中心完全重合
-    CGFloat coverX = CGRectGetMidX(glyphFrame) - kDKInsMusicTileSide * 0.5;
+    CGFloat coverX = glyphCenterX - kDKInsMusicTileSide * 0.5;
     CGFloat coverY = CGRectGetMidY(glyphFrame) - kDKInsMusicTileSide * 0.5;
     _coverView.frame = CGRectMake(coverX, coverY, kDKInsMusicTileSide, kDKInsMusicTileSide);
 }
@@ -617,6 +622,95 @@ void DKInstagramRightRailRefresh(void) {
     }
 }
 
+#pragma mark - INS 右栏底边对齐（与左下作者/文案卡底边对齐）
+
+// 抖音原生布局会把右侧栈底边贴到 related 栏 / 进度条容器上方：有「相关搜索」等底部栏目时整栏被顶高 30pt，
+// 行数不同时位置也不同。INS 作者浮层激活时，右栏底边应固定对齐左下作者/文案卡的底边：
+// 取右栏最底一行可见内容的光学底边（「=」/收藏等字形），把整栈平移到与作者卡底边齐平。
+// 平移写入 Dock 平移通道（DKAdjustSetDockTranslation），与「互动区域上移」的外观偏移叠加，互不覆盖。
+static char kDKInsRailAlignLastDyKey;
+
+void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
+    if (!NSThread.isMainThread || !page) return;
+    if (!page.isViewLoaded) return;
+    UIView *root = page.view;
+    UIView *right = nil;
+    SEL rightSel = NSSelectorFromString(@"rightContainerView");
+    if ([page respondsToSelector:rightSel]) {
+        right = ((id (*)(id, SEL))objc_msgSend)(page, rightSel);
+    }
+    if (!right || right.superview != root) return;
+    if (!DKInstagramAuthorOverlayActive()) {
+        // 关闭 Instagram 作者浮层后撤回对齐平移，右栏回到抖音原生位置。
+        objc_setAssociatedObject(right, &kDKInsRailAlignLastDyKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (fabs(DKAdjustDockTranslation(right)) > 0.001) DKAdjustSetDockTranslation(right, 0.0);
+        return;
+    }
+    if (right.hidden || right.alpha <= 0.01) return;
+    Class cardCls = NSClassFromString(@"DKInstagramAuthorView");
+    UIView *card = nil;
+    for (UIView *sub in root.subviews) {
+        if (cardCls && [sub isKindOfClass:cardCls] && !sub.hidden && sub.alpha > 0.01 && !CGRectIsEmpty(sub.bounds)) {
+            card = sub;
+            break;
+        }
+    }
+    if (!card) return;
+    CGFloat cardBottom = CGRectGetMaxY(card.frame);
+    CGFloat rootH = CGRectGetHeight(root.bounds);
+    if (!isfinite(cardBottom) || !(cardBottom > rootH * 0.35 && cardBottom <= rootH + 110.0)) return;
+    CGFloat stackH = CGRectGetHeight(right.bounds);
+    if (stackH <= 1.0) return;
+
+    NSArray<UIView *> *rows = [right isKindOfClass:UIStackView.class]
+        ? ((UIStackView *)right).arrangedSubviews : right.subviews;
+    CGFloat opticalInStack = NAN;
+    for (UIView *row in rows.reverseObjectEnumerator) {
+        if (row.hidden || row.alpha <= 0.01 || CGRectIsEmpty(row.bounds)) continue;
+        CGFloat bottom = NAN;
+        SEL opticalSel = NSSelectorFromString(@"dk_dockOpticalBounds");
+        if ([row respondsToSelector:opticalSel]) {
+            CGRect local = ((CGRect (*)(id, SEL))objc_msgSend)(row, opticalSel);
+            CGRect r = [row convertRect:local toView:right];
+            if (!CGRectIsEmpty(r)) bottom = CGRectGetMaxY(r);
+        }
+        if (!isfinite(bottom)) {
+            for (UIView *sub in row.subviews) {
+                if (sub.hidden || CGRectIsEmpty(sub.bounds)) continue;
+                CGRect r;
+                if ([sub respondsToSelector:opticalSel]) {
+                    CGRect local = ((CGRect (*)(id, SEL))objc_msgSend)(sub, opticalSel);
+                    r = [sub convertRect:local toView:right];
+                } else {
+                    r = [sub convertRect:sub.bounds toView:right];
+                }
+                if (CGRectIsEmpty(r)) continue;
+                bottom = isfinite(bottom) ? MAX(bottom, CGRectGetMaxY(r)) : CGRectGetMaxY(r);
+            }
+        }
+        if (isfinite(bottom)) {
+            opticalInStack = bottom;
+            break;
+        }
+    }
+    if (!isfinite(opticalInStack)) opticalInStack = stackH;
+
+    CGFloat restBottom = CGRectGetMaxY(DKAdjustLayoutFrame(right));
+    if (!isfinite(restBottom)) return;
+    CGFloat restOpticalBottom = restBottom - (stackH - opticalInStack);
+    CGFloat dy = cardBottom - restOpticalBottom;
+    if (!isfinite(dy) || fabs(dy) > 240.0) return;
+    NSNumber *prev = objc_getAssociatedObject(right, &kDKInsRailAlignLastDyKey);
+    if (prev && fabs(prev.doubleValue - dy) < 0.25 && fabs(DKAdjustDockTranslation(right) - dy) < 0.25) return;
+    objc_setAssociatedObject(right, &kDKInsRailAlignLastDyKey, @(dy), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    [UIView performWithoutAnimation:^{
+        DKAdjustSetDockTranslation(right, dy);
+    }];
+    [CATransaction commit];
+}
+
 #pragma mark - Hooks
 
 %hook AWEElementStackView
@@ -624,6 +718,8 @@ void DKInstagramRightRailRefresh(void) {
 - (void)layoutSubviews {
     DKInsSyncRightRailStack(self);
     %orig;
+    UIViewController *page = DKPlayInteractionControllerForView(self);
+    if (page && page.isViewLoaded) DKInstagramRightRailAlignToAuthorCard(page);
 }
 
 %end

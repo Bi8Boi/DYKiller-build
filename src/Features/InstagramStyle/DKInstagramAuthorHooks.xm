@@ -1193,6 +1193,9 @@ static void DKInsLayoutAuthorViewWithDockTop(AWEPlayInteractionViewController *v
     }];
     [CATransaction commit];
 
+    // 作者卡落位后同步把右栏底边对齐到卡底边（原生布局有相关搜索栏时会顶高右栏）。
+    DKInstagramRightRailAlignToAuthorCard(vc);
+
     CGFloat newTop = CGRectGetMinY(targetFrame);
     NSNumber *prevTopNum = objc_getAssociatedObject(card, &kDKInsAuthorLastAvatarTopKey);
     if (!prevTopNum || fabs(prevTopNum.doubleValue - newTop) > 0.25) {
@@ -1281,6 +1284,7 @@ CGFloat DKInstagramAuthorSyncLiveDockTopForPage(UIViewController *page, CGFloat 
     CGFloat targetCenterY = clampedBottom - cardSize.height * 0.5;
     if (fabs(card.center.y - targetCenterY) <= 0.04
         && objc_getAssociatedObject(card, &kDKInsAuthorProgressAnchorKey) != nil) {
+        DKInstagramRightRailAlignToAuthorCard(vc);
         return liveAvatarTop;
     }
     [card.layer removeAnimationForKey:@"position"];
@@ -1289,6 +1293,7 @@ CGFloat DKInstagramAuthorSyncLiveDockTopForPage(UIViewController *page, CGFloat 
                              [NSValue valueWithCGPoint:CGPointMake(rootH, clampedBottom)], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(card, &kDKInsAuthorLastAvatarTopKey,
                              @(liveAvatarTop), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    DKInstagramRightRailAlignToAuthorCard(vc);
     return liveAvatarTop;
 }
 

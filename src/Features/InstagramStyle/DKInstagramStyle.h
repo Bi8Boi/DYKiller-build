@@ -198,6 +198,8 @@ void DKInstagramTopBarSyncHDR(void);
 CGFloat DKInstagramSceneHDRExposureForInteractionVC(UIViewController *interactionVC);
 CGFloat DKInstagramCurrentGlobalHDRExposure(void);
 void DKInstagramRightRailRefresh(void);
+/// INS 作者浮层激活时，把右侧互动栏整栈平移到与左下作者/文案卡底边齐平（底边对齐，抵消原生布局上抬）。
+void DKInstagramRightRailAlignToAuthorCard(UIViewController *page);
 void DKInstagramAuthorOverlayRefresh(void);
 void DKInstagramAuthorPublishInfoRefresh(void);
 void DKInstagramShareSheetRefresh(void);
