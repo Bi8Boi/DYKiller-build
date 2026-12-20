@@ -9,10 +9,12 @@
 #import "DKUtils.h"
 
 static NSString *DKCatalogKey(DKLongPressMenuKind kind) {
+    if (kind == DKLongPressMenuInsSheet) return DKKeyInsMoreSheetCatalog;
     return kind == DKLongPressMenuComment ? DKKeyCommentMenuCatalog : DKKeyFeedMenuCatalog;
 }
 
 static NSString *DKHidePrefix(DKLongPressMenuKind kind) {
+    if (kind == DKLongPressMenuInsSheet) return DKKeyInsMoreSheetHidePrefix;
     return kind == DKLongPressMenuComment ? DKKeyCommentMenuHidePrefix : DKKeyFeedMenuHidePrefix;
 }
 
@@ -70,6 +72,7 @@ NSInteger DKLongPressMenuHiddenCount(DKLongPressMenuKind kind) {
 }
 
 NSInteger DKLongPressMenuColumns(DKLongPressMenuKind kind) {
+    if (kind == DKLongPressMenuInsSheet) return 1;
     NSString *key = kind == DKLongPressMenuComment ? DKKeyCommentMenuColumns : DKKeyFeedMenuColumns;
     NSInteger index = DKPrefInteger(key);
     return MIN(4, MAX(1, index + 1));

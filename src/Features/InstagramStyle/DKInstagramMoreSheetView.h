@@ -14,6 +14,19 @@
 
 #import <UIKit/UIKit.h>
 
+/// INS「=」更多菜单的操作项标识（目录 / 移除开关用，与 DKLongPressMenuKind 的 DKLongPressMenuInsSheet 配套）。
+extern NSString *const DKInsSheetItemMusic;
+extern NSString *const DKInsSheetItemShootSame;
+extern NSString *const DKInsSheetItemDuet;
+extern NSString *const DKInsSheetItemListen;
+extern NSString *const DKInsSheetItemSave;
+extern NSString *const DKInsSheetItemPlayback;
+extern NSString *const DKInsSheetItemDislike;
+extern NSString *const DKInsSheetItemReport;
+
+/// 面板全部操作项（顺序即面板顺序）：@[ @{id, title}, ... ]，供设置页「移除菜单项」列出。
++ (NSArray<NSDictionary *> *)catalogEntries;
+
 @interface DKInstagramMoreSheetView : UIView
 
 @property (nonatomic, copy) void (^onTapMusic)(void);
@@ -28,6 +41,8 @@
 @property (nonatomic, strong, readonly) UIView *sheetContainer;
 @property (nonatomic, copy, readonly) NSString *audioTitle;
 
+/// style：0 原生（实色）/ 1 液态玻璃 / 2 模糊玻璃；液态玻璃需 iOS 26+，低系统自动回退模糊玻璃。
+/// 浅/深色统一按 DKPluginInterfaceStyle（全局「外观跟随」：跟随系统或跟随抖音）解析，与其它液态玻璃一致。
 + (instancetype)presentInWindow:(UIWindow *)window
                           style:(NSInteger)style
                      audioTitle:(NSString *)audioTitle

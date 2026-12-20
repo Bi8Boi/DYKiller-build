@@ -643,7 +643,15 @@ static NSString *const DKKeyInsBtnComment            = @"DYKillerInsDisableBtnCo
 static NSString *const DKKeyInsBtnRepost             = @"DYKillerInsDisableBtnRepost";
 static NSString *const DKKeyInsBtnShare              = @"DYKillerInsDisableBtnShare";
 static NSString *const DKKeyInsBtnFavorite           = @"DYKillerInsDisableBtnFavorite";
+// INS「=」更多菜单材质（DKMakeGlassChoice）：总开关 + 清透档；关闭即抖音原生长按面板。
 static NSString *const DKKeyInsMoreSheetStyle        = @"DYKillerInsMoreSheetStyle";
+static NSString *const DKKeyInsMoreSheetGlass        = @"DYKillerInsMoreSheetGlass";
+static NSString *const DKKeyInsMoreSheetGlassClear   = @"DYKillerInsMoreSheetGlassClear";
+static NSString *const DKKeyInsMoreSheetGlassOpacity = @"DYKillerInsMoreSheetGlassOpacity";
+// INS 更多菜单项移除开关前缀 + 目录（与作品/评论长按菜单的 DKLongPressMenuKind 同一机制，kind = DKLongPressMenuInsSheet）。
+static NSString *const DKKeyInsMoreSheetHidePrefix   = @"DYKillerHideInsMoreSheet.";
+static NSString *const DKKeyInsMoreSheetCatalog      = @"DYKillerInsMoreSheetCatalog";
+static NSString *const DKKeyInsMoreSheetMenu         = @"DYKillerInsMoreSheetMenu";
 static NSString *const DKKeyInsBtnMore               = @"DYKillerInsDisableBtnMore";
 static NSString *const DKKeyInsBottomDock            = @"DYKillerInsDisableBottomDock";
 // Instagram风底部五栏导航各按钮独立开关（反向存值，未写入默认开启）：首页 / Reels / 消息 / 搜索 / 我的。

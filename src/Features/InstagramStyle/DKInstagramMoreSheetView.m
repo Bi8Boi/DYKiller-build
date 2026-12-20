@@ -7,8 +7,21 @@
 
 #import "DKInstagramMoreSheetView.h"
 #import "DKInstagramPalette.h"
+#import "DKGlassGuard.h"
+#import "DKKeys.h"
+#import "DKLongPressMenu.h"
+#import "DKUtils.h"
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
+
+NSString *const DKInsSheetItemMusic    = @"music";
+NSString *const DKInsSheetItemShootSame = @"shootSame";
+NSString *const DKInsSheetItemDuet     = @"duet";
+NSString *const DKInsSheetItemListen   = @"listen";
+NSString *const DKInsSheetItemSave     = @"save";
+NSString *const DKInsSheetItemPlayback = @"playback";
+NSString *const DKInsSheetItemDislike  = @"dislike";
+NSString *const DKInsSheetItemReport   = @"report";
 
 typedef void (^DKInsSheetActionBlock)(void);
 
@@ -236,6 +249,28 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
     UIImage *_coverImage;
     BOOL _dismissing;
     CGFloat _sheetHeight;
+    NSInteger _style;
+    BOOL _glassActive;
+    UIUserInterfaceStyle _themeStyle;
+    BOOL _observingStyle;
+}
+
+// 把面板全部操作项并入 INS 更多菜单目录（DKLongPressMenuInsSheet），设置页据此列出移除开关。
+void DKInsMoreSheetCatalogRecord(void) {
+    DKLongPressMenuRecord(DKLongPressMenuInsSheet, [DKInstagramMoreSheetView catalogEntries]);
+}
+
++ (NSArray<NSDictionary *> *)catalogEntries {
+    return @[
+        @{ @"id": DKInsSheetItemMusic,    @"title": @"去听音乐" },
+        @{ @"id": DKInsSheetItemShootSame, @"title": @"拍同款" },
+        @{ @"id": DKInsSheetItemDuet,     @"title": @"合拍和拼接" },
+        @{ @"id": DKInsSheetItemListen,   @"title": @"听抖音" },
+        @{ @"id": DKInsSheetItemSave,     @"title": @"保存视频" },
+        @{ @"id": DKInsSheetItemPlayback, @"title": @"播放与更多选项" },
+        @{ @"id": DKInsSheetItemDislike,  @"title": @"不感兴趣" },
+        @{ @"id": DKInsSheetItemReport,   @"title": @"举报" },
+    ];
 }
 
 @synthesize sheetContainer = _sheetContainer;
@@ -258,7 +293,6 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
                                                                         audioSubtitle:audioSubtitle
                                                                            coverImage:coverImage
                                                                              coverURL:coverURL];
-    sheet.overrideUserInterfaceStyle = DKInsResolvedViewInterfaceStyle(window);
     if (configure) configure(sheet);
     gActiveMoreSheet = sheet;
     [window addSubview:sheet];
@@ -279,10 +313,19 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
         _audioSubtitle = audioSubtitle.length ? [audioSubtitle copy] : @"音频 · 去听音乐";
         _coverImage = coverImage;
         _coverURL = [coverURL copy];
+        // 材质：0 原生 / 1 液态玻璃（iOS 26+，低系统回退模糊）/ 2 模糊玻璃。液态与模糊玻璃共用同一套调度：
+        // 外观（浅/深）一律取 DKPluginInterfaceStyle（全局「外观跟随」= 跟随系统或跟随抖音），不读系统 trait。
+        _style = style;
+        BOOL wantsGlass = (style == 1 || style == 2);
+        _glassActive = wantsGlass && DKGlassOSAvailable();
+        BOOL blurFallback = wantsGlass && !_glassActive;
+        UIUserInterfaceStyle theme = DKPluginInterfaceStyle(window);
+        if (theme == UIUserInterfaceStyleUnspecified) theme = DKInsResolvedViewInterfaceStyle(window);
+        _themeStyle = theme == UIUserInterfaceStyleDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
 
         _backdropView = [[UIView alloc] initWithFrame:self.bounds];
         _backdropView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        _backdropView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.44];
+        _backdropView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:(wantsGlass || blurFallback) ? 0.22 : 0.44];
         _backdropView.alpha = 0.0;
         UITapGestureRecognizer *dismissTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleBackdropTap)];
         [_backdropView addGestureRecognizer:dismissTap];
@@ -297,15 +340,11 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
             _sheetContainer.layer.cornerCurve = kCACornerCurveContinuous;
         }
         _sheetContainer.layer.masksToBounds = YES;
-        if (style == 1 || style == 2) {
-            UIVisualEffect *effect = nil;
-            if (@available(iOS 26.0, *)) {
-                if (style == 1) effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
-            }
-            if (!effect) effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial];
+        [self applyTheme:_themeStyle];
+        if (blurFallback) {
             _backdropView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.22];
             _sheetContainer.backgroundColor = UIColor.clearColor;
-            _materialView = [[UIVisualEffectView alloc] initWithEffect:effect];
+            _materialView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterial]];
             _materialView.userInteractionEnabled = NO;
             _materialView.layer.cornerRadius = _sheetContainer.layer.cornerRadius;
             _materialView.layer.cornerCurve = kCACornerCurveContinuous;
@@ -318,6 +357,7 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
         [_sheetContainer addGestureRecognizer:pan];
 
         _grabberView = [[UIView alloc] init];
+        _grabberView.tag = 110;
         _grabberView.backgroundColor = DKInsSheetDynamicColor(
             [UIColor colorWithWhite:0.55 alpha:0.50],
             [UIColor colorWithWhite:0.85 alpha:0.35]);
@@ -325,21 +365,117 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
         [_sheetContainer addSubview:_grabberView];
 
         [self buildGroupedCards];
+        if (_glassActive) [self installGlass];
         [self layoutSheetFrames];
         [self loadCoverImageIfNeeded];
+        [self observeAppearance];
     }
     return self;
 }
 
+#pragma mark - 材质（液态玻璃 / 模糊玻璃 / 原生）与浅深外观调度
+
+- (BOOL)glassClear {
+    return _style == 1 && DKPrefBool(DKKeyInsMoreSheetGlassClear);
+}
+
+- (CGFloat)glassOpacity {
+    return DKPrefFraction(DKKeyInsMoreSheetGlassOpacity, 100);
+}
+
+// 原生（实色）与模糊玻璃卡片底色跟随 _themeStyle（由 overrideUserInterfaceStyle 驱动动态色）。
+- (UIColor *)cardFillColor {
+    BOOL dark = (_themeStyle == UIUserInterfaceStyleDark);
+    if (_glassActive) {
+        // 液态/模糊玻璃：卡片为半透明浅色叠层，透出玻璃材质。
+        return [UIColor colorWithWhite:(dark ? 0.08 : 1.0) alpha:(dark ? 0.50 : 0.54)];
+    }
+    return dark ? [UIColor colorWithRed:44.0 / 255.0 green:44.0 / 255.0 blue:46.0 / 255.0 alpha:1.0]
+                : [UIColor colorWithRed:244.0 / 255.0 green:245.0 / 255.0 blue:247.0 / 255.0 alpha:1.0];
+}
+
+- (void)applyTheme:(UIUserInterfaceStyle)style {
+    _themeStyle = style == UIUserInterfaceStyleDark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight;
+    // 强制子视图动态色按全局外观解析，不跟系统 trait。
+    self.overrideUserInterfaceStyle = _themeStyle;
+    UIView *grabber = [_sheetContainer viewWithTag:110];
+    grabber.backgroundColor = DKInsSheetDynamicColor([UIColor colorWithWhite:0.55 alpha:0.50],
+                                                     [UIColor colorWithWhite:0.85 alpha:0.35]);
+    for (NSInteger tag = 301; tag <= 303; tag++) {
+        UIView *card = [_sheetContainer viewWithTag:tag];
+        card.backgroundColor = [self cardFillColor];
+    }
+    // 行高亮/文字/图标是创建时的动态色，强制按 _themeStyle 重取：重建卡片。
+    [self rebuildRows];
+}
+
+// 玻璃材质：与「分享面板 / 长按菜单」液态玻璃同一调度方式——UIGlassEffect(Clear/Regular) +
+// DKGlassOpacityTint（清透深色用黑色 0.30 染色、浅色无染色；透明度百分比统一合成），interactive=YES。
+- (void)installGlass API_AVAILABLE(ios(26.0)) {
+    if (!_glassActive) return;
+    BOOL clear = [self glassClear];
+    UIUserInterfaceStyle style = _themeStyle;
+    CGFloat opacity = [self glassOpacity];
+    _sheetContainer.backgroundColor = UIColor.clearColor;
+    _backdropView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:0.22];
+    if (!_materialView) {
+        _materialView = [[UIVisualEffectView alloc] initWithEffect:nil];
+        _materialView.userInteractionEnabled = NO;
+        _materialView.layer.cornerRadius = _sheetContainer.layer.cornerRadius;
+        _materialView.layer.cornerCurve = kCACornerCurveContinuous;
+        _materialView.clipsToBounds = YES;
+        [_sheetContainer insertSubview:_materialView atIndex:0];
+    }
+    _materialView.frame = _sheetContainer.bounds;
+    _materialView.overrideUserInterfaceStyle = clear ? UIUserInterfaceStyleUnspecified : style;
+    UIGlassEffect *effect = [UIGlassEffect effectWithStyle:clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+    effect.interactive = YES;
+    effect.tintColor = DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style, opacity);
+    _materialView.effect = effect;
+}
+
+// 全局外观变化（跟随抖音时抖音主题切换 / 跟随系统时系统切换）后实时刷新材质与文字。
+- (void)refreshAppearanceIfNeeded {
+    if (_dismissing || !self.window) return;
+    UIUserInterfaceStyle want = DKPluginInterfaceStyle(self.window);
+    if (want == UIUserInterfaceStyleUnspecified) return;
+    BOOL dark = (want == UIUserInterfaceStyleDark);
+    if (dark == (_themeStyle == UIUserInterfaceStyleDark)) return;
+    [self applyTheme:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight];
+    if (_glassActive) {
+        if (@available(iOS 26.0, *)) [self installGlass];
+    }
+}
+
+- (void)observeAppearance {
+    if (_observingStyle) return;
+    _observingStyle = YES;
+    NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+    [center addObserver:self selector:@selector(refreshAppearanceIfNeeded) name:DKPluginAppearanceDidChangeNotification object:nil];
+    // 跟随系统时系统深浅切换：观察宿主 UIWindow 的 trait（视图是 window 的直接子视图）。
+    UIWindow *host = self.window;
+    if (host && @available(iOS 17.0, *)) {
+        __weak typeof(self) weakSelf = self;
+        [host registerForTraitChanges:@[ UITraitUserInterfaceStyle.class ]
+                          withHandler:^(__unused id changed, __unused UITraitCollection *previous) {
+            [weakSelf refreshAppearanceIfNeeded];
+        }];
+    }
+}
+
+- (void)willMoveToWindow:(UIWindow *)newWindow {
+    [super willMoveToWindow:newWindow];
+    if (newWindow && !_observingStyle) [self observeAppearance];
+    if (newWindow) dispatch_async(dispatch_get_main_queue(), ^{ [self refreshAppearanceIfNeeded]; });
+}
+
+- (void)dealloc {
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
 - (UIView *)makeGroupCard {
     UIView *card = [[UIView alloc] init];
-    card.backgroundColor = DKInsSheetDynamicColor(
-        [UIColor colorWithRed:244.0 / 255.0 green:245.0 / 255.0 blue:247.0 / 255.0 alpha:1.0],
-        [UIColor colorWithRed:44.0 / 255.0 green:44.0 / 255.0 blue:46.0 / 255.0 alpha:1.0]);
-    if (_materialView) {
-        card.backgroundColor = DKInsSheetDynamicColor([UIColor colorWithWhite:1.0 alpha:0.54],
-                                                      [UIColor colorWithWhite:0.08 alpha:0.50]);
-    }
+    card.backgroundColor = [self cardFillColor];
     card.layer.cornerRadius = 16.0;
     if (@available(iOS 13.0, *)) {
         card.layer.cornerCurve = kCACornerCurveContinuous;
@@ -463,57 +599,92 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
     return row;
 }
 
+// 三个分组：@[ 卡片 tag, @[ @[ 项 id, 行 tag, 高度 ], ... ] ]。隐藏项（移除开关）不生成行，分隔线随之补齐。
+- (NSArray<NSArray *> *)groupSpecs {
+    return @[
+        @[ @301, @[ @[ DKInsSheetItemMusic, @401, @64.0 ],
+                    @[ DKInsSheetItemShootSame, @402, @50.0 ],
+                    @[ DKInsSheetItemDuet, @403, @50.0 ] ] ],
+        @[ @302, @[ @[ DKInsSheetItemListen, @404, @50.0 ],
+                    @[ DKInsSheetItemSave, @405, @50.0 ],
+                    @[ DKInsSheetItemPlayback, @406, @50.0 ] ] ],
+        @[ @303, @[ @[ DKInsSheetItemDislike, @407, @50.0 ],
+                    @[ DKInsSheetItemReport, @408, @50.0 ] ] ],
+    ];
+}
+
+- (BOOL)itemHidden:(NSString *)itemID {
+    return itemID.length && DKPrefBool([DKKeyInsMoreSheetHidePrefix stringByAppendingString:itemID]);
+}
+
+- (DKInsSheetRowButton *)rowForItem:(NSString *)itemID tag:(NSInteger)tag {
+    if ([itemID isEqualToString:DKInsSheetItemMusic]) {
+        return [self makeAudioHeaderRow];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemShootSame]) {
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphShootSame title:@"拍同款" destructive:NO
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapShootSame; }];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemDuet]) {
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphDuet title:@"合拍和拼接" destructive:NO
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapDuet; }];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemListen]) {
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphListen title:@"听抖音" destructive:NO
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapListenDouyin; }];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemSave]) {
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphSave title:@"保存视频" destructive:NO
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapSaveMedia; }];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemPlayback]) {
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphPlayback title:@"播放与更多选项" destructive:NO
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapMoreNative; }];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemDislike]) {
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphDislike title:@"不感兴趣" destructive:NO
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapDislike; }];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemReport]) {
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphReport title:@"举报" destructive:YES
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapReport; }];
+    }
+    return nil;
+}
+
 - (void)buildGroupedCards {
-    // 分组 1：音频头（去听音乐）+ 拍同款 + 合拍和拼接（与图三/图四第一段卡片一致）
-    UIView *card1 = [self makeGroupCard];
-    card1.tag = 301;
-    DKInsSheetRowButton *audioRow = [self makeAudioHeaderRow];
-    audioRow.tag = 401;
-    DKInsSheetRowButton *shootRow = [self makeActionRowWithGlyph:DKInsSheetGlyphShootSame title:@"拍同款" destructive:NO
-        actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapShootSame; }];
-    shootRow.tag = 402;
-    DKInsSheetRowButton *duetRow = [self makeActionRowWithGlyph:DKInsSheetGlyphDuet title:@"合拍和拼接" destructive:NO
-        actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapDuet; }];
-    duetRow.tag = 403;
-    [card1 addSubview:audioRow];
-    [card1 addSubview:[self makeHairlineDivider]];
-    [card1 addSubview:shootRow];
-    [card1 addSubview:[self makeHairlineDivider]];
-    [card1 addSubview:duetRow];
-    [_sheetContainer addSubview:card1];
+    for (NSArray *spec in [self groupSpecs]) {
+        NSInteger cardTag = [spec[0] integerValue];
+        NSArray *rows = spec[1];
+        NSMutableArray<NSArray *> *visible = [NSMutableArray array];
+        for (NSArray *rowSpec in rows) {
+            if (![self itemHidden:rowSpec[0]]) [visible addObject:rowSpec];
+        }
+        if (visible.count == 0) continue;  // 整组移除：不留空卡片
+        UIView *card = [self makeGroupCard];
+        card.tag = cardTag;
+        BOOL first = YES;
+        for (NSArray *rowSpec in visible) {
+            if (!first) [card addSubview:[self makeHairlineDivider]];
+            first = NO;
+            DKInsSheetRowButton *row = [self rowForItem:rowSpec[0] tag:[rowSpec[1] integerValue]];
+            if (!row) continue;
+            row.tag = [rowSpec[1] integerValue];
+            [card addSubview:row];
+        }
+        [_sheetContainer addSubview:card];
+    }
+}
 
-    // 分组 2：听抖音 + 保存视频 + 播放与更多选项（与图三/图四中段卡片一致）
-    UIView *card2 = [self makeGroupCard];
-    card2.tag = 302;
-    DKInsSheetRowButton *listenRow = [self makeActionRowWithGlyph:DKInsSheetGlyphListen title:@"听抖音" destructive:NO
-        actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapListenDouyin; }];
-    listenRow.tag = 404;
-    DKInsSheetRowButton *saveRow = [self makeActionRowWithGlyph:DKInsSheetGlyphSave title:@"保存视频" destructive:NO
-        actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapSaveMedia; }];
-    saveRow.tag = 405;
-    DKInsSheetRowButton *playRow = [self makeActionRowWithGlyph:DKInsSheetGlyphPlayback title:@"播放与更多选项" destructive:NO
-        actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapMoreNative; }];
-    playRow.tag = 406;
-    [card2 addSubview:listenRow];
-    [card2 addSubview:[self makeHairlineDivider]];
-    [card2 addSubview:saveRow];
-    [card2 addSubview:[self makeHairlineDivider]];
-    [card2 addSubview:playRow];
-    [_sheetContainer addSubview:card2];
-
-    // 分组 3：不感兴趣 + 举报（红字，与图三/图四末段卡片一致）
-    UIView *card3 = [self makeGroupCard];
-    card3.tag = 303;
-    DKInsSheetRowButton *dislikeRow = [self makeActionRowWithGlyph:DKInsSheetGlyphDislike title:@"不感兴趣" destructive:NO
-        actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapDislike; }];
-    dislikeRow.tag = 407;
-    DKInsSheetRowButton *reportRow = [self makeActionRowWithGlyph:DKInsSheetGlyphReport title:@"举报" destructive:YES
-        actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapReport; }];
-    reportRow.tag = 408;
-    [card3 addSubview:dislikeRow];
-    [card3 addSubview:[self makeHairlineDivider]];
-    [card3 addSubview:reportRow];
-    [_sheetContainer addSubview:card3];
+// 外观变化时按新主题重建卡片（行内文字/图标/高亮为创建时的动态色），保留同一组隐藏项规则。
+- (void)rebuildRows {
+    if (_dismissing) return;
+    for (NSInteger tag = 301; tag <= 303; tag++) {
+        [[_sheetContainer viewWithTag:tag] removeFromSuperview];
+    }
+    [self buildGroupedCards];
+    [self layoutSheetFrames];
+    if (!CGAffineTransformIsIdentity(_sheetContainer.transform)) return;
 }
 
 - (void)layoutRowSubviews:(UIView *)row width:(CGFloat)w height:(CGFloat)h {
@@ -536,16 +707,17 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
     }
 }
 
-- (void)layoutCard:(UIView *)card width:(CGFloat)w rowHeights:(NSArray<NSNumber *> *)heights {
+- (void)layoutCard:(UIView *)card width:(CGFloat)w rowHeights:(NSArray<NSNumber *> *)heights rowTags:(NSArray<NSNumber *> *)rowTags {
     CGFloat y = 0.0;
     NSUInteger rowIdx = 0;
     for (UIView *sub in card.subviews) {
         if ([sub isKindOfClass:DKInsSheetRowButton.class]) {
+            NSUInteger idx = [rowTags indexOfObject:@(sub.tag)];
+            if (idx != NSNotFound && idx < heights.count) rowIdx = idx;
             CGFloat rh = (rowIdx < heights.count) ? heights[rowIdx].doubleValue : 50.0;
             sub.frame = CGRectMake(0.0, y, w, rh);
             [self layoutRowSubviews:sub width:w height:rh];
             y += rh;
-            rowIdx++;
         } else {
             // 分割线
             sub.frame = CGRectMake(54.0, y, MAX(0.0, w - 54.0), 0.5);
@@ -568,26 +740,32 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
     _grabberView.frame = CGRectMake((sheetW - 38.0) * 0.5, y, 38.0, 4.0);
     y += 18.0;
 
-    UIView *card1 = [_sheetContainer viewWithTag:301];
-    NSArray<NSNumber *> *h1 = @[ @64.0, @50.0, @50.0 ];
-    CGFloat c1H = 64.0 + 0.5 + 50.0 + 0.5 + 50.0;
-    card1.frame = CGRectMake(innerPad, y, cardW, c1H);
-    [self layoutCard:card1 width:cardW rowHeights:h1];
-    y += c1H + 12.0;
-
-    UIView *card2 = [_sheetContainer viewWithTag:302];
-    NSArray<NSNumber *> *h2 = @[ @50.0, @50.0, @50.0 ];
-    CGFloat c2H = 50.0 + 0.5 + 50.0 + 0.5 + 50.0;
-    card2.frame = CGRectMake(innerPad, y, cardW, c2H);
-    [self layoutCard:card2 width:cardW rowHeights:h2];
-    y += c2H + 12.0;
-
-    UIView *card3 = [_sheetContainer viewWithTag:303];
-    NSArray<NSNumber *> *h3 = @[ @50.0, @50.0 ];
-    CGFloat c3H = 50.0 + 0.5 + 50.0;
-    card3.frame = CGRectMake(innerPad, y, cardW, c3H);
-    [self layoutCard:card3 width:cardW rowHeights:h3];
-    y += c3H + 16.0;
+    NSArray<UIView *> *cards = [NSMutableArray array];
+    for (NSArray *spec in [self groupSpecs]) {
+        UIView *card = [_sheetContainer viewWithTag:[spec[0] integerValue]];
+        if (card) [cards addObject:card];
+    }
+    NSInteger lastTag = cards.lastObject.tag;
+    for (UIView *card in cards) {
+        NSMutableArray<NSNumber *> *heights = [NSMutableArray array];
+        NSMutableArray<NSNumber *> *rowTags = [NSMutableArray array];
+        for (NSArray *spec in [self groupSpecs]) {
+            if ([spec[0] integerValue] != card.tag) continue;
+            for (NSArray *rowSpec in spec[1]) {
+                if ([card viewWithTag:[rowSpec[1] integerValue]]) {
+                    [heights addObject:rowSpec[2]];
+                    [rowTags addObject:rowSpec[1]];
+                }
+            }
+        }
+        CGFloat cardH = 0.5 * (CGFloat)(heights.count > 0 ? heights.count - 1 : 0);
+        for (NSNumber *h in heights) cardH += h.doubleValue;
+        card.frame = CGRectMake(innerPad, y, cardW, cardH);
+        // 按行 tag 顺序排列（与 addSubview 顺序一致），高度逐一取用。
+        [self layoutCard:card width:cardW rowHeights:heights rowTags:rowTags];
+        y += cardH + (card.tag == lastTag ? 16.0 : 12.0);
+    }
+    if (cards.count == 0) y += 6.0;
 
     _sheetHeight = y;
     CGFloat safeBot = self.safeAreaInsets.bottom;

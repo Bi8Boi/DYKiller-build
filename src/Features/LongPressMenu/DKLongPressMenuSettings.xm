@@ -9,15 +9,20 @@
 #import "DKLongPressMenu.h"
 #import "DKSettings.h"
 
+/// INS 更多菜单操作项目录登记（DKInstagramMoreSheetView.m）。
+void DKInsMoreSheetCatalogRecord(void);
+
 static NSArray<NSString *> *DKColumnOptions(void) {
     return @[ @"每行 1 个", @"每行 2 个", @"每行 3 个", @"每行 4 个" ];
 }
 
 static NSString *DKMenuName(DKLongPressMenuKind kind) {
-    return kind == DKLongPressMenuComment ? @"评论长按菜单" : @"作品长按菜单";
+    if (kind == DKLongPressMenuInsSheet) return @"INS 更多菜单移除项";
+    return kind == DKLongPressMenuComment ? @"评论长按菜单" : @"普通长按面板";
 }
 
 static NSString *DKColumnsKey(DKLongPressMenuKind kind) {
+    if (kind == DKLongPressMenuInsSheet) return nil;
     return kind == DKLongPressMenuComment ? DKKeyCommentMenuColumns : DKKeyFeedMenuColumns;
 }
 
@@ -56,10 +61,18 @@ static NSString *DKRowInfo(DKLongPressMenuKind kind, NSString *title) {
 }
 
 static void DKOpenMenuPage(DKLongPressMenuKind kind, UIViewController *presenter) {
-    AWESettingItemModel *columns = DKSettingsWithInfo(DKMakeChoice(DKColumnsKey(kind), @"宫格排列", DKColumnOptions()),
-                                                      DKColumnsInfo(kind));
+    NSMutableArray<AWESettingSectionModel *> *sections = [NSMutableArray array];
+    if (DKColumnsKey(kind)) {
+        AWESettingItemModel *columns = DKSettingsWithInfo(DKMakeChoice(DKColumnsKey(kind), @"宫格排列", DKColumnOptions()),
+                                                          DKColumnsInfo(kind));
+        [sections addObject:DKSettingsMakeSection(@"排列", nil, @[ columns ])];
+    }
 
     NSMutableArray<AWESettingItemModel *> *rows = [NSMutableArray array];
+    if (kind == DKLongPressMenuInsSheet) {
+        // INS 更多菜单是插件面板：目录固定为面板全部操作项。
+        DKInsMoreSheetCatalogRecord();
+    }
     for (NSDictionary *entry in DKLongPressMenuCatalog(kind)) {
         NSString *itemID = entry[DKLongPressMenuFieldID];
         NSString *title = entry[DKLongPressMenuFieldTitle] ?: itemID;
@@ -72,11 +85,11 @@ static void DKOpenMenuPage(DKLongPressMenuKind kind, UIViewController *presenter
         note = [NSString stringWithFormat:@"尚未收录菜单项：先%@，再回到这里勾选要移除的项。", source];
     } else if (kind == DKLongPressMenuComment) {
         note = @"「移除菜单项」列出打开过的评论长按菜单里出现的项，新出现的项会自动补进来。勾选后下次打开菜单生效。";
+    } else if (kind == DKLongPressMenuFeed) {
+        note = @"「移除菜单项」列出打开过的抖音原生长按面板里出现的原生项（按顺序），新出现的项会自动补进来；勾选后下次打开面板生效，整组移除时该组不显示。";
     } else {
-        note = @"「移除菜单项」列出打开过的长按菜单里出现的原生项，新出现的项会自动补进来；插件加入的保存项在「媒体保存」中设置。勾选后下次打开菜单生效。";
+        note = @"「移除菜单项」列出 INS 更多菜单的全部操作项（去听音乐 / 拍同款 / 合拍和拼接 / 听抖音 / 保存视频 / 播放与更多选项 / 不感兴趣 / 举报）。勾选后下次打开菜单生效；整组移除时不显示空卡片。";
     }
-    NSMutableArray<AWESettingSectionModel *> *sections = [NSMutableArray array];
-    [sections addObject:DKSettingsMakeSection(@"排列", nil, @[ columns ])];
     if (rows.count) [sections addObject:DKSettingsMakeSection(@"移除菜单项", nil, rows)];
     DKSettingsPushNotedSections(presenter, DKMenuName(kind), note, sections);
 }
@@ -87,11 +100,15 @@ static void DKRegisterMenu(DKLongPressMenuKind kind, NSString *key, NSString *hi
                                                  ^(__unused AWESettingItemModel *it, UIViewController *presenter) {
             DKOpenMenuPage(kind, presenter);
         });
-        DKSettingsWithValues(item, @[ [DKSettingsValue integerWithKey:DKColumnsKey(kind) minimum:0 maximum:3],
-                                      [DKSettingsValue idSetWithPrefix:hidePrefix] ],
+        NSMutableArray<DKSettingsValue *> *values = [NSMutableArray array];
+        NSString *columnsKey = DKColumnsKey(kind);
+        if (columnsKey) [values addObject:[DKSettingsValue integerWithKey:columnsKey minimum:0 maximum:3]];
+        [values addObject:[DKSettingsValue idSetWithPrefix:hidePrefix]];
+        DKSettingsWithValues(item, values,
             ^NSString *(NSArray *values, BOOL brief) {
-                NSInteger index = values[0] == NSNull.null ? 0 : [values[0] integerValue];
-                NSArray<NSString *> *itemIDs = [values[1] isKindOfClass:NSArray.class] ? values[1] : @[];
+                NSInteger index = columnsKey ? (values[0] == NSNull.null ? 0 : [values[0] integerValue]) : 0;
+                id idsValue = columnsKey ? values[1] : values[0];
+                NSArray<NSString *> *itemIDs = [idsValue isKindOfClass:NSArray.class] ? idsValue : @[];
                 if (brief || itemIDs.count == 0) return DKSummary(index + 1, (NSInteger)itemIDs.count, brief);
                 NSString *head = index > 0 ? [NSString stringWithFormat:@"每行 %ld 个 · ", (long)index + 1] : @"";
                 return [head stringByAppendingFormat:@"移除 %@", DKHiddenNames(kind, itemIDs)];
@@ -100,8 +117,10 @@ static void DKRegisterMenu(DKLongPressMenuKind kind, NSString *key, NSString *hi
     });
 }
 
-// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
 %ctor {
-    // 视频长按面板走抖音原生，不注册作品长按设置；评论长按保持 DYe 原样。
     DKRegisterMenu(DKLongPressMenuComment, DKKeyCommentMenu, DKKeyCommentMenuHidePrefix);
+    // 普通长按面板（抖音原生面板）：只列「移除菜单项」，不含宫格排列（test3 保持原生布局）。
+    DKRegisterMenu(DKLongPressMenuFeed, DKKeyFeedMenu, DKKeyFeedMenuHidePrefix);
+    // INS「=」更多菜单（插件面板）：只列移除项，无宫格排列。
+    DKRegisterMenu(DKLongPressMenuInsSheet, DKKeyInsMoreSheetMenu, DKKeyInsMoreSheetHidePrefix);
 }

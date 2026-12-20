@@ -128,12 +128,21 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
             @"在收藏按钮下方显示 Instagram 风格第六键「=」，点击弹出 Instagram 风格底部菜单（去听音乐 / 拍同款 / 合拍和拼接 / 听抖音 / 保存视频 / 不感兴趣 / 举报）。");
     });
 
-    DKSettingsRegister(DKKeyInsMoreSheetStyle, ^AWESettingItemModel *{
-        return DKSettingsWithInfo(DKMakeChoice(DKKeyInsMoreSheetStyle, @"更多菜单样式",
-                                               @[ @"原生", @"液态玻璃", @"模糊玻璃" ]),
-            @"控制右侧「=」打开的菜单。下次打开时生效。系统不支持液态玻璃时使用模糊玻璃。");
+    // 「=」更多菜单材质：与分享面板/长按菜单同一 DKMakeGlassChoice 调度（关闭=抖音原生长按面板，模糊玻璃=Regular，清透玻璃=Clear），
+    // 浅/深色统一按全局「外观跟随」（跟随系统或跟随抖音），透明度百分比统一合成。
+    DKSettingsRegister(DKKeyInsMoreSheetGlass, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeGlassChoice(DKKeyInsMoreSheetGlass, DKKeyInsMoreSheetGlassClear, @"更多菜单液态玻璃", nil);
+        return DKSettingsWithInfo(item,
+            @"右侧「=」打开的 INS 更多菜单材质：关闭为抖音原生长按面板样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。"
+            @"浅/深色跟随全局「外观跟随」（跟随系统或跟随抖音），下次打开菜单生效。");
     });
-
+    DKSettingsRegister(DKKeyInsMoreSheetGlassOpacity, ^AWESettingItemModel *{
+        return DKSettingsWithInfo(DKMakeRangeSlider(DKKeyInsMoreSheetGlassOpacity, @"更多菜单玻璃透明度",
+                                                    @"100% 为现状，调低玻璃变淡、背后内容更透。", 0, 100, 100, nil),
+                                  @"作用于 INS 更多菜单的液态/模糊玻璃，100% 为现状。");
+    });
+    // 旧单选 DKKeyInsMoreSheetStyle 不再注册（设置页不再出现），仅在新键未写入时作为兼容值读取。
+    // INS 更多菜单「移除菜单项」：与作品/评论长按菜单同一套目录 + 开关机制（DKLongPressMenuKind::DKLongPressMenuInsSheet），见 DKLongPressMenuSettings.xm。
     DKSettingsRegister(DKKeyInsRightCleanAvatarMusic, ^AWESettingItemModel *{
         return DKInsSubSwitch(DKKeyInsRightCleanAvatarMusic, @"精简右侧头像与音乐唱片",
             @"隐藏右侧栏原头像与底部音乐唱片，头像与关注按钮呈现于左下角作者区，音乐与拍同款入口统一收口于右侧「=」菜单。");

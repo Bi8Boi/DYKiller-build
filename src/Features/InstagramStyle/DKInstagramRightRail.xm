@@ -15,6 +15,7 @@
 #import "DKInstagramHDR.h"
 #import "DKInstagramIconView.h"
 #import "DKInstagramMoreSheetView.h"
+#import "DKGlassGuard.h"
 #import "DKInstagramRuntimeBridge.h"
 #import "DKInteractionAppearance.h"
 #import "DKProgressOffset.h"
@@ -591,6 +592,21 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
     });
 }
 
+// 材质：新键「更菜单液态玻璃」DKMakeGlassChoice 为总开关+清透档；未设置且为 iOS 26+ 时沿用旧「更多菜单样式」单选
+// （0 原生 / 1 液态玻璃 / 2 模糊玻璃）。返回值：0 原生 / 1 液态玻璃 / 2 模糊玻璃。
+static NSInteger DKInsMoreSheetEffectiveStyle(void) {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    if ([d objectForKey:DKKeyInsMoreSheetGlass]) {
+        if (!DKPrefBool(DKKeyInsMoreSheetGlass) || !DKGlassOSAvailable()) {
+            return DKGlassOSAvailable() ? 0 : (DKPrefInteger(DKKeyInsMoreSheetStyle) == 0 ? 0 : 2);
+        }
+        return DKPrefBool(DKKeyInsMoreSheetGlassClear) ? 1 : 2;
+    }
+    NSInteger legacy = DKPrefInteger(DKKeyInsMoreSheetStyle);
+    if (legacy == 1 && !DKGlassOSAvailable()) legacy = 2;
+    return legacy;
+}
+
 // 兜底：弹出 Instagram 风格三段底部操作面板（音乐头 / 拍同款 / 合拍和拼接 / 听抖音 / 保存视频 / 播放与更多选项 / 不感兴趣 / 举报）。
 - (void)presentInsMoreSheet {
     UIViewController *vc = _interactionVC;
@@ -603,7 +619,7 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
         : (snap.authorName.length ? [NSString stringWithFormat:@"原创音频 · %@", snap.authorName] : @"原创音频");
     __weak UIViewController *weakVC = vc;
     [DKInstagramMoreSheetView presentInWindow:win
-                                        style:DKPrefInteger(DKKeyInsMoreSheetStyle)
+                                        style:(NSInteger)DKInsMoreSheetEffectiveStyle()
                                    audioTitle:title
                                 audioSubtitle:@"音频 · 去听音乐"
                                    coverImage:snap.liveMusicCoverImage

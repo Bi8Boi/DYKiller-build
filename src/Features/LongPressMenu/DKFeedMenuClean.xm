@@ -51,10 +51,14 @@ static id DKFeedMenuEmptyGroup(NSArray *groups) {
     return nil;
 }
 
+// 原生长按面板里某个业务项是否被用户在「普通长按面板」勾选移除（按 panelBizVMIdentifier；插件保存项不移除）。
+static BOOL DKFeedItemHiddenByUser(id item) {
+    NSString *itemID = DKFeedItemID(item);
+    return itemID && DKLongPressMenuHidden(DKLongPressMenuFeed, itemID);
+}
+
 static NSArray *DKFeedMenuFilter(NSArray *groups) {
-    // test3：长按面板恢复抖音原生，不再按勾选移除菜单项（旧勾选值也不生效）；
-    // 原始分组拦截器保留，供 INS 更多菜单静默执行原生业务项。
-    return groups;
+    // test3：长按面板保持抖音原生（不移除分组/不重排），仅记录目录供设置页列出，并按勾选移除原生项（全部移除时保留面板结构）。
     if (![groups isKindOfClass:NSArray.class] || groups.count == 0) return groups;
 
     NSMutableArray<NSDictionary *> *entries = [NSMutableArray array];
@@ -71,6 +75,10 @@ static NSArray *DKFeedMenuFilter(NSArray *groups) {
         }
     }
     DKLongPressMenuRecord(DKLongPressMenuFeed, entries);
+    anyHidden = NO;
+    for (NSDictionary *entry in entries) {
+        if (DKLongPressMenuHidden(DKLongPressMenuFeed, entry[DKLongPressMenuFieldID])) anyHidden = YES;
+    }
 
     NSString *head = [NSString stringWithFormat:@"%@  %lu 组 %lu 项", DKFeedScene(groups),
                       (unsigned long)groups.count, (unsigned long)total];
@@ -85,7 +93,7 @@ static NSArray *DKFeedMenuFilter(NSArray *groups) {
         NSArray *items = DKFeedGroupItems(group);
         NSMutableArray *keptItems = [NSMutableArray arrayWithCapacity:items.count];
         for (id item in items) {
-            if (DKLongPressMenuHidden(DKLongPressMenuFeed, DKFeedItemID(item))) removed++;
+            if (DKFeedItemHiddenByUser(item)) removed++;
             else [keptItems addObject:item];
         }
         kept += keptItems.count;

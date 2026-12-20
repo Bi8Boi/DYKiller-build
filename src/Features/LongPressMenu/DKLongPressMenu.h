@@ -11,6 +11,7 @@
 typedef NS_ENUM(NSInteger, DKLongPressMenuKind) {
     DKLongPressMenuFeed = 0,      // 视频与图文的长按菜单
     DKLongPressMenuComment = 1,   // 评论的长按菜单
+    DKLongPressMenuInsSheet = 2,  // INS 播放页「=」更多菜单（插件面板，目录为面板内全部操作项）
 };
 
 // 目录项字段。

@@ -61,6 +61,8 @@ static NSSet<NSString *> *DKGlassGatedKeySet(void) {
                DKKeyMediaSaveGlass,
                DKKeyMediaSaveGlassClear,
                DKKeySettingsPageGlass,
+               DKKeyInsMoreSheetGlass,
+               DKKeyInsMoreSheetGlassClear,
                nil];
     });
     return set;
