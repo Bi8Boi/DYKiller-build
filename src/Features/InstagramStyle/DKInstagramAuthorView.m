@@ -9,6 +9,9 @@
 //
 
 #import "DKInstagramAuthorView.h"
+#import "DKKeys.h"
+#import "DKPrompt.h"
+#import "DKUtils.h"
 #import "DKInstagramHDR.h"
 #import "DKTabBarIconDraw.h"
 
@@ -335,6 +338,11 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
     return NSMakeRange(start, last - start + 1);
 }
 
+// INS 作者卡的文案是自绘的（原生左栈被穿透），原生「长按复制文案」装在原生行上的手势收不到这里的触摸，
+// 所以在 _captionButton 上补一个长按手势，开关与文案来源同原生：DKKeyLongPressCopyDescription + 作品文案全文。
+@interface DKInstagramAuthorView () <UIGestureRecognizerDelegate>
+@end
+
 @implementation DKInstagramAuthorView {
     UIButton *_avatarButton;
     UIImageView *_avatarImageView;
@@ -465,6 +473,13 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
         _captionButton = [UIButton buttonWithType:UIButtonTypeCustom];
         _captionButton.backgroundColor = UIColor.clearColor;
         [_captionButton addTarget:self action:@selector(handleCaptionTap:forEvent:) forControlEvents:UIControlEventTouchUpInside];
+        // 长按文案复制：与原生元素栈「长按复制文案」同一时长与开关，识别后取消触摸，不触发点击展开。
+        UILongPressGestureRecognizer *captionPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self
+                                                                                                  action:@selector(handleCaptionLongPress:)];
+        captionPress.minimumPressDuration = 0.4;
+        captionPress.cancelsTouchesInView = YES;
+        captionPress.delegate = self;
+        [_captionButton addGestureRecognizer:captionPress];
         [self addSubview:_captionButton];
 
         _captionLabel = [[UILabel alloc] init];
@@ -1183,6 +1198,39 @@ static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString
         match = [regex firstMatchInString:visibleText options:0 range:NSMakeRange(next, visibleText.length - next)];
     }
     return NO;
+}
+
+#pragma mark - 长按复制文案
+
+// 开关开启且有文案时才接收触摸；关闭时手势不识别，文案点击/展开保持原样。
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
+    if ([gestureRecognizer isKindOfClass:UILongPressGestureRecognizer.class]) {
+        return DKPrefBool(DKKeyLongPressCopyDescription) && _captionText.length > 0 && !_captionButton.isHidden;
+    }
+    return YES;
+}
+
+// 与原生外层长按（播放器长按倍速/长按面板）保持原生竞争：不抢占外层长按。
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other {
+    return [other isKindOfClass:UILongPressGestureRecognizer.class] && other.view != self && [self isDescendantOfView:other.view];
+}
+
+- (void)handleCaptionLongPress:(UILongPressGestureRecognizer *)gesture {
+    if (gesture.state != UIGestureRecognizerStateBegan) return;
+    if (!DKPrefBool(DKKeyLongPressCopyDescription) || _captionText.length == 0) return;
+    UIPasteboard.generalPasteboard.string = _captionText;
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    DKPromptContent *content = [DKPromptContent new];
+    content.icon = [UIImage systemImageNamed:@"doc.on.doc" withConfiguration:
+        [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightSemibold]];
+    content.title = @"已复制文案";
+    content.subtitle = _captionText;
+    content.tone = DKPromptToneSuccess;
+    UIWindowScene *scene = DKPromptSceneForResponder(self);
+    DKPromptDismissOwner(@"info_long_press_copy", scene);
+    DKPromptPostResult(content, scene, @"info_long_press_copy");
+    // 识别后放弃这一次触摸：避免抬起时 _captionButton 的 TouchUpInside 把文案展开。
+    _captionButton.highlighted = NO;
 }
 
 - (void)handleCaptionTap:(__unused UIButton *)button forEvent:(UIEvent *)event {
