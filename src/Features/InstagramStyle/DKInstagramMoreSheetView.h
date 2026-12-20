@@ -24,10 +24,10 @@ extern NSString *const DKInsSheetItemPlayback;
 extern NSString *const DKInsSheetItemDislike;
 extern NSString *const DKInsSheetItemReport;
 
+@interface DKInstagramMoreSheetView : UIView
+
 /// 面板全部操作项（顺序即面板顺序）：@[ @{id, title}, ... ]，供设置页「移除菜单项」列出。
 + (NSArray<NSDictionary *> *)catalogEntries;
-
-@interface DKInstagramMoreSheetView : UIView
 
 @property (nonatomic, copy) void (^onTapMusic)(void);
 @property (nonatomic, copy) void (^onTapShootSame)(void);
