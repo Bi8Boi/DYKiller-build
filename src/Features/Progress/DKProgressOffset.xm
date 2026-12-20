@@ -472,7 +472,10 @@ static UIView *DKProgressDockActiveTrack(UIView *root, NSHashTable<UIView *> *co
 }
 
 static void DKProgressOffsetClearDock(DKProgressDockRecord *record, UIView *root) {
-    if (!record || (!record.managed && !record.prewarmed && !record.text && !record.hasMeasuredGeometry)) return;
+    if (!record || (!record.managed && !record.prewarmed && !record.text && !record.hasMeasuredGeometry)) {
+        if (record) DKProgressOffsetInsReconcileOverlay(record.page, root);
+        return;
+    }
     [record.text restore];
     if (record.leftStack.superview == root) DKAdjustSetDockTranslation(record.leftStack, 0.0);
     if (record.rightStack.superview == root) DKAdjustSetDockTranslation(record.rightStack, 0.0);
@@ -517,6 +520,10 @@ static void DKProgressOffsetClearDock(DKProgressDockRecord *record, UIView *root
     record.inHostTemporaryOffset = NO;
     record.managed = NO;
     record.usesStory = NO;
+    // test3：玻璃底栏的宏观 Dock 几何是兼容桩（恒 NAN），Dock 引擎在 feed 页会走到这里整体清空。
+    // 清空会把右栏 dock 平移与图片进度线的位置一起复位；INS 作者浮层激活时立刻按「作者卡底边 / 底部进度线」重新落位，
+    // 避免右栏回到原生位置（被相关搜索栏顶高一个按钮位）或与文案错开。
+    DKProgressOffsetInsReconcileOverlay(record.page, root);
 }
 
 @protocol DKProgressDockPageModel
@@ -571,6 +578,35 @@ static CGFloat DKStoryIndicatorNativeBottomInRoot(AWEStoryProgressContainerView 
     CGFloat bottomInBounds = CGRectGetMaxY(line) - CGRectGetMinY(story.bounds);
     CGFloat bottom = CGRectGetMinY(layout) + bottomInBounds;
     return isfinite(bottom) ? bottom : NAN;
+}
+
+// INS 作者浮层激活时（Dock 引擎停用态）的统一落位：
+//   · 图片作品：分段进度线底边贴到「交互层底 − DKProgressDockGap」，不再被原生布局连同底部相关栏一起顶高、压在文案卡上；
+//   · 右栏：整栈光学底边贴齐左下作者/文案卡底边（由 DKInstagramRightRailAlignToAuthorCard 负责）。
+static void DKProgressOffsetInsReconcileOverlay(UIViewController *page, UIView *root) {
+    if (!page || !root || !DKInstagramAuthorOverlayActive()) return;
+    if (!page.isViewLoaded || page.viewIfLoaded != root) return;
+    DKProgressDockRecord *record = objc_getAssociatedObject(root, &kDKProgressDockRecordKey);
+    if (!record || record.managed) return;
+    if ([record.table isKindOfClass:%c(AWEAwemeDetailTableView)]) return;
+    UIView *story = record.storyIndicator;
+    // 只在「底部相关搜索栏被 INS 隐藏」时把分段线收回底部：此时原生栏位虽然不可见却仍占 40pt 布局，
+    // 会把分段线连同右栏一起顶高并压在文案卡上。用户显式开启相关搜索栏时保持原生避让关系。
+    BOOL relatedSuppressed = !DKInstagramShowsRelatedBar();
+    if (relatedSuppressed && story && story.superview == root && !story.hidden && story.alpha > 0.01
+        && !CGRectIsEmpty(record.storyLine) && CGRectGetHeight(record.storyLine) <= 6.0) {
+        CGFloat nativeBottom = DKStoryIndicatorNativeBottomInRoot((AWEStoryProgressContainerView *)story, record.storyLine);
+        CGFloat rootH = CGRectGetHeight(root.bounds);
+        if (isfinite(nativeBottom) && rootH > 80.0) {
+            CGFloat desired = rootH - DKProgressDockGap;
+            CGFloat dy = desired - nativeBottom;
+            if (isfinite(dy) && fabs(dy) <= 120.0 && fabs(DKAdjustDockTranslation(story) - dy) > 0.05) {
+                DKAdjustForceDockTranslationWithAppearance(story,
+                    CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)), dy);
+            }
+        }
+    }
+    DKInstagramRightRailAlignToAuthorCard(page);
 }
 
 static void DKProgressDockSample(DKProgressDockRecord *record) {
@@ -769,8 +805,10 @@ static void DKProgressApplyMeasuredText(DKProgressDockRecord *record, CGFloat do
     // 且不再与 textLift（左栈文案上移量）联动，避免文案展开/收起或 3 行时把整栏和进度条一起顶上去。
     // 位移可正可负：原生布局把右栏顶高时向下落回锚点，低于锚点时才上抬，保证每一条视频的右栏底边都贴着锚点。
     if (DKInstagramAuthorOverlayActive()) {
-        CGFloat anchor = DKProgressOffsetInstagramCaptionBottom(page, DKProgressOffsetInsRightAnchorDockTop(root, dockTop));
-        if (!isfinite(anchor)) anchor = DKProgressOffsetInsAuthorCardBottom(page);
+        // 以左下作者/文案卡的真实底边为锚：卡片由作者浮层自己落位（可能是宏观 Dock 公式，也可能是 h-18 兜底），
+        // 右栏只需严格贴齐它；公式只在卡片尚未挂载时兜底，避免两套基准差 9.5pt 造成「文案与右栏最低位错开」。
+        CGFloat anchor = DKProgressOffsetInsAuthorCardBottom(page);
+        if (!isfinite(anchor)) anchor = DKProgressOffsetInstagramCaptionBottom(page, DKProgressOffsetInsRightAnchorDockTop(root, dockTop));
         if (!isfinite(anchor)) anchor = target;
         CGFloat rightLift = 0.0;
         if (right && isfinite(anchor) && isfinite(record.nativeRightBottom)) {

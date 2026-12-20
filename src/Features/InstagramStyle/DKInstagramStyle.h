@@ -202,6 +202,8 @@ void DKInstagramRightRailRefresh(void);
 void DKInstagramRightRailAlignToAuthorCard(UIViewController *page);
 /// 只读诊断：当前屏内第六键（更多）行各横向位置的 hitTest 归属与祖先手势（定位左半边无响应）。
 NSString *DKInstagramMoreRowHitDiagnostics(void);
+/// 只读诊断：当前可见右栈的对齐状态（布局底/外观 ty/dock 平移/视觉底/作者卡底）。
+NSString *DKInstagramRightRailAlignDiagnostics(void);
 void DKInstagramAuthorOverlayRefresh(void);
 void DKInstagramAuthorPublishInfoRefresh(void);
 void DKInstagramShareSheetRefresh(void);

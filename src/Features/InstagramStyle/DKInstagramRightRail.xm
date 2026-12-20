@@ -182,7 +182,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 
 #pragma mark - 第六键 More（=）行视图（点击弹出 Instagram 风格三段卡片操作面板）
 
-@interface DKInsMoreRowView : UIView <UIGestureRecognizerDelegate>
+@interface DKInsMoreRowView : UIView
 @property (nonatomic, weak) UIViewController *interactionVC;
 @property (nonatomic, strong, readonly) UIButton *hitButton;
 @property (nonatomic, strong, readonly) DKInstagramIconView *iconView;
@@ -202,6 +202,8 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
     NSString *_coverURLLoaded;
     NSString *_boundAwemeID;
     CFTimeInterval _lastTapTime;
+    UITapGestureRecognizer *_rowTap;
+    NSHashTable<UIGestureRecognizer *> *_rowTapYielding;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -245,12 +247,13 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
 
         // 行级 Tap 兜底：原生手势（单击暂停/双击等）若 cancelTouchesInView 吃掉按钮触摸，本手势仍会识别并触发同一动作；
         // 与按钮 TouchUpInside 共用 handleTap 的 0.3s 去重，不会重复触发。
-        UITapGestureRecognizer *rowTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleRowTapGesture:)];
-        rowTap.cancelsTouchesInView = NO;
-        rowTap.delaysTouchesBegan = NO;
-        rowTap.delaysTouchesEnded = NO;
-        rowTap.delegate = self;
-        [self addGestureRecognizer:rowTap];
+        // 优先级用显式 failure requirement 建立（[原生 Tap requireGestureRecognizerToFail:rowTap]）：
+        // 不依赖 delegate 的 shouldBeRequiredToFailBy…（写反后本行 Tap 会等原生 Tap 失败，整行按钮都会被原生手势 cancel）。
+        _rowTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleRowTapGesture:)];
+        _rowTap.cancelsTouchesInView = NO;
+        _rowTap.delaysTouchesBegan = NO;
+        _rowTap.delaysTouchesEnded = NO;
+        [self addGestureRecognizer:_rowTap];
 
         [self layoutSubviews];
     }
@@ -314,16 +317,27 @@ static const CGFloat kDKInsMoreBtnPadV = 16.0;
     // 行内布局落定后立即刷新右栏底边对齐（此时图标/按钮 frame 才是最新值）。
     UIViewController *page = DKPlayInteractionControllerForView(self);
     if (page && page.isViewLoaded) DKInstagramRightRailAlignToAuthorCard(page);
+    // 行进入/更换栈后补一次祖先 Tap 的失败要求（幂等，已处理的手势只记一次）。
+    [self dk_rowTapTakesPriority];
 }
 
 #pragma mark - 行级 Tap 兜底（原生手势抢触摸时仍可触发）
 
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
-shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
-    // 其它 Tap 手势（如原生单击暂停/双击点赞）必须等本行 Tap 失败后才可识别：
-    // 行上点按由本行独占，避免原生手势 cancelTouchesInView 吃掉行内按钮的 TouchUpInside。
-    return otherGestureRecognizer != gestureRecognizer
-        && [otherGestureRecognizer isKindOfClass:UITapGestureRecognizer.class];
+// 让祖先链上的原生单击手势（单击暂停 / 双击点赞的单击识别等）必须等本行 Tap 失败后才识别。
+// 用 [other requireGestureRecognizerToFail:_rowTap] 表达「other 等待 rowTap」，语义确定；
+// 只处理 numberOfTapsRequired == 1 的 Tap，避免影响双击点赞与长按/滑动。
+- (void)dk_rowTapTakesPriority {
+    if (!_rowTap || !self.window) return;
+    if (!_rowTapYielding) _rowTapYielding = [NSHashTable weakObjectsHashTable];
+    for (UIView *v = self.superview; v && v != self.window; v = v.superview) {
+        for (UIGestureRecognizer *g in v.gestureRecognizers) {
+            if (!g || g == _rowTap || [_rowTapYielding containsObject:g]) continue;
+            if (![g isKindOfClass:UITapGestureRecognizer.class]) continue;
+            if (((UITapGestureRecognizer *)g).numberOfTapsRequired != 1) continue;
+            [_rowTapYielding addObject:g];
+            [g requireGestureRecognizerToFail:_rowTap];
+        }
+    }
 }
 
 - (void)handleRowTapGesture:(UITapGestureRecognizer *)tap {
@@ -341,6 +355,8 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
 - (void)syncWithInteractionVC:(UIViewController *)vc {
     _interactionVC = vc;
     if (!vc) return;
+    // 模型绑定后原生手势可能才挂到祖先上，再补一次失败要求。
+    [self dk_rowTapTakesPriority];
     DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshot(vc);
     NSString *awemeID = snap.awemeID ?: @"";
     if (![_boundAwemeID isEqualToString:awemeID]) {
@@ -417,6 +433,7 @@ shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRec
     _alternateTimer = nil;
     if (self.window) {
         [self dk_refreshCover];
+        [self dk_rowTapTakesPriority];
         __weak __typeof__(self) weakSelf = self;
         _alternateTimer = [NSTimer scheduledTimerWithTimeInterval:3.0 repeats:YES block:^(__unused NSTimer *timer) {
             [weakSelf dk_alternateTick];
@@ -745,10 +762,16 @@ void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
     CGFloat restBottom = CGRectGetMaxY(DKAdjustLayoutFrame(right));
     if (!isfinite(restBottom)) return;
     CGFloat restOpticalBottom = restBottom - (stackH - opticalInStack);
-    CGFloat dy = cardBottom - restOpticalBottom;
+    // 外观 transform（互动区域上移 / 缩放等）也作用在整栈上：DKAdjustLayoutFrame 取的是不含 transform 的布局框，
+    // 若直接按它求 dy，最终光学底边会再被外观 ty 带偏（「上移=10pt」时右栏就比文案高 10pt）。
+    // 这里把外观 ty 一并计入，让最终「光学底边」严格落在作者卡底边（文案底边）上。
+    CGFloat dockNow = DKAdjustDockTranslation(right);
+    CGFloat appearanceTy = right.transform.ty - dockNow;
+    if (!isfinite(appearanceTy)) appearanceTy = 0.0;
+    CGFloat dy = cardBottom - (restOpticalBottom + appearanceTy);
     if (!isfinite(dy) || fabs(dy) > 240.0) return;
     NSNumber *prev = objc_getAssociatedObject(right, &kDKInsRailAlignLastDyKey);
-    if (prev && fabs(prev.doubleValue - dy) < 0.25 && fabs(DKAdjustDockTranslation(right) - dy) < 0.25) return;
+    if (prev && fabs(prev.doubleValue - dy) < 0.25 && fabs(dockNow - dy) < 0.25) return;
     objc_setAssociatedObject(right, &kDKInsRailAlignLastDyKey, @(dy), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
@@ -756,6 +779,32 @@ void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
         DKAdjustSetDockTranslation(right, dy);
     }];
     [CATransaction commit];
+}
+
+NSString *DKInstagramRightRailAlignDiagnostics(void) {
+    if (!NSThread.isMainThread) return @"右栏对齐=(非主线程跳过)";
+    UIWindow *window = nil;
+    for (AWEElementStackView *s in gInsRightStacks.allObjects) {
+        if (!s.window || s.hidden || s.superview.hidden) continue;
+        AWEPlayInteractionViewController *vc = (id)DKPlayInteractionControllerForView(s);
+        if (!vc || !vc.isViewLoaded || vc.rightContainerView != s || !vc.isDisplaying) continue;
+        window = s.window;
+        UIView *root = vc.view;
+        UIView *card = nil;
+        Class cardCls = NSClassFromString(@"DKInstagramAuthorView");
+        for (UIView *sub in root.subviews) {
+            if (cardCls && [sub isKindOfClass:cardCls] && !sub.hidden && sub.alpha > 0.01) { card = sub; break; }
+        }
+        CGRect layout = DKAdjustLayoutFrame(s);
+        CGFloat dock = DKAdjustDockTranslation(s);
+        CGFloat appearance = s.transform.ty - dock;
+        return [NSString stringWithFormat:@"右栏对齐 stack.y=%.2f h=%.2f ty=%.2f(外观=%.2f dock=%.2f) 布局底=%.2f 视觉底=%.2f 卡底=%@ 屏幕=%@",
+                layout.origin.y, layout.size.height, s.transform.ty, appearance, dock,
+                CGRectGetMaxY(layout), CGRectGetMaxY(layout) + s.transform.ty,
+                card ? [NSString stringWithFormat:@"%.2f", CGRectGetMaxY(card.frame)] : @"无",
+                window ? NSStringFromCGRect([s convertRect:s.bounds toView:window]) : @"-"];
+    }
+    return @"右栏对齐=(无可见右栈)";
 }
 
 NSString *DKInstagramMoreRowHitDiagnostics(void) {
