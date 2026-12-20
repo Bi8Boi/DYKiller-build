@@ -407,15 +407,14 @@ static void DKFeedGridTilesWillAppear(AWELongPressPanelTableViewController *cont
 
 %end
 
-static void DKFeedInstallZoneHooks(void) {
-    Class panel = NSClassFromString(@"AWELongPressPanelTableViewController");
-    if (panel && [panel instancesRespondToSelector:@selector(dataArray)]) %init(DKFeedZoneHooks);
-}
-
-// test3：分享/长按面板恢复抖音原生，本模块 Hook 不再注册（旧偏好值也不生效）。
+// test3：宫格排列/分区 Hook 按与评论长按菜单相同的方式接入（DKFeedMenuClean 的 setDataArray: 负责目录记录与按项移除，
+// 本文件按 DKKeyFeedMenuColumns 把普通分组拆成宫格区 + 长按钮区，并接管表格行高/cell/点击）。每行 1 个时全部原样返回。
 %ctor {
-    if (NO) %init(DKFeedMenuGridHooks); // test3 native panels: never installed
-    // 不安装宫格/分区 Hook，长按面板走抖音原生排列；
-    // 插件保存项仍由 DKFeedLongPressSave 插入原生面板。
-    (void)DKFeedInstallZoneHooks;
+    Class panel = NSClassFromString(@"AWELongPressPanelTableViewController");
+    if (!panel) return;
+    if ([panel instancesRespondToSelector:@selector(dataArray)]
+        && [panel instancesRespondToSelector:@selector(tableView:numberOfRowsInSection:)]) {
+        %init(DKFeedZoneHooks);
+        %init(DKFeedMenuGridHooks);
+    }
 }
