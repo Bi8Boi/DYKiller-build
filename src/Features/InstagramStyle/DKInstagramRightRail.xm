@@ -713,7 +713,7 @@ void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
         if (row.hidden || row.alpha <= 0.01 || CGRectIsEmpty(row.bounds)) continue;
         // 栈只设置行 frame；行内按钮/图标的 frame 要等该行自己的 layoutSubviews 才更新（可能还是上一轮高度的旧值）。
         // 测量前先强制行内布局落定，否则光学底边会偏差 5~10pt，造成右栏底边偶尔对不齐。
-        if (row.needsLayout) [row layoutIfNeeded];
+        [row layoutIfNeeded];
         CGFloat bottom = NAN;
         SEL opticalSel = NSSelectorFromString(@"dk_dockOpticalBounds");
         if ([row respondsToSelector:opticalSel]) {
