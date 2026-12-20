@@ -692,6 +692,30 @@ static CGFloat DKProgressOffsetMeasureUntranslatedVisibleStackBottom(UIView *roo
 
 // Preloaded, returning and visible cells share the same text clearance.
 // Only the moving Dock path uses the cached result between measurements.
+// INS 右栏固定锚：用窗口宏观 Dock 顶（静止布局坐标）换算到页面坐标，不随逐帧 dockTop / 左栈文案行数变化。
+// 若宏观 Dock 不可用则退回传入 dockTop，保证至少与进度条同一坐标系。
+static CGFloat DKProgressOffsetInsRightAnchorDockTop(UIView *root, CGFloat fallbackDockTop) {
+    if (!root) return fallbackDockTop;
+    UIWindow *window = root.window;
+    if (!window) return fallbackDockTop;
+    CGFloat winDockTop = DKGlassTabBarCurrentMacroDockTopInWindow(window);
+    if (!isfinite(winDockTop)) winDockTop = DKGlassTabBarFallbackMacroDockTopInWindow(window);
+    if (!isfinite(winDockTop)) return fallbackDockTop;
+    UITableView *table = (id)DKFeedTableForView(root);
+    if (!table) return fallbackDockTop;
+    UIView *cell = nil;
+    for (UIView *v = root.superview; v && v != table; v = v.superview) {
+        if ([v isKindOfClass:UITableViewCell.class]) { cell = v; break; }
+    }
+    if (!cell) return fallbackDockTop;
+    CGRect viewport = [table convertRect:table.bounds toView:window];
+    CGRect inCell = [root convertRect:root.bounds toView:cell];
+    if (CGRectGetWidth(viewport) <= 0.0 || fabs(CGRectGetWidth(inCell) - CGRectGetWidth(root.bounds)) > 0.5) return fallbackDockTop;
+    CGFloat pageTop = DKProgressDockPageTop(winDockTop, CGRectGetMinY(viewport), CGRectGetMinY(inCell),
+                                            CGRectGetMinY(cell.bounds), CGRectGetMinY(root.bounds));
+    return isfinite(pageTop) ? pageTop : fallbackDockTop;
+}
+
 static void DKProgressApplyMeasuredText(DKProgressDockRecord *record, CGFloat dockTop,
                                         CGFloat target, CGFloat timeReserve) {
     AWEPlayInteractionViewController *page = record.page;
@@ -728,6 +752,25 @@ static void DKProgressApplyMeasuredText(DKProgressDockRecord *record, CGFloat do
                 textLift, leftVisualBottom + leftUserManual + gapCorr, textTarget);
         }
     }
+
+    // INS 作者浮层激活时：右栏的底边只以「Instagram 文案底边」为锚（与左文案是否展开为多行无关），
+    // 且不再与 textLift（左栈文案上移量）联动，避免文案展开/收起或 3 行时把整栏和进度条一起顶上去。
+    if (DKInstagramAuthorOverlayActive()) {
+        CGFloat anchor = DKProgressOffsetInstagramCaptionBottom(page, DKProgressOffsetInsRightAnchorDockTop(root, dockTop));
+        if (!isfinite(anchor)) anchor = target;
+        CGFloat rightLift = 0.0;
+        if (right) {
+            if (isfinite(record.nativeRightBottom)) {
+                rightLift = MAX(0.0, record.nativeRightBottom - anchor);
+            }
+        }
+        record.textClearance = isfinite(upper) ? textLift - (upper - target) : 0;
+        record.rightClearance = rightLift;
+        record.upperBottom = record.text.contentBottom - textLift;
+        record.insRightAnchor = anchor;
+        [record.text applyWithLift:textLift rightLift:rightLift];
+        return;
+    }
     CGFloat rightLift = textLift;
     if (timeReserve > 0.0 && right) {
         CGFloat curRightAppLift = -(right.transform.ty - DKAdjustDockTranslation(right));
@@ -737,9 +780,7 @@ static void DKProgressApplyMeasuredText(DKProgressDockRecord *record, CGFloat do
     if (right && isfinite(record.nativeRightBottom)) {
         CGFloat rightLimit = DKProgressOffsetResolveRightBottomLimitCached(
             page, root, left, record.hasMeasuredNativeAvatarTop, record.measuredNativeAvatarTop, dockTop, textTarget, textLift);
-        if (DKInstagramAuthorOverlayActive()) {
-            rightLift = MAX(rightLift, record.nativeRightBottom - target);
-        } else if (isfinite(rightLimit) && rightLimit < textTarget) {
+        if (isfinite(rightLimit) && rightLimit < textTarget) {
             rightLift = MAX(rightLift, record.nativeRightBottom - rightLimit);
         }
     }
@@ -1811,10 +1852,7 @@ void DKProgressOffsetFollowLiveDockTop(UIWindow *window, CGFloat windowDockTop, 
                 CGFloat rightLift = textLift + record.rightClearance;
                 if (insAuthorActive) {
                     (void)DKInstagramAuthorSyncLiveDockTopForPage(page, dockTop);
-                    if (record.rightStack && isfinite(record.nativeRightBottom)) {
-                        CGFloat insAnchor = (record.insRightAnchor > 0.0 && isfinite(record.insRightAnchor)) ? record.insRightAnchor : target;
-                        rightLift = MAX(textLift, record.nativeRightBottom - insAnchor);
-                    }
+                    rightLift = record.rightClearance;
                 } else if (record.rightStack && isfinite(record.nativeRightBottom)) {
                     CGFloat rightLimit = DKProgressOffsetResolveRightBottomLimitCached(
                         page, root, record.leftStack, record.hasMeasuredNativeAvatarTop,
