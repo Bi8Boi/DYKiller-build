@@ -31,6 +31,7 @@
 - (CGFloat)awelistkit_minimumColumnSpacingAtSectionIndex:(NSInteger)sectionIndex;
 - (CGFloat)awelistkit_waterfallHeightForHeaderAtSectionIndex:(NSInteger)sectionIndex;
 - (CGFloat)awelistkit_waterfallHeightForFooterAtSectionIndex:(NSInteger)sectionIndex;
+- (void)awe_performUpdatesAnimated:(BOOL)animated sync:(BOOL)sync completion:(id)completion;
 @end
 
 static char kDKMixHiddenPaths, kDKMixEmpty, kDKMixEmptyPath, kDKMixRelayoutPending, kDKMixCellCollapsed;
@@ -128,6 +129,11 @@ static void DKMixEnsureOuterDelegateHooked(UICollectionView *list) {
     class_replaceMethod(cls, sel, (IMP)DKMixSwizzledOuterSizeForItem, method_getTypeEncoding(m));
 }
 
+// 作品页（AWEUserWorkViewController 里的 AWEDCFeedListViewController）是 AWEListKit 列表：
+// 父列表的代理是列表适配器，没有 collectionView:layout:sizeForItemAtIndexPath:，所以旧的高度 hook 从未生效。
+// AWEListKit 改问列表控制器 awelistkit_sizeForItemAtSectionIndex:itemIndex:，下方 DKMixListKitSizing 与这里配套：
+// 入口项在 AWEListKit 里是一个分区（section = 入口所在分区的 section，item 恒为 0），尺寸归零后由 AWEListKit 自己
+// 重排后续分区。
 static void DKMixScheduleOuterRelayout(UICollectionView *list) {
     if (!list || objc_getAssociatedObject(list, &kDKMixRelayoutPending)) return;
     objc_setAssociatedObject(list, &kDKMixRelayoutPending, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -137,19 +143,18 @@ static void DKMixScheduleOuterRelayout(UICollectionView *list) {
         if (!current) return;
         objc_setAssociatedObject(current, &kDKMixRelayoutPending, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [UIView performWithoutAnimation:^{
+            // 先清 AWEListKit 的高度缓存，再走它自己的同步更新让所有分区按新尺寸重算。
             AWEDCFeedListViewController *dcVC = DKMixEnclosingController(current, %c(AWEDCFeedListViewController));
             if (dcVC && [dcVC respondsToSelector:@selector(clearSectionViewModelsHeight)]) {
                 [dcVC clearSectionViewModelsHeight];
             }
+            [current.collectionViewLayout invalidateLayout];
+            if (dcVC && [dcVC respondsToSelector:@selector(awe_performUpdatesAnimated:sync:completion:)]) {
+                [dcVC awe_performUpdatesAnimated:NO sync:YES completion:nil];
+            }
             AWEUserWorkViewController *workVC = DKMixEnclosingController(current, %c(AWEUserWorkViewController));
             if (workVC && [workVC respondsToSelector:@selector(updateLayout)]) {
                 [workVC updateLayout];
-            }
-            [current.collectionViewLayout invalidateLayout];
-            @try {
-                [current performBatchUpdates:nil completion:nil];
-            } @catch (__unused NSException *e) {
-                [current.collectionViewLayout invalidateLayout];
             }
             [current setNeedsLayout];
             [current layoutIfNeeded];
@@ -237,7 +242,38 @@ void DKProfileMixRefresh(void) {
         DKMixApplyCellCollapsed(DKMixParentCell(mix), mix, NO);
         [mix.collectionViewLayout invalidateLayout];
         [mix setNeedsLayout];
+        // 开关状态变了：立刻按新开关重新分类一遍（不再等下一次 layoutSubviews）。
+        DKMixSync(mix);
     }
+}
+
+/// 探针：作品分页入口（私密作品 / 合集管理）的识别与折叠状态。
+NSString *DKProfileMixStatus(void) {
+    NSMutableString *out = [NSMutableString string];
+    [out appendFormat:@"入口隐藏=私密作品:%d 合集管理:%d 内层列表=%lu 已折叠=%lu\n",
+        DKPrefBool(DKKeyProfileHidePrivateWorks), DKPrefBool(DKKeyProfileHideMixManager),
+        (unsigned long)gMixLists.allObjects.count, (unsigned long)gCollapsedWorkLists.allObjects.count];
+    for (UICollectionView *mix in gMixLists.allObjects) {
+        if (!mix.window) continue;
+        NSSet *hidden = objc_getAssociatedObject(mix, &kDKMixHiddenPaths);
+        NSMutableArray<NSString *> *items = [NSMutableArray array];
+        for (UIView *sub in mix.subviews) {
+            if (![sub isKindOfClass:%c(AWEProfileMixItemCollectionViewCell)]) continue;
+            AWEProfileMixItemCollectionViewCell *cell = (AWEProfileMixItemCollectionViewCell *)sub;
+            NSIndexPath *p = [mix indexPathForCell:cell];
+            NSString *title = cell.titleLabel.text ?: cell.accessibilityLabel ?: @"?";
+            [items addObject:[NSString stringWithFormat:@"%ld:%@ w=%.0f a=%.2f%@", (long)(p ? p.item : -1), title,
+                CGRectGetWidth(cell.bounds), cell.alpha, [hidden containsObject:p] ? @"(隐)" : @""]];
+        }
+        UICollectionView *list = DKMixParentList(mix);
+        NSIndexPath *emptyPath = list ? objc_getAssociatedObject(list, &kDKMixEmptyPath) : nil;
+        [out appendFormat:@"  mix 节=%ld 项=%ld 已隐=%lu 折叠=%d 父=%@ 入口项=%@ 内容尺寸=%@ 项[%@]\n",
+            (long)mix.numberOfSections, (long)(mix.numberOfSections == 1 ? [mix numberOfItemsInSection:0] : 0),
+            (unsigned long)hidden.count, [objc_getAssociatedObject(list, &kDKMixEmpty) boolValue],
+            NSStringFromClass(list.class), emptyPath ? [NSString stringWithFormat:@"%@/%@", @(emptyPath.section), @(emptyPath.item)] : @"无",
+            NSStringFromCGSize(mix.contentSize), [items componentsJoinedByString:@", "]];
+    }
+    return out;
 }
 
 %hook AWEProfileMixCollectionView
@@ -317,19 +353,28 @@ void DKProfileMixRefresh(void) {
 %end
 %end
 
+// 作品列表（AWEListKit）里入口项所在的「分区」：入口格子挂在哪个分区就是哪个。
+// 优先用入口项 indexPath 的 section；取不到时在可见 cell 里找 AWEProfileMixCollectionViewCell。
+static NSInteger DKMixEntrySectionInListVC(AWEBaseListViewController *vc, UICollectionView *list) {
+    if (!list) return NSNotFound;
+    NSIndexPath *emptyPath = objc_getAssociatedObject(list, &kDKMixEmptyPath);
+    if (emptyPath) return emptyPath.section;
+    for (UICollectionViewCell *cell in list.visibleCells) {
+        if ([NSStringFromClass(cell.class) isEqualToString:@"AWEProfileMixCollectionViewCell"]) {
+            NSIndexPath *p = [list indexPathForCell:cell];
+            if (p) return p.section;
+        }
+    }
+    return NSNotFound;
+}
+
 static BOOL DKMixIsCollapsedSectionInListVC(AWEBaseListViewController *vc, NSInteger section, NSInteger itemOrNegOne) {
     UICollectionView *list = [vc respondsToSelector:@selector(collectionView)] ? vc.collectionView : nil;
     if (!list || ![objc_getAssociatedObject(list, &kDKMixEmpty) boolValue]) return NO;
-    NSIndexPath *emptyPath = objc_getAssociatedObject(list, &kDKMixEmptyPath);
-    if (emptyPath) {
-        if (emptyPath.section != section) return NO;
-        return itemOrNegOne < 0 ? ([list numberOfItemsInSection:section] <= 1) : (emptyPath.item == itemOrNegOne);
-    }
-    if (section < 0 || section >= list.numberOfSections || [list numberOfItemsInSection:section] != 1) return NO;
-    NSInteger checkItem = (itemOrNegOne >= 0) ? itemOrNegOne : 0;
-    if (checkItem >= 1) return NO;
-    UICollectionViewCell *cell = [list cellForItemAtIndexPath:[NSIndexPath indexPathForItem:checkItem inSection:section]];
-    return cell && [NSStringFromClass(cell.class) isEqualToString:@"AWEProfileMixCollectionViewCell"];
+    NSInteger entrySection = DKMixEntrySectionInListVC(vc, list);
+    if (entrySection == NSNotFound || section != entrySection) return NO;
+    // 入口分区只有 1 项（item 0）；itemOrNegOne < 0 是在问分区级属性（间距等）。
+    return itemOrNegOne < 0 || itemOrNegOne == 0;
 }
 
 %group DKMixListKitSizing
