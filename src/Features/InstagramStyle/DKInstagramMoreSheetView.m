@@ -288,6 +288,7 @@ void DKInsMoreSheetCatalogRecord(void) {
         [gActiveMoreSheet dismissAnimated:NO completion:nil];
     }
     DKInstagramMoreSheetView *sheet = [[DKInstagramMoreSheetView alloc] initWithFrame:window.bounds
+                                                                            hostWindow:window
                                                                                 style:style
                                                                            audioTitle:audioTitle
                                                                         audioSubtitle:audioSubtitle
@@ -301,6 +302,7 @@ void DKInsMoreSheetCatalogRecord(void) {
 }
 
 - (instancetype)initWithFrame:(CGRect)frame
+                   hostWindow:(UIWindow *)window
                         style:(NSInteger)style
                    audioTitle:(NSString *)audioTitle
                 audioSubtitle:(NSString *)audioSubtitle
@@ -740,7 +742,7 @@ void DKInsMoreSheetCatalogRecord(void) {
     _grabberView.frame = CGRectMake((sheetW - 38.0) * 0.5, y, 38.0, 4.0);
     y += 18.0;
 
-    NSArray<UIView *> *cards = [NSMutableArray array];
+    NSMutableArray<UIView *> *cards = [NSMutableArray array];
     for (NSArray *spec in [self groupSpecs]) {
         UIView *card = [_sheetContainer viewWithTag:[spec[0] integerValue]];
         if (card) [cards addObject:card];
