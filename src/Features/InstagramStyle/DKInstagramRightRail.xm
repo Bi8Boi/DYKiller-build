@@ -182,7 +182,7 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 
 #pragma mark - 第六键 More（=）行视图（点击弹出 Instagram 风格三段卡片操作面板）
 
-@interface DKInsMoreRowView : UIView
+@interface DKInsMoreRowView : UIView <UIGestureRecognizerDelegate>
 @property (nonatomic, weak) UIViewController *interactionVC;
 @property (nonatomic, strong, readonly) UIButton *hitButton;
 @property (nonatomic, strong, readonly) DKInstagramIconView *iconView;
@@ -190,6 +190,9 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
 @end
 
 static const CGFloat kDKInsMusicTileSide = 26.0;
+// 命中按钮在 34pt 行外上下各外扩 8pt（按钮高 = 行高 + 16），图标仍在按钮内垂直居中（视觉位置不变）。
+static const CGFloat kDKInsMoreBtnTop = -8.0;
+static const CGFloat kDKInsMoreBtnPadV = 16.0;
 
 @implementation DKInsMoreRowView {
     NSLayoutConstraint *_heightConstraint;
@@ -198,6 +201,7 @@ static const CGFloat kDKInsMusicTileSide = 26.0;
     BOOL _showingCover;
     NSString *_coverURLLoaded;
     NSString *_boundAwemeID;
+    CFTimeInterval _lastTapTime;
 }
 
 - (instancetype)initWithFrame:(CGRect)frame {
@@ -238,6 +242,16 @@ static const CGFloat kDKInsMusicTileSide = 26.0;
         _coverView.userInteractionEnabled = NO;
         _coverView.alpha = 0.0;
         [_hitButton addSubview:_coverView];
+
+        // 行级 Tap 兜底：原生手势（单击暂停/双击等）若 cancelTouchesInView 吃掉按钮触摸，本手势仍会识别并触发同一动作；
+        // 与按钮 TouchUpInside 共用 handleTap 的 0.3s 去重，不会重复触发。
+        UITapGestureRecognizer *rowTap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(handleRowTapGesture:)];
+        rowTap.cancelsTouchesInView = NO;
+        rowTap.delaysTouchesBegan = NO;
+        rowTap.delaysTouchesEnded = NO;
+        rowTap.delegate = self;
+        [self addGestureRecognizer:rowTap];
+
         [self layoutSubviews];
     }
     return self;
@@ -248,26 +262,34 @@ static const CGFloat kDKInsMusicTileSide = 26.0;
 }
 
 - (CGRect)dk_dockOpticalBounds {
-    if (_iconView && !CGRectIsEmpty(_iconView.bounds)) {
-        return [_iconView convertRect:[_iconView dk_dockOpticalBounds] toView:self];
+    // 用行自身几何推算「=」字形光学框：栈刚设置行 frame 时，行内按钮/图标可能仍是上一轮高度的旧 frame，
+    // 直接读子视图 frame 会把光学底边算偏 5~10pt，导致右栏底边对齐忽高忽低。字形只取决于图标尺寸，按固定布局公式还原。
+    CGFloat w = CGRectGetWidth(self.bounds);
+    CGFloat h = CGRectGetHeight(self.bounds);
+    if (w <= 1.0 || h <= 1.0) return self.bounds;
+    CGFloat btnW = MIN(w, 58.0);
+    CGFloat glyphCenterX = w - btnW * 0.5;
+    CGFloat iconY = kDKInsMoreBtnTop + (h + kDKInsMoreBtnPadV - 36.0) * 0.5;
+    if (_iconView && CGRectGetWidth(_iconView.bounds) > 1.0 && CGRectGetHeight(_iconView.bounds) > 1.0) {
+        CGRect optical = [_iconView dk_dockOpticalBounds];
+        if (!CGRectIsEmpty(optical) && CGRectGetHeight(optical) > 1.0) {
+            return CGRectMake(glyphCenterX - 18.0 + CGRectGetMinX(optical), iconY + CGRectGetMinY(optical),
+                              CGRectGetWidth(optical), CGRectGetHeight(optical));
+        }
     }
-    CGFloat w = MAX(58.0, CGRectGetWidth(self.bounds));
-    CGFloat h = MAX(34.0, CGRectGetHeight(self.bounds));
-    return CGRectMake(w - 41.0, (h - 11.0) * 0.5, 24.0, 11.0);
+    return CGRectMake(glyphCenterX - 12.0, iconY + 5.9, 27.4, 18.3);
 }
 
 - (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
     if (self.hidden || self.alpha <= 0.01 || !self.userInteractionEnabled) return NO;
-    // 第六键整行都是合法点按区：视觉上「=」/封面只占 58pt 宽按钮，左半边之前落到栈外无响应。
+    // 第六键整行都是合法点按区：行内按钮铺满整行并上下各外扩 8pt。
     return CGRectContainsPoint(CGRectInset(self.bounds, -12.0, -8.0), point);
 }
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     if (![self pointInside:point withEvent:event]) return nil;
-    CGPoint inBtn = [self convertPoint:point toView:_hitButton];
-    if (CGRectContainsPoint(CGRectInset(_hitButton.bounds, -4.0, -4.0), inBtn)) {
-        return _hitButton;
-    }
+    // 整行（含外扩热区）一律交给行内按钮，不再受按钮 bounds 与行宽差异影响。
+    if (_hitButton && !_hitButton.hidden && _hitButton.userInteractionEnabled) return _hitButton;
     return [super hitTest:point withEvent:event];
 }
 
@@ -277,17 +299,35 @@ static const CGFloat kDKInsMusicTileSide = 26.0;
     CGFloat h = CGRectGetHeight(self.bounds);
     if (w <= 1.0 || h <= 1.0) return;
 
-    // 命中按钮铺满整行：UIControl 只在触点落于按钮 bounds 内时才派发 TouchUpInside，
+    // 命中按钮铺满整行并上下各外扩 8pt：UIControl 只在触点落于按钮 bounds 内时才派发 TouchUpInside，
     // 之前按钮只占右侧 58pt（x=22），左侧 22pt 即使命中到按钮也会被当成 TouchUpOutside 而无响应。
     CGFloat btnW = MIN(w, 58.0);
     CGFloat glyphCenterX = w - btnW * 0.5;
-    _hitButton.frame = CGRectMake(0.0, -5.0, w, h + 10.0);
+    _hitButton.frame = CGRectMake(0.0, kDKInsMoreBtnTop, w, h + kDKInsMoreBtnPadV);
     CGRect glyphFrame = CGRectMake(glyphCenterX - 18.0, (CGRectGetHeight(_hitButton.bounds) - 36.0) * 0.5, 36.0, 36.0);
     _iconView.frame = glyphFrame;
     // 对齐 DKInstagramIconView 内部 +1.6pt 纵向光学中心，使 26×26 音乐方块与「=」双横杠中心完全重合
     CGFloat coverX = glyphCenterX - kDKInsMusicTileSide * 0.5;
     CGFloat coverY = CGRectGetMidY(glyphFrame) - kDKInsMusicTileSide * 0.5;
     _coverView.frame = CGRectMake(coverX, coverY, kDKInsMusicTileSide, kDKInsMusicTileSide);
+
+    // 行内布局落定后立即刷新右栏底边对齐（此时图标/按钮 frame 才是最新值）。
+    UIViewController *page = DKPlayInteractionControllerForView(self);
+    if (page && page.isViewLoaded) DKInstagramRightRailAlignToAuthorCard(page);
+}
+
+#pragma mark - 行级 Tap 兜底（原生手势抢触摸时仍可触发）
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer
+shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)otherGestureRecognizer {
+    // 其它 Tap 手势（如原生单击暂停/双击点赞）必须等本行 Tap 失败后才可识别：
+    // 行上点按由本行独占，避免原生手势 cancelTouchesInView 吃掉行内按钮的 TouchUpInside。
+    return otherGestureRecognizer != gestureRecognizer
+        && [otherGestureRecognizer isKindOfClass:UITapGestureRecognizer.class];
+}
+
+- (void)handleRowTapGesture:(UITapGestureRecognizer *)tap {
+    if (tap.state == UIGestureRecognizerStateEnded) [self handleTap];
 }
 
 - (void)handleDown {
@@ -393,6 +433,10 @@ static const CGFloat kDKInsMusicTileSide = 26.0;
     [_iconView setPressed:NO];
     UIViewController *vc = _interactionVC;
     if (!vc) return;
+    // 行内按钮 TouchUpInside 与行级 Tap 手势共用本入口：0.3s 内只触发一次。
+    CFTimeInterval now = CACurrentMediaTime();
+    if (now - _lastTapTime < 0.30) return;
+    _lastTapTime = now;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
 
     if (_showingCover) {
@@ -667,6 +711,9 @@ void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
     CGFloat opticalInStack = NAN;
     for (UIView *row in rows.reverseObjectEnumerator) {
         if (row.hidden || row.alpha <= 0.01 || CGRectIsEmpty(row.bounds)) continue;
+        // 栈只设置行 frame；行内按钮/图标的 frame 要等该行自己的 layoutSubviews 才更新（可能还是上一轮高度的旧值）。
+        // 测量前先强制行内布局落定，否则光学底边会偏差 5~10pt，造成右栏底边偶尔对不齐。
+        if (row.needsLayout) [row layoutIfNeeded];
         CGFloat bottom = NAN;
         SEL opticalSel = NSSelectorFromString(@"dk_dockOpticalBounds");
         if ([row respondsToSelector:opticalSel]) {
@@ -709,6 +756,47 @@ void DKInstagramRightRailAlignToAuthorCard(UIViewController *page) {
         DKAdjustSetDockTranslation(right, dy);
     }];
     [CATransaction commit];
+}
+
+NSString *DKInstagramMoreRowHitDiagnostics(void) {
+    // 只读诊断：报告当前屏内右栈第六键（更多）行的真实 hitTest 归属与祖先手势，用于定位「左半边无响应」被谁截获。
+    if (!NSThread.isMainThread) return @"更多行命中=(非主线程跳过)";
+    UIWindow *window = nil;
+    AWEElementStackView *stack = nil;
+    for (AWEElementStackView *s in gInsRightStacks.allObjects) {
+        if (!s.window || !s.superview || s.hidden) continue;
+        AWEPlayInteractionViewController *vc = (id)DKPlayInteractionControllerForView(s);
+        if (!vc || !vc.isViewLoaded || vc.rightContainerView != s) continue;
+        CGRect inWindow = [s convertRect:s.bounds toView:s.window];
+        if (CGRectIsEmpty(inWindow) || !CGRectIntersectsRect(inWindow, s.window.bounds)) continue;
+        stack = s;
+        window = s.window;
+        if (vc.isDisplaying) break;
+    }
+    if (!stack || !window) return @"更多行命中=(无可见右栈)";
+    UIView *row = objc_getAssociatedObject(stack, &kDKInsMoreRowKey);
+    if (!row || row.hidden || !row.window) return @"更多行命中=(无可见更多行)";
+    CGRect rowInWindow = [row convertRect:row.bounds toView:window];
+    NSMutableArray<NSString *> *probes = [NSMutableArray array];
+    NSArray<NSNumber *> *offsets = @[@(-12), @(2), @(12), @(22), @(40), @(70), @(86)];
+    for (NSNumber *off in offsets) {
+        CGPoint pt = CGPointMake(CGRectGetMinX(rowInWindow) + off.doubleValue, CGRectGetMidY(rowInWindow));
+        UIView *hit = [window hitTest:pt withEvent:nil];
+        BOOL inside = hit && (hit == row || [hit isDescendantOfView:row]);
+        [probes addObject:[NSString stringWithFormat:@"x%+d→%@%@", off.intValue,
+                           hit ? NSStringFromClass(hit.class) : @"nil", inside ? @"✓" : @"✗"]];
+    }
+    NSMutableArray<NSString *> *gestures = [NSMutableArray array];
+    NSUInteger depth = 0;
+    for (UIView *v = row; v && v != window && depth < 8; v = v.superview, depth++) {
+        for (UIGestureRecognizer *g in v.gestureRecognizers) {
+            [gestures addObject:[NSString stringWithFormat:@"%@/cancels=%d", NSStringFromClass(g.class), (int)g.cancelsTouchesInView]];
+        }
+    }
+    return [NSString stringWithFormat:@"更多行命中 row=%@ 按钮=%@ 探针[%@] 祖先手势[%@]",
+            NSStringFromCGRect(row.frame), NSStringFromCGRect(((DKInsMoreRowView *)row).hitButton.frame),
+            [probes componentsJoinedByString:@" "],
+            gestures.count ? [gestures componentsJoinedByString:@","] : @"无"];
 }
 
 #pragma mark - Hooks

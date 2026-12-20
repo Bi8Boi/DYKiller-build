@@ -6,6 +6,7 @@
 //
 
 #import "DKInstagramRuntimeBridge.h"
+#import "DKInstagramStyle.h"
 #import "DKInstagramAuthorView.h"
 #import "DKContextSearchRouter.h"
 #import "DKFeedHorizontalWake.h"
@@ -4030,7 +4031,7 @@ BOOL DKInsTriggerFollowToggle(UIViewController *interactionVC, BOOL currentlyFol
 NSString *DKInsBridgeDiagnostics(void) {
     return [NSString stringWithFormat:
         @"路由命中：发布=%lu Home=%lu(%@) Reels=%lu 好友=%lu Direct=%lu Search=%lu Profile=%lu · "
-        @"交互命中：转发=%lu(%@) 关注=%lu(%@) 主页=%lu 音乐=%lu(%@) 更多面板=[%@]\n%@\n%@\n%@\n",
+        @"交互命中：转发=%lu(%@) 关注=%lu(%@) 主页=%lu 音乐=%lu(%@) 更多面板=[%@]\n%@\n%@\n%@\n%@\n",
         (unsigned long)gInsHitPublish, (unsigned long)gInsHitHome, gInsLastHomeSource,
         (unsigned long)gInsHitReels,
         (unsigned long)gInsHitFriends, (unsigned long)gInsHitDirect, (unsigned long)gInsHitSearch,
@@ -4041,5 +4042,6 @@ NSString *DKInsBridgeDiagnostics(void) {
         gInsLastMoreSheetMethod,
         DKContextSearchDiagnostics(),
         DKInstagramPlayerControlsStatus(),
-        DKProfileSwipeWorksStatus()];
+        DKProfileSwipeWorksStatus(),
+        DKInstagramMoreRowHitDiagnostics()];
 }

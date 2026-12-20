@@ -200,6 +200,8 @@ CGFloat DKInstagramCurrentGlobalHDRExposure(void);
 void DKInstagramRightRailRefresh(void);
 /// INS 作者浮层激活时，把右侧互动栏整栈平移到与左下作者/文案卡底边齐平（底边对齐，抵消原生布局上抬）。
 void DKInstagramRightRailAlignToAuthorCard(UIViewController *page);
+/// 只读诊断：当前屏内第六键（更多）行各横向位置的 hitTest 归属与祖先手势（定位左半边无响应）。
+NSString *DKInstagramMoreRowHitDiagnostics(void);
 void DKInstagramAuthorOverlayRefresh(void);
 void DKInstagramAuthorPublishInfoRefresh(void);
 void DKInstagramShareSheetRefresh(void);
