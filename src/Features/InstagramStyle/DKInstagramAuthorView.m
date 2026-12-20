@@ -54,7 +54,7 @@ static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *
     }
     if (usedRanges) return attr;
     NSError *err = nil;
-    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:&err];
+    NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@，。！？；：、,.!?;:…]+" options:0 error:&err];
     if (re) {
         [re enumerateMatchesInString:text options:0 range:NSMakeRange(0, text.length) usingBlock:^(NSTextCheckingResult *m, __unused NSMatchingFlags flags, __unused BOOL *stop) {
             // 没有 textExtra 时才用正则：过长的「标签」（多半是整句普通文案）不上色，避免整条文案变蓝。
@@ -1155,7 +1155,7 @@ static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString
     }
 
     NSError *error = nil;
-    NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:&error];
+    NSRegularExpression *regex = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@，。！？；：、,.!?;:…]+" options:0 error:&error];
     if (!regex) return NO;
     NSRange fullRange = NSMakeRange(0, visibleText.length);
     NSTextCheckingResult *match = [regex firstMatchInString:visibleText options:0 range:fullRange];

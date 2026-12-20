@@ -2686,6 +2686,24 @@ static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *cap
         if (NSMaxRange(resolved) > captionLength) continue;
         [result addObject:[NSValue valueWithRange:resolved]];
     }
+    // textExtra 不可用（或偏移全部对不上）时，退回用作品的 challengeList 话题名在文案里定位「#话题名」。
+    if (result.count == 0) {
+        id challenges = DKInsSafeValue(model, @"challengeList") ?: DKInsSafeValue(model, @"chaList");
+        if ([challenges isKindOfClass:NSArray.class]) {
+            for (id challenge in (NSArray *)challenges) {
+                NSString *name = DKInsCaptionStringField(challenge, @[ @"challengeName", @"chaName", @"name" ]);
+                if ([name hasPrefix:@"#"]) name = [name substringFromIndex:1];
+                if (!name.length) continue;
+                for (NSString *prefix in @[ @"#", @"＃" ]) {
+                    NSRange found = [caption rangeOfString:[prefix stringByAppendingString:name] options:0];
+                    if (found.location != NSNotFound && found.length > 0 && found.length <= 40) {
+                        [result addObject:[NSValue valueWithRange:found]];
+                        break;
+                    }
+                }
+            }
+        }
+    }
     return result;
 }
 

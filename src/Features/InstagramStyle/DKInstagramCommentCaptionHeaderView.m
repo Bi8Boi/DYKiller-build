@@ -53,7 +53,7 @@ static const CGFloat kDKCapTextLeft = kDKCapPadLeft + kDKCapAvatarSide + kDKCapA
     static NSRegularExpression *regex = nil;
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
-        regex = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+"
+        regex = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@，。！？；：、,.!?;:…]+"
                                                           options:0
                                                             error:NULL];
     });

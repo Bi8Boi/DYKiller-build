@@ -232,7 +232,7 @@ static NSRegularExpression *DKInsHomeTagRegex(void) {
     static NSRegularExpression *rx;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        rx = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@]+" options:0 error:nil];
+        rx = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@，。！？；：、,.!?;:…]+" options:0 error:nil];
     });
     return rx;
 }
