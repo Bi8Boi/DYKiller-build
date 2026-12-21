@@ -7,6 +7,7 @@
 
 #import "DKSettingsInternal.h"
 #import "DKAdjustRange.h"
+#import "DKUtils.h"
 #import <math.h>
 #import <objc/runtime.h>
 
@@ -211,6 +212,7 @@ static AWESettingItemModel *DKSwitchItem(NSString *key, NSString *title, NSStrin
         BOOL value = !it.isSwitchOn;
         it.isSwitchOn = value;
         [NSUserDefaults.standardUserDefaults setBool:(value != inverted) forKey:it.identifier];
+        DKInvalidatePreferences();
         DKSettingsValuesChanged();
         DKRunOnChange(it);
     };
@@ -280,6 +282,7 @@ static AWESettingItemModel *DKMakeChoiceItem(NSString *key, NSString *title, NSA
                 dispatch_block_t onChange = DKSettingsItemOnChange(weakItem);
                 dispatch_block_t commit = ^{
                     if (applyCopy) applyCopy((NSInteger)index);
+                    DKInvalidatePreferences();
                     weakItem.detail = name;
                     DKSettingsReloadCurrentPage();
                     if (onChange) onChange();
@@ -333,6 +336,7 @@ static NSString *DKTextCurrent(DKSettingsValue *value) {
 static void DKTextCommit(AWESettingItemModel *item, DKSettingsValue *value, _DKTextPrompt *prompt, id normalized,
                          dispatch_block_t onChange) {
     [value writeValue:normalized toStore:NSUserDefaults.standardUserDefaults];
+    DKInvalidatePreferences();
     item.detail = DKTextCurrent(value) ?: prompt.emptyDetail;
     DKSettingsReloadCurrentPage();
     if (onChange) onChange();
@@ -561,6 +565,7 @@ static AWESettingItemModel *DKMakeBoundedSlider(NSString *key, NSString *title, 
             NSInteger next = DKClampSliderValue((NSInteger)lroundf(raw), range);
             readout.attributedText = DKSliderReadoutText(detailBlock(next), noteCopy ? noteCopy(next) : nil);
             [NSUserDefaults.standardUserDefaults setInteger:next forKey:key];
+            DKInvalidatePreferences();
             if (onChangeCopy) onChangeCopy(next);
             if (!finish) return;
             weakItem.detail = detailBlock(next);

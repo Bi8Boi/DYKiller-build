@@ -100,6 +100,7 @@ static void DKPlusIconApply(UIImage *icon, AWESettingItemModel *item) {
     DKPlusIconStore(icon);
     if (!icon && DKPrefInteger(DKKeyPlusStyle) == DKPlusStyleCustom) {
         [NSUserDefaults.standardUserDefaults setInteger:DKPlusStyleDefault forKey:DKKeyPlusStyle];
+        DKInvalidatePreferences();
     }
     DKPlusIconDidChange(item);
 }

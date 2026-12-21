@@ -673,6 +673,7 @@ static DKInstagramPlayerControlsView *DKInsEnsureControlsOverlay(UIViewControlle
                 if (ok && gDKMuteState.rememberMute) {
                     [NSUserDefaults.standardUserDefaults setBool:(gDKMuteState.userPreferredMuted != 0)
                                                           forKey:DKKeyPlayerMuteSavedState];
+                    DKInvalidatePreferences();
                 }
                 BOOL cellPaused = [objc_getAssociatedObject(vc, &kDKInsCellUserPausedKey) boolValue];
                 pres = DKPlayerMuteEvaluatePresentation(&gDKMuteState, cellPaused ? 1 : 0, CACurrentMediaTime());

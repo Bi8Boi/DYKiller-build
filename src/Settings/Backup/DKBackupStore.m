@@ -3,6 +3,7 @@
 //
 
 #import "DKBackupStore.h"
+#import "DKUtils.h"
 #include <stdio.h>
 
 static NSString *const kDKSnapshotName = @"undo.dykbackup";
@@ -168,6 +169,7 @@ static BOOL DKWriteImageState(NSString *path, id data) {
             [value writeValue:change.values[index] toStore:self->_store];
         }];
     }
+    DKInvalidatePreferences();
 }
 
 - (NSArray<NSString *> *)unwrittenTitlesInPlan:(DKBackupPlan *)plan {

@@ -1251,6 +1251,7 @@ BOOL DKVideoSwitchSpeedInterceptRow(UITableView *table, NSIndexPath *path) {
         DKKeyCustomVideoSwitchSpeedEnabled: @NO,
         DKKeyCustomVideoSwitchSpeedCentiseconds: @(DK_VIDEO_SWITCH_DEFAULT_CS),
     }];
+    DKInvalidatePreferences();
 
     DKSettingsRegister(DKKeyCustomVideoSwitchSpeedEnabled, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeSwitch(

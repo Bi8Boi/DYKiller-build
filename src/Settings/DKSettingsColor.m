@@ -8,6 +8,7 @@
 #import "DKSettingsColorEditors.h"
 #import "DKColorScheme.h"
 #import "DKColorHex.h"
+#import "DKUtils.h"
 #import <objc/runtime.h>
 
 static char kDKColorKeyKey;       // 行读写的颜色存值键
@@ -38,6 +39,7 @@ static void DKColorCommit(NSString *colorKey, BOOL gradient, BOOL allowsAlpha, N
     id canonical = [declaration normalize:normalized reason:NULL];
     if (![canonical isKindOfClass:NSString.class]) return;
     [declaration writeValue:canonical toStore:NSUserDefaults.standardUserDefaults];
+    DKInvalidatePreferences();
     DKColorRefreshDetails(colorKey, gradient);
     DKSettingsReloadCurrentPage();
     if (onChange) onChange();

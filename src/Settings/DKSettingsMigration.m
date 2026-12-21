@@ -5,6 +5,7 @@
 
 #import <Foundation/Foundation.h>
 #import "DKKeys.h"
+#import "DKUtils.h"
 
 static const NSInteger kDKMigratedRemoveMode = 2;
 
@@ -44,4 +45,5 @@ __attribute__((constructor))
 static void DKSettingsMigrationCtor(void) {
     DKMigrateSwitchesToModes();
     DKMigrateInteractionAnimationsDefaultOn();
+    DKInvalidatePreferences();
 }

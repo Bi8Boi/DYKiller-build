@@ -12,6 +12,7 @@
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
 #import "DKSettings.h"
+#import "DKUtils.h"
 
 // 底栏文字的显示宽度上限：6 个汉字（12 个字母数字）。
 static const NSUInteger kDKTitleMaxWidth = 12;
@@ -85,6 +86,7 @@ static void DKTabIconSettingsCellApply(AWESettingsTableViewCell *cell) {
     if (![defaults objectForKey:DKKeyGlassTabBarMergedShrink]) {
         [defaults setBool:YES forKey:DKKeyGlassTabBarMergedShrink];
     }
+    DKInvalidatePreferences();
 
     DKSettingsRegister(DKKeyTabBarStyle, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeyTabBarStyle, @"底栏样式", @[ @"默认", @"单图标", @"图标 + 文字" ]);

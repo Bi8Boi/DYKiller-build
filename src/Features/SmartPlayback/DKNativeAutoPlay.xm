@@ -129,6 +129,7 @@ static id DKAutoPlayPatchedConfig(id raw) {
     gDKAutoPlayActivated = NO;
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults setBool:NO forKey:DKKeyAutoPlay];
+    DKInvalidatePreferences();
     [defaults removeObjectForKey:DKKeyAutoPlayOwned];
 }
 

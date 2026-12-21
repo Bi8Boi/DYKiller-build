@@ -2299,6 +2299,7 @@ static void DKMotionRefresh(void) {
 
 %ctor {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{ DKKeyInteractionAnimations: @YES }];
+    DKInvalidatePreferences();
     DKSettingsRegister(DKKeyInteractionAnimations, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeSwitch(DKKeyInteractionAnimations, @"交互动画",
             @"参考 Liquid Glass 弹性流体动效：为按钮按压与跟手拉伸、评论区开合与输入框浮起收拢、分享面板、搜索视频进入详情、消息进入退出聊天窗口、底栏点击与横向滑动切换页面提供零延迟 120Hz 丝滑过渡动画。系统开启「减弱动态效果」时自动暂停。");

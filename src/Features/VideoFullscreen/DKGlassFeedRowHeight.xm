@@ -816,6 +816,7 @@ static BOOL DKFeedPrewarmAndResolveCustomRelease(UITableView *table,
 
 %ctor {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{DKKeyFeedSmoothContinuousScroll: @NO}];
+    DKInvalidatePreferences();
     DKSettingsRegister(DKKeyFeedSmoothContinuousScroll, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeSwitch(DKKeyFeedSmoothContinuousScroll,
             @"上下滑动顺畅（信息流连滑）",
