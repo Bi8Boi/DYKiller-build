@@ -127,7 +127,7 @@ static id DKMsgSafeValue(id object, NSArray<NSString *> *keys) {
         @try {
             id value = [object valueForKey:key];
             if (value && value != NSNull.null) return value;
-        } @catch (__unused NSException *exception) {
+        } @catch (NSException *exception) {
         }
     }
     return nil;
@@ -344,6 +344,7 @@ static DKMessageSkinItem *DKMsgConvertModel(id element, NSUInteger index) {
         || [item.title containsString:@"豆包"] || [item.title containsString:@"官方"] || [item.title containsString:@"助手"];
     item.category = isSystem ? 2 : (isGroup ? 1 : 0);
     item.nativeIndexPath = [NSIndexPath indexPathForRow:(NSInteger)index inSection:0];
+    item.nativeModel = model;
     return item;
 }
 
@@ -526,6 +527,62 @@ static void DKMsgSkinOpenItem(UIViewController *vc, DKMessageSkinItem *item) {
     [table deselectRowAtIndexPath:indexPath animated:NO];
 }
 
+static NSString *gDKMsgSkinLastLongPress;
+static void DKMsgSkinTriggerNativeLongPress(UIViewController *vc, DKMessageSkinItem *item, CGPoint pointInWindow) {
+    if (!vc || !item) return;
+    DKMessageSkinState *state = objc_getAssociatedObject(vc, &kDKMsgSkinStateKey);
+    UITableView *table = state.table ?: DKMsgSkinFindTable(vc);
+    NSIndexPath *indexPath = item.nativeIndexPath;
+    SEL sel = NSSelectorFromString(@"cellLongPressPopupGestureDidTrigeredWithIndexPath:cell:point:chat:");
+    id delegate = nil;
+    @try { delegate = [vc valueForKey:@"delegate"]; } @catch (NSException *exception) {}
+    if (!delegate || ![delegate respondsToSelector:sel]) {
+        for (UIViewController *parent = vc.parentViewController; parent; parent = parent.parentViewController) {
+            if ([parent respondsToSelector:sel]) { delegate = parent; break; }
+        }
+    }
+    UITableViewCell *cell = nil;
+    if (table && indexPath) {
+        @try { cell = [table cellForRowAtIndexPath:indexPath]; } @catch (NSException *exception) {}
+    }
+    CGPoint point = pointInWindow;
+    if (cell && cell.window) {
+        point = [cell convertPoint:pointInWindow fromView:cell.window];
+    }
+    BOOL invoked = NO;
+    if (delegate && [delegate respondsToSelector:sel]) {
+        NSMethodSignature *sig = [delegate methodSignatureForSelector:sel];
+        if (sig) {
+            NSInvocation *inv = [NSInvocation invocationWithMethodSignature:sig];
+            inv.target = delegate;
+            inv.selector = sel;
+            __unsafe_unretained NSIndexPath *argIndexPath = indexPath ?: [NSIndexPath indexPathForRow:0 inSection:0];
+            __unsafe_unretained id argCell = cell;
+            CGPoint argPoint = point;
+            __unsafe_unretained id argChat = item.nativeModel;
+            [inv setArgument:&argIndexPath atIndex:2];
+            [inv setArgument:&argCell atIndex:3];
+            [inv setArgument:&argPoint atIndex:4];
+            [inv setArgument:&argChat atIndex:5];
+            [inv invoke];
+            invoked = YES;
+        }
+    }
+    if (!invoked && cell && [vc respondsToSelector:NSSelectorFromString(@"__didLongPressTableViewCell:")]) {
+        @try {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Warc-performSelector-leaks"
+            [vc performSelector:NSSelectorFromString(@"__didLongPressTableViewCell:") withObject:cell];
+#pragma clang diagnostic pop
+            invoked = YES;
+        } @catch (NSException *exception) {}
+    }
+    gDKMsgSkinLastLongPress = [NSString stringWithFormat:@"%@ delegate=%@ 响应=%d cell=%@ 模型=%@ 已触发=%d",
+        item.title ?: @"-", delegate ? NSStringFromClass([delegate class]) : @"无",
+        delegate && [delegate respondsToSelector:sel] ? 1 : 0,
+        cell ? @"有" : @"无", item.nativeModel ? NSStringFromClass([item.nativeModel class]) : @"无", invoked ? 1 : 0];
+}
+
 #pragma mark - 套用 / 还原
 
 static void DKMsgSkinDetach(UIViewController *vc, DKMessageSkinState *state) {
@@ -596,6 +653,10 @@ static void DKMsgSkinSyncVC(UIViewController *vc) {
         state.skinView.onSelectItem = ^(DKMessageSkinItem *item) {
             __strong UIViewController *strongVC = weakVC;
             if (strongVC) DKMsgSkinOpenItem(strongVC, item);
+        };
+        state.skinView.onLongPressItem = ^(DKMessageSkinItem *item, CGPoint pointInWindow) {
+            __strong UIViewController *strongVC = weakVC;
+            if (strongVC) DKMsgSkinTriggerNativeLongPress(strongVC, item, pointInWindow);
         };
         [vc.view addSubview:state.skinView];
     }
@@ -700,6 +761,9 @@ NSString *DKMessageSkinStatus(void) {
                 (long)(item.category), item.isPinned, (long)item.unreadCount, item.avatarURL.length ? @"有" : @"无"];
             index++;
         }
+    }
+    if (gDKMsgSkinLastLongPress.length) {
+        [out appendFormat:@"  最近长按：%@\n", gDKMsgSkinLastLongPress];
     }
     return [out stringByAppendingString:@"\n"];
 }

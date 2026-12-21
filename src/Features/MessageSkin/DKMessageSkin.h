@@ -48,6 +48,8 @@ NSString *DKMessageSkinStatus(void);
 /// 0 好友 / 1 群聊 / 2 系统通知
 @property (nonatomic) NSInteger category;
 @property (nonatomic, strong) NSIndexPath *nativeIndexPath;
+/// 对应的原生会话模型（用于触发原生会话长按菜单）。
+@property (nonatomic, strong) id nativeModel;
 @end
 
 /// 分组卡片数据。
@@ -63,6 +65,8 @@ NSString *DKMessageSkinStatus(void);
 @interface DKMessageSkinView : UIView
 @property (nonatomic, copy) NSArray<DKMessageSkinSection *> *sections;
 @property (nonatomic, copy) void (^onSelectItem)(DKMessageSkinItem *item);
+/// 长按会话行（point 为窗口坐标），用于弹出原生长按菜单。
+@property (nonatomic, copy) void (^onLongPressItem)(DKMessageSkinItem *item, CGPoint pointInWindow);
 /// 0 全部 / 1 未读 / 2 置顶 / 3 群聊
 @property (nonatomic) NSInteger filterIndex;
 - (void)reloadWithSections:(NSArray<DKMessageSkinSection *> *)sections;

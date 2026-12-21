@@ -244,6 +244,7 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
 @property (nonatomic, strong) UIView *dotView;
 @property (nonatomic, strong) UIView *separator;
 @property (nonatomic, copy) void (^onTap)(void);
+@property (nonatomic, copy) void (^onLongPress)(CGPoint pointInWindow);
 @property (nonatomic, weak) DKMessageSkinItem *item;
 - (void)configureWithItem:(DKMessageSkinItem *)item;
 @end
@@ -300,12 +301,23 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
         [self addSubview:_separator];
 
         [self addTarget:self action:@selector(handleTap) forControlEvents:UIControlEventTouchUpInside];
+
+        UILongPressGestureRecognizer *longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
+        longPress.minimumPressDuration = 0.42;
+        longPress.allowableMovement = 14.0;
+        longPress.cancelsTouchesInView = YES;
+        [self addGestureRecognizer:longPress];
     }
     return self;
 }
 
 - (void)handleTap {
     if (self.onTap) self.onTap();
+}
+
+- (void)handleLongPress:(UILongPressGestureRecognizer *)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    if (self.onLongPress) self.onLongPress([recognizer locationInView:self.window]);
 }
 
 - (void)setHighlighted:(BOOL)highlighted {
@@ -418,12 +430,23 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
         [self addSubview:_chevronView];
 
         [self addTarget:self action:@selector(handleTap) forControlEvents:UIControlEventTouchUpInside];
+
+        UILongPressGestureRecognizer *longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
+        longPress.minimumPressDuration = 0.42;
+        longPress.allowableMovement = 14.0;
+        longPress.cancelsTouchesInView = YES;
+        [self addGestureRecognizer:longPress];
     }
     return self;
 }
 
 - (void)handleTap {
     if (self.onTap) self.onTap();
+}
+
+- (void)handleLongPress:(UILongPressGestureRecognizer *)recognizer {
+    if (recognizer.state != UIGestureRecognizerStateBegan) return;
+    if (self.onLongPress) self.onLongPress([recognizer locationInView:self.window]);
 }
 
 - (void)configureWithSection:(DKMessageSkinSection *)section expanded:(BOOL)expanded {
@@ -480,6 +503,7 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
 @property (nonatomic) BOOL expanded;
 @property (nonatomic, copy) void (^onToggle)(void);
 @property (nonatomic, copy) void (^onSelectItem)(DKMessageSkinItem *item);
+@property (nonatomic, copy) void (^onLongPressItem)(DKMessageSkinItem *item, CGPoint pointInWindow);
 - (void)configureWithSection:(DKMessageSkinSection *)section expanded:(BOOL)expanded;
 - (void)refreshAppearance;
 @end
@@ -545,6 +569,11 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
                 __strong typeof(weakSelf) strongSelf = weakSelf;
                 if (!strongSelf) return;
                 if (strongSelf.onSelectItem) strongSelf.onSelectItem(item);
+            };
+            row.onLongPress = ^(CGPoint pointInWindow) {
+                __strong typeof(weakSelf) strongSelf = weakSelf;
+                if (!strongSelf) return;
+                if (strongSelf.onLongPressItem) strongSelf.onLongPressItem(item, pointInWindow);
             };
             [self.rowsStack addArrangedSubview:row];
         }
@@ -705,6 +734,10 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
         card.onSelectItem = ^(DKMessageSkinItem *item) {
             __strong typeof(weakSelf) strongSelf = weakSelf;
             if (strongSelf.onSelectItem) strongSelf.onSelectItem(item);
+        };
+        card.onLongPressItem = ^(DKMessageSkinItem *item, CGPoint pointInWindow) {
+            __strong typeof(weakSelf) strongSelf = weakSelf;
+            if (strongSelf.onLongPressItem) strongSelf.onLongPressItem(item, pointInWindow);
         };
         [self.sectionsStack addArrangedSubview:card];
     }
