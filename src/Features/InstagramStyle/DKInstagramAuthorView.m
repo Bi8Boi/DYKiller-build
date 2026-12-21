@@ -40,7 +40,8 @@ static UIColor *DKInsCaptionTagColor(void) {
                            alpha:1.0];
 }
 
-static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *font, UIColor *baseColor, UIColor *tagColor, NSArray<NSValue *> *tagRanges) {
+static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *font, UIColor *baseColor, UIColor *tagColor,
+                                                       NSArray<NSValue *> *tagRanges, BOOL allowRegexFallback) {
     if (text.length == 0) return [[NSAttributedString alloc] initWithString:@"" attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
     NSMutableAttributedString *attr = [[NSMutableAttributedString alloc] initWithString:text attributes:@{ NSFontAttributeName: font, NSForegroundColorAttributeName: baseColor }];
     if (!tagColor) return attr;
@@ -55,7 +56,9 @@ static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *
         [attr addAttribute:NSForegroundColorAttributeName value:tagColor range:NSMakeRange(r.location, len)];
         usedRanges = YES;
     }
-    if (usedRanges) return attr;
+    // 已经有权威范围（作品 textExtra / 话题列表 / 原生富文本）时绝不再退回正则：
+    // 折叠换行后标签被截掉时也不能把剩余正文当成标签染色。
+    if (usedRanges || !allowRegexFallback) return attr;
     NSError *err = nil;
     NSRegularExpression *re = [NSRegularExpression regularExpressionWithPattern:@"[#@][^\\s#@，。！？；：、,.!?;:…]+" options:0 error:&err];
     if (re) {
@@ -358,6 +361,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
     UIButton *_captionButton;
     UILabel *_captionLabel;
     UILabel *_captionDotsLabel;
+    UIColor *_captionBaseColor;
 
     NSString *_awemeID;
     NSString *_authorUID;
@@ -491,6 +495,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
         _captionLabel.numberOfLines = 1;
         _captionLabel.lineBreakMode = NSLineBreakByWordWrapping;
         _captionLabel.userInteractionEnabled = NO;
+        _captionBaseColor = _captionLabel.textColor;
         DKInsApplyTextShadow(_captionLabel.layer, 0.38f);
         [_captionButton addSubview:_captionLabel];
 
@@ -543,6 +548,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
     _musicLabel.textColor = musicHDR;
     _musicNoteLayer.fillColor = whiteHDR.CGColor;
     _captionLabel.textColor = captionHDR;
+    _captionBaseColor = captionHDR;
     _captionDotsLabel.textColor = dotsHDR;
     [self dk_applyCaptionAttributedText];
     [_followButton setTitleColor:whiteHDR forState:UIControlStateNormal];
@@ -906,15 +912,20 @@ static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString
 }
 
 - (void)dk_applyCaptionAttributedText {
-    UIColor *base = _captionLabel.textColor ?: [UIColor colorWithWhite:1.0 alpha:0.95];
+    // 正文底色单独建档：不能依赖 _captionLabel.textColor（attributedText 生效后它未必等于正文色，
+    // 文案以 #话题 开头时一旦取到标签色，整条文案会跟着一起变蓝）。
+    UIColor *base = _captionBaseColor ?: [UIColor colorWithWhite:1.0 alpha:0.95];
     UIColor *tag = DKInsCaptionTagColor();
+    BOOL hasAuthoritativeRanges = (self.captionTagRanges.count > 0);
     if (_expanded) {
-        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionText, _captionLabel.font, base, tag, self.captionTagRanges);
+        _captionLabel.attributedText = DKInsCaptionAttributedString(_captionText, _captionLabel.font, base, tag,
+                                                                    self.captionTagRanges, !hasAuthoritativeRanges);
     } else {
         NSString *displayed = _captionLabel.text ?: @"";
         NSArray<NSValue *> *ranges = self.captionTagRanges;
         if (_captionHadNewline) ranges = DKInsAdaptTagRangesToText(_captionText, displayed, ranges);
-        _captionLabel.attributedText = DKInsCaptionAttributedString(displayed, _captionLabel.font, base, tag, ranges);
+        _captionLabel.attributedText = DKInsCaptionAttributedString(displayed, _captionLabel.font, base, tag, ranges,
+                                                                    !hasAuthoritativeRanges);
     }
 }
 
@@ -1142,9 +1153,10 @@ static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString
     if (character >= visibleText.length) return NO;
 
     // 有作品 textExtra 真实范围时只按真实标签判定：范围外的整段文案不再被正则当成标签可点。
+    BOOL hadAuthoritativeRanges = (self.captionTagRanges.count > 0);
     NSArray<NSValue *> *tagRanges = self.captionTagRanges;
     if (!_expanded && _captionHadNewline) tagRanges = DKInsAdaptTagRangesToText(_captionText, visibleText, tagRanges);
-    if (tagRanges.count) {
+    if (hadAuthoritativeRanges) {
         for (NSValue *value in tagRanges) {
             NSRange r = value.rangeValue;
             if (r.location == NSNotFound || r.length == 0 || r.location >= visibleText.length) continue;

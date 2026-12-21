@@ -904,11 +904,23 @@ static void DKInsHomeToggleFollowForPost(DKInsHomePostItem *post) {
             NSFontAttributeName: [UIFont systemFontOfSize:13.8 weight:UIFontWeightRegular],
             NSForegroundColorAttributeName: ink,
         }];
-        NSArray<NSTextCheckingResult *> *matches = [DKInsHomeTagRegex() matchesInString:post.caption
-                                                                                options:0
-                                                                                  range:NSMakeRange(0, post.caption.length)];
-        for (NSTextCheckingResult *m in matches) {
-            [bodyAtt addAttribute:NSForegroundColorAttributeName value:tagBlue range:m.range];
+        // 优先用作品 textExtra / 话题列表给的真实标签范围；只有完全拿不到范围时才退回正则，
+        // 正则会把「#话题」后紧跟的正文一起染色。
+        NSArray<NSValue *> *tagRanges = DKInsCaptionTagRangesForAwemeModel(post.rawModel, post.caption);
+        BOOL usedRanges = NO;
+        for (NSValue *value in tagRanges) {
+            NSRange r = value.rangeValue;
+            if (r.location == NSNotFound || r.length == 0 || NSMaxRange(r) > post.caption.length) continue;
+            [bodyAtt addAttribute:NSForegroundColorAttributeName value:tagBlue range:r];
+            usedRanges = YES;
+        }
+        if (!usedRanges && tagRanges.count == 0) {
+            NSArray<NSTextCheckingResult *> *matches = [DKInsHomeTagRegex() matchesInString:post.caption
+                                                                                    options:0
+                                                                                      range:NSMakeRange(0, post.caption.length)];
+            for (NSTextCheckingResult *m in matches) {
+                [bodyAtt addAttribute:NSForegroundColorAttributeName value:tagBlue range:m.range];
+            }
         }
         [att appendAttributedString:bodyAtt];
         _captionLabel.attributedText = att;

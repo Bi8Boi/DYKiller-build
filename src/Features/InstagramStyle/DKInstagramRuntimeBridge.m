@@ -24,6 +24,7 @@
 #import "DKUtils.h"
 #import "DouyinHeaders.h"
 
+#import <CoreText/CoreText.h>
 #import <QuartzCore/QuartzCore.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -113,6 +114,12 @@ static long long DKInsSafeLongLong(id object, NSString *key, BOOL *foundOut) {
 }
 
 static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *caption);
+static NSArray<NSValue *> *DKInsCaptionTagRangesFromNativeLabel(UIViewController *vc, NSString *caption);
+static BOOL DKInsCaptionTagRangeIsPlausible(NSString *caption, NSRange r);
+static NSString *DKInsCaptionTagRangesSummary(NSString *source, NSString *caption, NSArray<NSValue *> *ranges);
+NSString *DKInsCaptionTagDiagnostics(void);
+NSArray<NSValue *> *DKInsCaptionTagRangesForAwemeModel(id model, NSString *caption);
+static NSString *gInsCaptionTagDiag;
 
 static UIWindow *DKInsActiveKeyWindow(void) {
     for (UIScene *scene in UIApplication.sharedApplication.connectedScenes) {
@@ -2536,7 +2543,15 @@ DKInsAuthorSnapshot *DKInsReadAuthorSnapshotFast(UIViewController *interactionVC
     snap.captionText = desc ?: @"";
     // 文案标签范围：取作品 textExtra 的真实范围（偏移对不上时按实体名称在文案里定位），
     // 避免正则把「#/@ 之后直到空白」的整段普通文案误当成标签一起染蓝。
-    snap.captionTagRanges = DKInsCaptionTagRangesForModel(model, snap.captionText);
+    NSArray<NSValue *> *tagRanges = DKInsCaptionTagRangesForModel(model, snap.captionText);
+    NSString *tagSource = @"textExtra/challengeList";
+    if (tagRanges.count == 0) {
+        NSArray<NSValue *> *nativeRanges = DKInsCaptionTagRangesFromNativeLabel(interactionVC, snap.captionText);
+        if (nativeRanges.count) { tagRanges = nativeRanges; tagSource = @"原生富文本"; }
+    }
+    if (tagRanges.count == 0) tagSource = @"无(渲染端才用正则)";
+    snap.captionTagRanges = tagRanges ?: @[];
+    gInsCaptionTagDiag = DKInsCaptionTagRangesSummary(tagSource, snap.captionText, snap.captionTagRanges);
 
     // 真实发布日期（如「11月27日」或跨年「2025年11月27日」，与 Instagram 图四完全一致）
     BOOL ctFound = NO;
@@ -2641,11 +2656,27 @@ static long long DKInsCaptionIntegerField(id object, NSArray<NSString *> *keys, 
 // 文案里真正的 #话题 / @提及 范围：优先用作品 textExtra 的 start/end；
 // 偏移越界或与文案对不上（descriptionString 与 desc 不同、start 指到 # 后一位等）时，
 // 用实体的 hashtagName / 昵称在文案里直接定位。单个标签异常过长（整句被当成标签）时忽略。
+// 校验候选范围是不是真正的标签：必须以 #/@ 开头、不含空白/句读标点，
+// 不能横跨正文（textExtra 的 end 在部分版本指向文案末尾，会把整条文案吞进去）。
+static BOOL DKInsCaptionTagRangeIsPlausible(NSString *caption, NSRange r) {
+    if (r.location == NSNotFound || r.length == 0 || r.length > 40) return NO;
+    if (NSMaxRange(r) > caption.length) return NO;
+    unichar first = [caption characterAtIndex:r.location];
+    if (first != '#' && first != '@' && first != 0xFF03 && first != 0xFF20) return NO;
+    NSString *token = [caption substringWithRange:r];
+    NSCharacterSet *blank = NSCharacterSet.whitespaceAndNewlineCharacterSet;
+    if ([token rangeOfCharacterFromSet:blank].location != NSNotFound) return NO;
+    // 句读标点不可能出现在话题/昵称里（ASCII 的 . _ - 允许，昵称里常见），出现即说明范围吞了正文。
+    NSCharacterSet *punct = [NSCharacterSet characterSetWithCharactersInString:@"，。！？；：、…,;!?()（）【】[]《》\"“”"];
+    if ([token rangeOfCharacterFromSet:punct].location != NSNotFound) return NO;
+    return YES;
+}
+
 static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *caption) {
     NSMutableArray<NSValue *> *result = [NSMutableArray array];
     if (!caption.length) return result;
     id extras = DKInsSafeValue(model, @"textExtra") ?: DKInsSafeValue(model, @"textExtras");
-    if (![extras isKindOfClass:NSArray.class]) return result;
+    if (![extras isKindOfClass:NSArray.class]) extras = nil;
     NSUInteger captionLength = caption.length;
     for (id extra in (NSArray *)extras) {
         NSRange resolved = NSMakeRange(NSNotFound, 0);
@@ -2682,8 +2713,7 @@ static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *cap
             }
         }
         if (resolved.location == NSNotFound || resolved.length == 0) continue;
-        if (resolved.length > 40) continue;
-        if (NSMaxRange(resolved) > captionLength) continue;
+        if (!DKInsCaptionTagRangeIsPlausible(caption, resolved)) continue;
         [result addObject:[NSValue valueWithRange:resolved]];
     }
     // textExtra 不可用（或偏移全部对不上）时，退回用作品的 challengeList 话题名在文案里定位「#话题名」。
@@ -2696,7 +2726,7 @@ static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *cap
                 if (!name.length) continue;
                 for (NSString *prefix in @[ @"#", @"＃" ]) {
                     NSRange found = [caption rangeOfString:[prefix stringByAppendingString:name] options:0];
-                    if (found.location != NSNotFound && found.length > 0 && found.length <= 40) {
+                    if (found.location != NSNotFound && DKInsCaptionTagRangeIsPlausible(caption, found)) {
                         [result addObject:[NSValue valueWithRange:found]];
                         break;
                     }
@@ -2705,6 +2735,125 @@ static NSArray<NSValue *> *DKInsCaptionTagRangesForModel(id model, NSString *cap
         }
     }
     return result;
+}
+
+static BOOL DKInsCaptionColorRGBA(UIColor *color, CGFloat out[4]) {
+    if (![color isKindOfClass:UIColor.class]) return NO;
+    if ([color getRed:&out[0] green:&out[1] blue:&out[2] alpha:&out[3]]) return YES;
+    CGFloat white = 0.0;
+    if ([color getWhite:&white alpha:&out[3]]) {
+        out[0] = white; out[1] = white; out[2] = white;
+        return YES;
+    }
+    return NO;
+}
+
+// 收集交互页视图树里所有原生文案标签（多个 cell 同时存在，按文案内容挑一个）。
+static void DKInsCollectDescriptionLabels(UIView *root, NSUInteger depth, NSMutableArray *out) {
+    if (!root || out.count >= 6) return;
+    if ([NSStringFromClass(root.class) isEqualToString:@"AWEPlayInteractionDescriptionLabel"]) {
+        [out addObject:root];
+    }
+    if (depth == 0) return;
+    for (UIView *sub in root.subviews) DKInsCollectDescriptionLabels(sub, depth - 1, out);
+}
+
+// 把原生富文本区间换算到我们自己的文案上：先按公共前缀对齐，对不上再按片段查找。
+static NSRange DKInsMapRangeFromNativeText(NSString *nativeText, NSString *caption, NSRange r) {
+    if (r.location == NSNotFound || r.length == 0 || NSMaxRange(r) > nativeText.length) return NSMakeRange(NSNotFound, 0);
+    if ([nativeText isEqualToString:caption]) return r;
+    NSUInteger limit = MIN(nativeText.length, caption.length);
+    NSUInteger common = 0;
+    while (common < limit && [nativeText characterAtIndex:common] == [caption characterAtIndex:common]) common++;
+    if (NSMaxRange(r) <= common) return r;
+    NSString *token = [nativeText substringWithRange:r];
+    if (!token.length) return NSMakeRange(NSNotFound, 0);
+    return [caption rangeOfString:token options:0];
+}
+
+// 抖音原生 AWEPlayInteractionDescriptionLabel 的富文本已按 textExtra 把真正的 #话题 / @提及
+// 单独染成链接色。把与正文不同色的色段还原成字符范围，作为 textExtra / challengeList 都拿不到时
+// 的权威兜底（比正则可靠：正则会把「#话题」后紧跟的正文一起染色）。
+static NSArray<NSValue *> *DKInsCaptionTagRangesFromNativeLabel(UIViewController *vc, NSString *caption) {
+    if (!caption.length || !vc || !vc.isViewLoaded) return nil;
+    NSMutableArray *labels = [NSMutableArray array];
+    DKInsCollectDescriptionLabels(vc.viewIfLoaded, 10, labels);
+    if (labels.count == 0) return nil;
+
+    NSAttributedString *bestAttr = nil;
+    NSUInteger bestScore = 0;
+    for (UIView *label in labels) {
+        if (![label respondsToSelector:@selector(attributedText)]) continue;
+        NSAttributedString *attr = [(id)label attributedText];
+        if (![attr isKindOfClass:NSAttributedString.class] || attr.length == 0) continue;
+        NSString *text = attr.string;
+        NSUInteger score = 0;
+        if ([text isEqualToString:caption]) {
+            score = caption.length + 1000;
+        } else {
+            NSUInteger limit = MIN(text.length, caption.length);
+            while (score < limit && [text characterAtIndex:score] == [caption characterAtIndex:score]) score++;
+        }
+        if (score > bestScore) { bestScore = score; bestAttr = attr; }
+    }
+    if (!bestAttr || bestScore < 2) return nil;
+
+    NSMutableArray<NSString *> *runs = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSNumber *> *colorWeights = [NSMutableDictionary dictionary];
+    NSString *ctColorKey = (__bridge NSString *)kCTForegroundColorAttributeName;
+    [bestAttr enumerateAttributesInRange:NSMakeRange(0, bestAttr.length) options:0
+                             usingBlock:^(NSDictionary<NSAttributedStringKey, id> *attrs, NSRange range, __unused BOOL *stop) {
+        id nsCol = attrs[NSForegroundColorAttributeName];
+        UIColor *color = [nsCol isKindOfClass:UIColor.class] ? (UIColor *)nsCol : nil;
+        if (!color) {
+            id ctCol = attrs[ctColorKey];
+            if (ctCol && CFGetTypeID((__bridge CFTypeRef)ctCol) == CGColorGetTypeID()) {
+                color = [UIColor colorWithCGColor:(__bridge CGColorRef)ctCol];
+            }
+        }
+        CGFloat c[4] = {0, 0, 0, 1};
+        if (!DKInsCaptionColorRGBA(color, c)) return;
+        NSString *key = [NSString stringWithFormat:@"%.3f/%.3f/%.3f", c[0], c[1], c[2]];
+        colorWeights[key] = @(colorWeights[key].integerValue + (NSInteger)range.length);
+        [runs addObject:[NSString stringWithFormat:@"%@|%@", NSStringFromRange(range), key]];
+    }];
+    if (runs.count == 0 || colorWeights.count < 2) return nil;
+
+    // 占比最多的颜色当正文底色，其余色段视为标签。
+    NSString *baseKey = nil;
+    NSInteger bestWeight = -1;
+    for (NSString *key in colorWeights) {
+        NSInteger weight = colorWeights[key].integerValue;
+        if (weight > bestWeight) { bestWeight = weight; baseKey = key; }
+    }
+    if (!baseKey) return nil;
+
+    NSMutableArray<NSValue *> *out = [NSMutableArray array];
+    for (NSString *run in runs) {
+        NSRange sep = [run rangeOfString:@"|" options:NSBackwardsSearch];
+        if (sep.location == NSNotFound) continue;
+        if ([[run substringFromIndex:NSMaxRange(sep)] isEqualToString:baseKey]) continue;
+        NSRange nr = NSRangeFromString([run substringToIndex:sep.location]);
+        NSRange mapped = DKInsMapRangeFromNativeText(bestAttr.string, caption, nr);
+        if (mapped.location == NSNotFound || mapped.length == 0) continue;
+        if (!DKInsCaptionTagRangeIsPlausible(caption, mapped)) continue;
+        NSValue *boxed = [NSValue valueWithRange:mapped];
+        if (![out containsObject:boxed]) [out addObject:boxed];
+    }
+    return out.count ? out : nil;
+}
+
+static NSString *DKInsCaptionTagRangesSummary(NSString *source, NSString *caption, NSArray<NSValue *> *ranges) {
+    NSMutableArray<NSString *> *parts = [NSMutableArray array];
+    for (NSValue *value in ranges) {
+        NSRange r = value.rangeValue;
+        if (r.location == NSNotFound || NSMaxRange(r) > caption.length) continue;
+        [parts addObject:[NSString stringWithFormat:@"%lu+%lu:%@", (unsigned long)r.location, (unsigned long)r.length,
+                          [caption substringWithRange:r]]];
+    }
+    return [NSString stringWithFormat:@"文案标签源=%@ 范围=%lu [%@] 文案长=%lu 开头=%@",
+            source, (unsigned long)ranges.count, [parts componentsJoinedByString:@", "],
+            (unsigned long)caption.length, caption.length > 12 ? [caption substringToIndex:12] : caption];
 }
 
 static BOOL DKInsCaptionEntityMatches(id entity, NSString *tag, BOOL hashtag, NSRange range) {
@@ -4105,7 +4254,7 @@ BOOL DKInsTriggerFollowToggle(UIViewController *interactionVC, BOOL currentlyFol
 NSString *DKInsBridgeDiagnostics(void) {
     return [NSString stringWithFormat:
         @"路由命中：发布=%lu Home=%lu(%@) Reels=%lu 好友=%lu Direct=%lu Search=%lu Profile=%lu · "
-        @"交互命中：转发=%lu(%@) 关注=%lu(%@) 主页=%lu 音乐=%lu(%@) 更多面板=[%@]\n%@\n%@\n%@\n%@\n%@\n",
+        @"交互命中：转发=%lu(%@) 关注=%lu(%@) 主页=%lu 音乐=%lu(%@) 更多面板=[%@]\n%@\n%@\n%@\n%@\n%@\n%@\n",
         (unsigned long)gInsHitPublish, (unsigned long)gInsHitHome, gInsLastHomeSource,
         (unsigned long)gInsHitReels,
         (unsigned long)gInsHitFriends, (unsigned long)gInsHitDirect, (unsigned long)gInsHitSearch,
@@ -4118,5 +4267,14 @@ NSString *DKInsBridgeDiagnostics(void) {
         DKInstagramPlayerControlsStatus(),
         DKProfileSwipeWorksStatus(),
         DKInstagramMoreRowHitDiagnostics(),
-        DKInstagramRightRailAlignDiagnostics()];
+        DKInstagramRightRailAlignDiagnostics(),
+        DKInsCaptionTagDiagnostics()];
+}
+
+NSArray<NSValue *> *DKInsCaptionTagRangesForAwemeModel(id model, NSString *caption) {
+    return DKInsCaptionTagRangesForModel(model, caption) ?: @[];
+}
+
+NSString *DKInsCaptionTagDiagnostics(void) {
+    return gInsCaptionTagDiag.length ? gInsCaptionTagDiag : @"(还没有渲染过文案)";
 }

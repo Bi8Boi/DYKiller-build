@@ -95,6 +95,8 @@ BOOL DKInsTriggerRepostAction(UIViewController *interactionVC);
 @property (nonatomic, copy) NSString *publishDateText;
 @end
 
+/// 作品文案里真实 #话题 / @提及 的 UTF-16 范围（textExtra → 话题列表；都拿不到时返回空数组）。
+NSArray<NSValue *> *DKInsCaptionTagRangesForAwemeModel(id model, NSString *caption);
 DKInsAuthorSnapshot *DKInsReadAuthorSnapshot(UIViewController *interactionVC);
 DKInsAuthorSnapshot *DKInsReadAuthorSnapshotFast(UIViewController *interactionVC, BOOL includeMusicAndViewTree);
 

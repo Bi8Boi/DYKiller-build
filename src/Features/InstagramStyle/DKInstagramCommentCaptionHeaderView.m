@@ -294,7 +294,9 @@ static const CGFloat kDKCapTextLeft = kDKCapPadLeft + kDKCapAvatarSide + kDKCapA
             usedRanges = YES;
         }
     }
-    if (!usedRanges && regex) {
+    // 有权威范围（作品 textExtra / 话题列表 / 原生富文本）时即使范围全部失效也不退回正则，
+    // 否则「#话题 后紧跟正文」会把整段文案染成标签色。
+    if (!usedRanges && ranges.count == 0 && regex) {
         NSArray<NSTextCheckingResult *> *matches = [regex matchesInString:_captionText options:0 range:NSMakeRange(0, _captionText.length)];
         for (NSTextCheckingResult *m in matches) {
             // 没有 textExtra 时才用正则：过长的「标签」（多半是整句普通文案）不上色。
