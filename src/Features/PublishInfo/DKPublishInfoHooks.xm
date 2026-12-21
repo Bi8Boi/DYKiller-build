@@ -174,29 +174,52 @@ static NSString *DKPublishLocationText(AWEAwemeModel *model) {
                                ^(NSString *geonameId) { DKPublishInfoRefreshGeoname(geonameId); DKProfilePublishInfoRefresh(); });
 }
 
+// 地区全名（省 市 / 国家 地名）取最后一段作为城市名；取不到时退回属地文字。
+static NSString *DKPublishInsCityText(NSString *region, NSString *ip) {
+    NSArray<NSString *> *parts = [region componentsSeparatedByString:@" "];
+    for (NSInteger i = (NSInteger)parts.count - 1; i >= 0; i--) {
+        NSString *piece = [parts[i] stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (piece.length) return piece;
+    }
+    return ip;
+}
+
+// 属地文字取不到时，用地区全名的第一段（省 / 国家）兜底。
+static NSString *DKPublishInsIPText(AWEAwemeModel *model, NSString *region) {
+    NSString *ip = DKNativeAttribution(model);
+    if (ip.length) return ip;
+    for (NSString *piece in [region componentsSeparatedByString:@" "]) {
+        NSString *clean = [piece stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (clean.length) return clean;
+    }
+    return nil;
+}
+
 NSAttributedString *DKPublishInfoInsText(AWEAwemeModel *model, BOOL expanded,
                                       UIFont *font, UIColor *color, CGFloat displayScale) {
     if (!model || !DKInstagramAuthorOverlayActive() || !DKPublishInfoWanted()) return nil;
     NSInteger position = DKPrefInteger(DKKeyPublishInsPosition);
     if (position != 2 && (position == 1) != expanded) return nil;
 
-    NSString *time = DKPrefBool(DKKeyPublishTimeEnabled) ? DKPublishTimeText(DKCreateSeconds(model)) : nil;
-    NSString *location = DKPrefBool(DKKeyPublishLocationEnabled) ? DKPublishLocationText(model) : nil;
-    if (!time.length && !location.length) return nil;
+    BOOL timeOn = DKPrefBool(DKKeyPublishTimeEnabled);
+    BOOL locationOn = DKPrefBool(DKKeyPublishLocationEnabled);
+    NSString *region = locationOn ? DKPublishLocationText(model) : nil;
+    NSString *ip = locationOn ? DKPublishInsIPText(model, region) : nil;
+    NSString *city = locationOn ? DKPublishInsCityText(region, ip) : nil;
+    DKPublishInsStyle *style = [DKPublishInsStyle currentStyle];
+    NSString *weather = nil;
+    if (locationOn && city.length && [style.format containsString:@"{weather}"]) {
+        weather = DKPublishWeatherText(city, ^{ DKPublishInfoRefresh(); });
+    }
 
-    DKPublishInfoState *colors = objc_getAssociatedObject(model, &kDKInsPublishColorsKey);
-    if (!colors) {
-        colors = [DKPublishInfoState new];
-        objc_setAssociatedObject(model, &kDKInsPublishColorsKey, colors, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    DKPublishInsPaletteCache *cache = objc_getAssociatedObject(model, &kDKInsPublishColorsKey);
+    if (!cache) {
+        cache = [DKPublishInsPaletteCache new];
+        objc_setAssociatedObject(model, &kDKInsPublishColorsKey, cache, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
-    CGFloat scale = MAX(1.0, displayScale);
-    NSMutableAttributedString *line = [NSMutableAttributedString new];
-    if (time.length) DKAppendPart(line, time, DKPartColors(colors, NO), font, color, scale);
-    if (location.length) {
-        if (line.length) DKAppendPart(line, @"\n", nil, font, color, scale);
-        DKAppendPart(line, location, DKPartColors(colors, YES), font, color, scale);
-    }
-    return line;
+    NSAttributedString *line = DKPublishInsRenderText(style.format, style, DKCreateSeconds(model), ip, city, region, weather,
+                                                      timeOn, locationOn, font, color, displayScale, cache);
+    return line.length ? line : nil;
 }
 
 // 本功能要写的一行；两项都没有本功能的内容时返回 nil，保持原生。

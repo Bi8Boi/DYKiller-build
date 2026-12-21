@@ -259,6 +259,19 @@ static NSString *const DKKeyProfilePublishLocation = @"DYKillerProfileShowPublis
 // 播放页文案下方一行：具体发布时间（作品创建时间，按设备时区）与发布地区（作品城市代码与国家地区码，不含作者自选地点）。
 static NSString *const DKKeyPublishTimeEnabled = @"DYKillerShowPublishTime";
 static NSString *const DKKeyPublishInsPosition = @"DYKillerPublishInsPosition";
+// Ins 播放页「时间与属地」自定义格式（字符串，空为默认 yyyy-MM-dd HH:mm:ss · {region}）。
+static NSString *const DKKeyPublishInsFormat = @"DYKillerPublishInsFormat";
+// Ins 播放页时间与属地文字颜色：0 默认（沿用「文字颜色」页设置）/ 1 纯色 / 2 双色渐变 / 3 分项配色。
+static NSString *const DKKeyPublishInsColorMode = @"DYKillerPublishInsColorMode";
+static NSString *const DKKeyPublishInsColor1 = @"DYKillerPublishInsColor1";
+static NSString *const DKKeyPublishInsColor2 = @"DYKillerPublishInsColor2";
+// 分项配色：前缀 + 部件名（year / month / day / time / rel / ip / city / region / weather）。
+static NSString *const DKKeyPublishInsPartColorPrefix = @"DYKillerPublishInsColor_";
+// Ins 播放页时间与属地的位置、缩放与透明度（「播放页实时调节」写入；位置与缩放登记在 DKAdjustRange）。
+static NSString *const DKKeyPublishInsOffsetX = @"DYKillerPublishInsOffsetX";
+static NSString *const DKKeyPublishInsOffsetY = @"DYKillerPublishInsOffsetY";
+static NSString *const DKKeyPublishInsScale = @"DYKillerPublishInsScale";
+static NSString *const DKKeyPublishInsOpacity = @"DYKillerPublishInsOpacity";
 static NSString *const DKKeyPublishLocationEnabled = @"DYKillerShowPublishLocation";
 // 国外地名解析用的 GeoNames 用户名；空串为未填写。两个网页入口只作行标识，不存值。
 static NSString *const DKKeyGeoNamesUsername = @"DYKillerGeoNamesUsername";

@@ -985,8 +985,9 @@ static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString
     if (w <= 1.0) return;
 
     // 第一行：
-    //  - 显示头像：[34pt 圆形头像] + 9pt + [作者名] + [发布信息] + 8pt + [关注按钮]
-    //  - 隐藏头像：[作者名紧贴 x=0 与下方文案左齐] + [发布信息] + 8pt + [关注按钮]，同步收紧行高与行距
+    //  - 显示头像：[34pt 圆形头像] + 9pt + [作者名] + 8pt + [关注按钮] + 8pt + [发布信息（时间与属地）]
+    //  - 隐藏头像：[作者名紧贴 x=0 与下方文案左齐] + [关注按钮] + [发布信息]，同步收紧行高与行距
+    //  - 没有关注按钮（本人作品或关闭关注按钮）时，发布信息紧跟作者名，不留下空位。
     CGFloat firstRowH = [self firstRowHeight];
     CGFloat rowGap = _showAvatar ? kDKInsRowGap : 5.0;
     _avatarButton.hidden = !_showAvatar;
@@ -1003,28 +1004,41 @@ static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString
         CGSize fSize = [_followButton sizeThatFits:CGSizeMake(120.0, followH)];
         followW = MAX(52.0, ceil(fSize.width));
     }
+    BOOL showFollow = !_followButton.isHidden && followW > 0.0;
+    CGFloat spacing = 8.0;
     CGFloat nameX = _showAvatar ? (kDKInsAvatarSize + 9.0) : 0.0;
-    CGFloat availNameW = MAX(40.0, w - nameX - (followW > 0.0 ? (followW + 10.0) : 0.0));
+    CGFloat desiredInfoW = self.publishInfoText.length
+        ? ceil([_publishInfoLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, firstRowH)].width) : 0.0;
     CGFloat infoW = 0.0;
-    if (self.publishInfoText.length && availNameW >= 92.0) {
-        CGFloat desiredW = ceil([_publishInfoLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, firstRowH)].width);
-        infoW = MIN(desiredW, availNameW - 52.0);
-        availNameW -= infoW + 8.0;
+    if (desiredInfoW > 0.0) {
+        CGFloat reserved = showFollow ? (followW + spacing) : 0.0;
+        CGFloat maxInfoW = w - nameX - reserved - 52.0 - spacing;
+        if (maxInfoW >= 24.0) infoW = MIN(desiredInfoW, maxInfoW);
     }
+    CGFloat availNameW = MAX(40.0, w - nameX - (showFollow ? (followW + spacing) : 0.0)
+                                   - (infoW > 0.0 ? (infoW + spacing) : 0.0));
     CGFloat nameH = _showAvatar ? 24.0 : MAX(20.0, ceil(_nameLabel.font.lineHeight) + 2.0);
     CGSize nameSize = [_nameLabel sizeThatFits:CGSizeMake(availNameW, nameH)];
     CGFloat nameW = MIN(availNameW, ceil(nameSize.width));
     _nameButton.frame = CGRectMake(nameX, (firstRowH - nameH) * 0.5, nameW, nameH);
     _nameLabel.frame = _nameButton.bounds;
-    _publishInfoLabel.hidden = infoW <= 0.0;
-    CGFloat infoH = _showAvatar ? 30.0 : MIN(firstRowH, 24.0);
-    _publishInfoLabel.frame = CGRectMake(CGRectGetMaxX(_nameButton.frame) + 8.0,
-                                         CGRectGetMidY(_nameButton.frame) - infoH * 0.5, infoW, infoH);
 
-    if (!_followButton.isHidden) {
-        _followButton.frame = CGRectMake(CGRectGetMaxX(_nameButton.frame) + (infoW > 0.0 ? infoW + 8.0 : 0.0) + 8.0,
-                                         (firstRowH - followH) * 0.5,
-                                         followW, followH);
+    CGFloat cursorX = CGRectGetMaxX(_nameButton.frame) + spacing;
+    if (showFollow) {
+        _followButton.frame = CGRectMake(cursorX, (firstRowH - followH) * 0.5, followW, followH);
+        cursorX = CGRectGetMaxX(_followButton.frame) + spacing;
+    }
+    if (infoW > 0.0) {
+        CGFloat infoH = _showAvatar ? 30.0 : MIN(firstRowH, 24.0);
+        // 有 transform 时直接改 frame 结果不可靠：先恢复默认再按新 frame 写入并重新应用位置 / 缩放 / 透明度。
+        DKPublishInsClearLabelAppearance(_publishInfoLabel);
+        _publishInfoLabel.hidden = NO;
+        _publishInfoLabel.frame = CGRectMake(cursorX, CGRectGetMidY(_nameButton.frame) - infoH * 0.5, infoW, infoH);
+        DKPublishInsApplyLabelAppearance(_publishInfoLabel);
+    } else {
+        _publishInfoLabel.hidden = YES;
+        _publishInfoLabel.frame = CGRectZero;
+        DKPublishInsClearLabelAppearance(_publishInfoLabel);
     }
 
     CGFloat y = firstRowH;

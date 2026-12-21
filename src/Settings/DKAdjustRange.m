@@ -58,6 +58,10 @@ static void DKAdjustLoad(NSArray<NSString *> **outKeys, NSDictionary<NSString *,
         DKAdjustAdd(list, map, DKKeyInsRailOffsetX, DKAdjustKindOffset, -60, 60, 0);
         DKAdjustAdd(list, map, DKKeyInsAuthorOffsetY, DKAdjustKindOffset, -100, 100, 0);
         DKAdjustAdd(list, map, DKKeyInsAuthorOffsetX, DKAdjustKindOffset, -60, 60, 0);
+        // Ins 播放页「时间与属地」位置与缩放（透明度用 0–100 百分比，不在此表）
+        DKAdjustAdd(list, map, DKKeyPublishInsOffsetX, DKAdjustKindOffset, -60, 60, 0);
+        DKAdjustAdd(list, map, DKKeyPublishInsOffsetY, DKAdjustKindOffset, -100, 100, 0);
+        DKAdjustAdd(list, map, DKKeyPublishInsScale, DKAdjustKindScale, 25, 100, 100);
         // 顶栏液态玻璃
         DKAdjustAdd(list, map, DKKeyTopBarGlassHeight, DKAdjustKindScale, 70, 100, 100);
         DKAdjustAdd(list, map, DKKeyTopBarGlassLength, DKAdjustKindScale, 50, 100, 100);

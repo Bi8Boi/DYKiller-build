@@ -990,6 +990,7 @@ NSArray<NSString *> *DKSettingsLayoutRequiresAny(NSString *key) {
             DKKeyGlassTabBarCollapse: @[ DKKeyGlassTabBar, DKKeyFeedStyleMode ],
             DKKeyPublishTextColors: @[ DKKeyPublishTimeEnabled, DKKeyPublishLocationEnabled ],
             DKKeyPublishInsPosition: @[ DKKeyPublishTimeEnabled, DKKeyPublishLocationEnabled ],
+            DKKeyPublishInsFormat: @[ DKKeyPublishTimeEnabled, DKKeyPublishLocationEnabled ],
             DKKeyGeoNamesUsername: @[ DKKeyPublishLocationEnabled, DKKeyProfilePublishLocation ],
         };
     });

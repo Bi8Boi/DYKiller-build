@@ -599,7 +599,11 @@ static void DKInsApplyPublishRow(UIView *row, AWEAwemeModel *model) {
     if (!font) font = [UIFont systemFontOfSize:10.5 weight:UIFontWeightMedium];
     NSAttributedString *text = DKPublishInfoInsText(model, expanded, font, ink, row.traitCollection.displayScale);
     if (header) header.publishInfoText = text;
-    else ((DKInstagramAuthorView *)row).publishInfoText = text;
+    else {
+        ((DKInstagramAuthorView *)row).publishInfoText = text;
+        // 位置 / 缩放 / 透明度变化时文字可能不变，仍需重新布局让外观即时生效。
+        [row setNeedsLayout];
+    }
 }
 
 static void DKInsBindPublishRow(UIView *row, AWEAwemeModel *model) {

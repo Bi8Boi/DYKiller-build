@@ -74,8 +74,31 @@ static void DKPublishVisibilityChanged(void) {
     });
     DKSettingsRegister(DKKeyPublishInsPosition, ^AWESettingItemModel *{
         return DKPublishRefreshing(DKMakeChoice(DKKeyPublishInsPosition, @"Ins 风格显示位置",
-            @[ @"播放页头像昵称旁", @"展开文案头像昵称旁", @"两处均显示" ]),
-            @"按所选位置在作者昵称右侧显示已开启的发布时间和发布地区，适用于视频和图文。");
+            @[ @"播放页关注按钮右侧", @"展开文案头像昵称旁", @"两处均显示" ]),
+            @"按所选位置在播放页「关注」按钮右侧显示已开启的发布时间和发布地区，适用于视频和图文；展开文案时显示在文案下方。");
+    });
+    DKSettingsRegister(DKKeyPublishInsFormat, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeAction(DKKeyPublishInsFormat, @"时间与属地", DKPublishInsFormatDisplayText(),
+            ^(__unused AWESettingItemModel *sender, UIViewController *presenter) {
+                [DKPublishInsEditorController presentFrom:presenter];
+            });
+        DKSettingsWithInfo(item, @"自定义 Ins 播放页「关注」按钮右侧的发布时间与属地格式：支持 yyyy / yy / MM / dd / HH / mm / ss 日期占位符，以及 {rel} 相对时间、{ip} IP属地、{city} 城市、{region} 完整地区、{weather} 天气。点开可实时预览、组合快捷元素，并设置文字颜色与播放页实时调节（位置 / 缩放 / 透明）。");
+        NSMutableArray<DKSettingsValue *> *values = [NSMutableArray arrayWithObjects:
+            [DKSettingsValue stringWithKey:DKKeyPublishInsFormat maxWidth:96],
+            [DKSettingsValue integerWithKey:DKKeyPublishInsColorMode minimum:DKPublishInsColorModeDefault maximum:DKPublishInsColorModePerPart],
+            [DKSettingsValue colorWithKey:DKKeyPublishInsColor1 gradient:NO],
+            [DKSettingsValue colorWithKey:DKKeyPublishInsColor2 gradient:NO],
+            [DKSettingsValue integerWithKey:DKKeyPublishInsOffsetX minimum:-60 maximum:60],
+            [DKSettingsValue integerWithKey:DKKeyPublishInsOffsetY minimum:-100 maximum:100],
+            [DKSettingsValue integerWithKey:DKKeyPublishInsScale minimum:25 maximum:100],
+            [DKSettingsValue integerWithKey:DKKeyPublishInsOpacity minimum:0 maximum:100],
+            nil];
+        for (NSString *part in DKPublishInsColorParts()) {
+            [values addObject:[DKSettingsValue colorWithKey:DKPublishInsPartColorKey(part) gradient:NO]];
+        }
+        return DKSettingsWithValues(item, values, ^NSString *(NSArray *stored, __unused BOOL brief) {
+            return DKPublishInsFormatDisplayText();
+        });
     });
     DKRegisterPartColors(NO);
     DKRegisterPartColors(YES);
