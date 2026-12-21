@@ -412,6 +412,23 @@ UIUserInterfaceStyle DKChatInputStyle(UIViewController *input) {
     return DKChatPageStyle(input.parentViewController, input);
 }
 
+static BOOL DKChatColorIsNativeDimMask(UIColor *color, UITraitCollection *traits) {
+    if (!color) return NO;
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if (![[color resolvedColorWithTraitCollection:traits] getRed:&r green:&g blue:&b alpha:&a]) return NO;
+    // 原生深色壁纸压暗层实测为黑色 alpha 0.15（挂在 AWEIMMessageListBackgroundView.bgMaskView）。
+    return a >= 0.05 && a <= 0.85 && (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.12;
+}
+
+static BOOL DKChatViewSubtreeHasNativeDim(UIView *root, UIView *excluded, NSUInteger depth) {
+    if (!root || root == excluded || root.hidden || root.alpha <= 0.02 || depth > 4) return NO;
+    if (DKChatColorIsNativeDimMask(root.backgroundColor, root.traitCollection)) return YES;
+    for (UIView *child in root.subviews) {
+        if (DKChatViewSubtreeHasNativeDim(child, excluded, depth + 1)) return YES;
+    }
+    return NO;
+}
+
 void DKChatSyncPageAppearance(UIViewController *host, UIViewController *input) {
     if (!NSThread.isMainThread) return;
     UIViewController *base = host ?: input.parentViewController;
@@ -483,12 +500,8 @@ void DKChatSyncPageAppearance(UIViewController *host, UIViewController *input) {
             || sub.subviews.count > 0) {
             hasNativeWallpaper = YES;
         }
-        if (sub.backgroundColor) {
-            CGFloat r = 0, g = 0, b = 0, a = 0;
-            if ([[sub.backgroundColor resolvedColorWithTraitCollection:sub.traitCollection] getRed:&r green:&g blue:&b alpha:&a]
-                && a >= 0.18 && a <= 0.85 && (0.2126 * r + 0.7152 * g + 0.0722 * b) < 0.12) {
-                hasNativeDarkDim = YES;
-            }
+        if (DKChatViewSubtreeHasNativeDim(sub, dimView, 0)) {
+            hasNativeDarkDim = YES;
         }
     }
 
