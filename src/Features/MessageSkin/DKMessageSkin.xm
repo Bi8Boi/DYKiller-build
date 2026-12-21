@@ -362,7 +362,8 @@ static void DKMsgSkinHideNativeChrome(UIViewController *vc, DKMessageSkinState *
     }
 }
 
-static void DKMessageSkinLayout(UIViewController *vc) {
+static void DKMessageSkinLayout(id vcObject) {
+    UIViewController *vc = (UIViewController *)vcObject;
     DKMessageSkinState *state = objc_getAssociatedObject(vc, &kDKMsgSkinStateKey);
     if (!state || !state.active || !vc.isViewLoaded) return;
     UIView *root = vc.view;
@@ -502,7 +503,8 @@ static void DKMessageSkinSyncAll(void) {
     for (UIViewController *vc in gDKMsgSkinVCs.allObjects) DKMsgSkinSyncVC(vc);
 }
 
-static void DKMessageSkinScheduleSync(UIViewController *vc) {
+static void DKMessageSkinScheduleSync(id vcObject) {
+    UIViewController *vc = (UIViewController *)vcObject;
     if (!vc) return;
     if (!gDKMsgSkinVCs) gDKMsgSkinVCs = [NSHashTable weakObjectsHashTable];
     [gDKMsgSkinVCs addObject:vc];
