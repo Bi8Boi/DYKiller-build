@@ -40,6 +40,10 @@ static NSHashTable<AWEProfileMixCollectionViewCell *> *gMixCells;
 static NSMutableSet<Class> *gHookedOuterDelegateClasses;
 static NSMutableDictionary<NSString *, NSValue *> *gOrigOuterSizeIMPs;
 
+// 探针计数：awelistkit_sizeForItemAtSectionIndex 被问了多少次、命中清空多少次；入口是否被识别到。
+static NSInteger gDKMixSizeQueries, gDKMixSizeHits, gDKMixMixCellSeen;
+static BOOL gDKMixListKitHooked;
+
 static AWEProfileMixCollectionViewCell *DKMixParentCell(UIView *view) {
     Class cellCls = %c(AWEProfileMixCollectionViewCell);
     for (UIView *v = view; v; v = v.superview) {
@@ -204,6 +208,7 @@ static void DKMixSync(UICollectionView *mix) {
         [mix.collectionViewLayout invalidateLayout];
     }
     AWEProfileMixCollectionViewCell *mixCell = DKMixParentCell(mix);
+    if (mixCell) gDKMixMixCellSeen++;
     UICollectionView *list = DKMixParentList(mix);
     BOOL empty = hidden.count && secCount == 1 && itemCount > 0 && itemCount == (NSInteger)hidden.count;
     DKMixApplyCellCollapsed(mixCell, mix, empty);
@@ -253,6 +258,10 @@ NSString *DKProfileMixStatus(void) {
     [out appendFormat:@"入口隐藏=私密作品:%d 合集管理:%d 内层列表=%lu 已折叠=%lu\n",
         DKPrefBool(DKKeyProfileHidePrivateWorks), DKPrefBool(DKKeyProfileHideMixManager),
         (unsigned long)gMixLists.allObjects.count, (unsigned long)gCollapsedWorkLists.allObjects.count];
+    Class baseCls = NSClassFromString(@"AWEBaseListViewController");
+    BOOL hooked = baseCls && [baseCls instancesRespondToSelector:@selector(awelistkit_sizeForItemAtSectionIndex:itemIndex:)];
+    [out appendFormat:@"  AWEListKit尺寸: 类存在=%d 选择器=%d hook已装=%d 问尺寸=%ld 命中清空=%ld 见入口格=%ld\n",
+        baseCls != nil, hooked, gDKMixListKitHooked, (long)gDKMixSizeQueries, (long)gDKMixSizeHits, (long)gDKMixMixCellSeen];
     for (UICollectionView *mix in gMixLists.allObjects) {
         if (!mix.window) continue;
         NSSet *hidden = objc_getAssociatedObject(mix, &kDKMixHiddenPaths);
@@ -380,7 +389,9 @@ static BOOL DKMixIsCollapsedSectionInListVC(AWEBaseListViewController *vc, NSInt
 %group DKMixListKitSizing
 %hook AWEBaseListViewController
 - (CGSize)awelistkit_sizeForItemAtSectionIndex:(NSInteger)sectionIndex itemIndex:(NSInteger)itemIndex {
+    gDKMixSizeQueries++;
     if (DKMixIsCollapsedSectionInListVC(self, sectionIndex, itemIndex)) {
+        gDKMixSizeHits++;
         return CGSizeMake(CGRectGetWidth(self.collectionView.bounds), 0.0);
     }
     return %orig;
@@ -422,6 +433,7 @@ static BOOL DKMixIsCollapsedSectionInListVC(AWEBaseListViewController *vc, NSInt
     Class baseListCls = NSClassFromString(@"AWEBaseListViewController");
     if ([baseListCls instancesRespondToSelector:@selector(awelistkit_sizeForItemAtSectionIndex:itemIndex:)]) {
         %init(DKMixListKitSizing);
+        gDKMixListKitHooked = YES;
     }
     Class dcFeedCls = NSClassFromString(@"AWEDCFeedListViewController");
     if ([dcFeedCls instancesRespondToSelector:@selector(awelistkit_insetAtSectionIndex:)]) {
