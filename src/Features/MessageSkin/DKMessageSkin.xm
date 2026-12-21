@@ -23,13 +23,29 @@ static NSHashTable<UIViewController *> *gDKMsgSkinVCs;
 #pragma mark - 壁纸存取
 
 static NSString *DKMsgSkinWallpaperFilePath(void) {
+    NSString *support = NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject;
+    return support ? [support stringByAppendingPathComponent:@"DYKiller/message-skin-wallpaper.jpg"] : nil;
+}
+
+static NSString *DKMsgSkinLegacyWallpaperFilePath(void) {
     NSString *caches = NSSearchPathForDirectoriesInDomains(NSCachesDirectory, NSUserDomainMask, YES).firstObject;
     return caches ? [caches stringByAppendingPathComponent:@"DYKiller/message-skin-wallpaper.jpg"] : nil;
 }
 
 NSString *DKMessageSkinWallpaperPath(void) {
+    NSFileManager *manager = NSFileManager.defaultManager;
     NSString *path = DKMsgSkinWallpaperFilePath();
-    return path.length && [NSFileManager.defaultManager fileExistsAtPath:path] ? path : nil;
+    if (path.length && [manager fileExistsAtPath:path]) return path;
+    // 旧版本保存在 Caches（可能被系统清理）；首次读取时迁移到 Application Support。
+    NSString *legacy = DKMsgSkinLegacyWallpaperFilePath();
+    if (legacy.length && [manager fileExistsAtPath:legacy]) {
+        if (path.length) {
+            [manager createDirectoryAtPath:path.stringByDeletingLastPathComponent withIntermediateDirectories:YES attributes:nil error:NULL];
+            if ([manager copyItemAtPath:legacy toPath:path error:NULL]) return path;
+        }
+        return legacy;
+    }
+    return nil;
 }
 
 BOOL DKMessageSkinHasWallpaper(void) {
@@ -88,6 +104,8 @@ void DKMessageSkinClearWallpaper(void) {
 @property (nonatomic) BOOL tableHidden;
 @property (nonatomic) BOOL tableUserInteraction;
 @property (nonatomic, strong) DKMessageSkinBackdropView *backdrop;
+@property (nonatomic, strong) DKMessageSkinBackdropView *navBackdrop;
+@property (nonatomic, weak) UIView *navBackdropHost;
 @property (nonatomic, strong) DKMessageSkinView *skinView;
 @property (nonatomic, strong) DKMessageSkinCapsuleView *capsule;
 @property (nonatomic, strong) NSMutableArray<UIView *> *hiddenViews;
@@ -136,6 +154,52 @@ static NSInteger DKMsgIntegerValue(id object, NSArray<NSString *> *keys, NSInteg
     id value = DKMsgSafeValue(object, keys);
     if ([value respondsToSelector:@selector(integerValue)]) return [value integerValue];
     return fallback;
+}
+
+// 原生头像可能是字符串、NSURL、字符串数组或 AWEURLModel（originURLList / URLList / urlList）。
+static NSString *DKMsgURLString(id value, NSUInteger depth) {
+    if (!value || depth > 4) return nil;
+    if ([value isKindOfClass:NSString.class]) {
+        NSString *text = [(NSString *)value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        return [text hasPrefix:@"http"] ? text : nil;
+    }
+    if ([value isKindOfClass:NSURL.class]) return ((NSURL *)value).absoluteString;
+    if ([value isKindOfClass:NSArray.class]) {
+        for (id item in (NSArray *)value) {
+            NSString *url = DKMsgURLString(item, depth + 1);
+            if (url.length) return url;
+        }
+        return nil;
+    }
+    if ([value isKindOfClass:NSDictionary.class]) {
+        NSDictionary *dictionary = (NSDictionary *)value;
+        for (NSString *key in @[ @"urlList", @"URLList", @"originURLList", @"url", @"uri" ]) {
+            NSString *url = DKMsgURLString(dictionary[key], depth + 1);
+            if (url.length) return url;
+        }
+        return nil;
+    }
+    for (NSString *key in @[ @"originURLList", @"URLList", @"urlList", @"urls", @"url", @"uri" ]) {
+        id nested = DKMsgSafeValue(value, @[key]);
+        NSString *url = DKMsgURLString(nested, depth + 1);
+        if (url.length) return url;
+    }
+    return nil;
+}
+
+static NSString *DKMsgAvatarURL(id model, id element, id peer) {
+    NSArray<NSString *> *modelKeys = @[ @"avatarURLModel", @"avatarIconURLModel", @"secondaryAvatarURLModel",
+                                        @"avatarThumb", @"avatarMedium", @"avatarLarge", @"avatarURL", @"avatarUrl",
+                                        @"avatarUri", @"headImageUrl", @"avatar", @"avatarForKVO", @"liveCustomServiceConAvatar" ];
+    NSString *url = DKMsgURLString(DKMsgSafeValue(model, modelKeys), 0);
+    if (url.length) return url;
+    url = DKMsgURLString(DKMsgSafeValue(element, modelKeys), 0);
+    if (url.length) return url;
+    if (peer) {
+        url = DKMsgURLString(DKMsgSafeValue(peer, modelKeys), 0);
+        if (url.length) return url;
+    }
+    return nil;
 }
 
 static NSArray *DKMsgFlatten(id value) {
@@ -231,12 +295,7 @@ static DKMessageSkinItem *DKMsgConvertModel(id element, NSUInteger index) {
     if (!subtitle.length) subtitle = DKMsgStringValue(element, @[@"subtitle", @"displayText", @"lastMessage"]);
     item.subtitle = subtitle ?: @"";
 
-    NSString *avatar = DKMsgStringValue(model, @[@"avatarURL", @"avatarUrl", @"avatarThumbURL", @"avatarThumbUrl", @"avatarUri",
-                                                 @"headImageUrl", @"avatar"]);
-    if (!avatar.length && peer) {
-        avatar = DKMsgStringValue(peer, @[@"avatarURL", @"avatarUrl", @"avatarThumbURL", @"avatarThumbUrl", @"avatarUri", @"headImageUrl", @"avatarThumb"]);
-    }
-    item.avatarURL = avatar ?: @"";
+    item.avatarURL = DKMsgAvatarURL(model, element, peer) ?: @"";
     item.placeholderText = item.title;
 
     id updateDate = DKMsgSafeValue(model, @[@"updateDate", @"lastMessageTime", @"updateTime", @"lastTime"]);
@@ -263,8 +322,9 @@ static DKMessageSkinItem *DKMsgConvertModel(id element, NSUInteger index) {
 
     NSInteger type = DKMsgIntegerValue(model, @[@"type", @"conversationType"], 0);
     NSInteger participants = DKMsgIntegerValue(model, @[@"participantsCount", @"memberCount"], 0);
-    NSString *groupTag = DKMsgStringValue(model, @[@"groupID", @"groupName"]);
-    BOOL isGroup = (type == 2) || (participants > 1) || groupTag.length > 0;
+    BOOL isGroup = (type == 2) || (participants > 1)
+        || DKMsgBoolValue(model, @[@"isGroup", @"isGroupChat", @"isFansGroup", @"isLiveFansGroupOrContentCreatorFansGroup"], NO)
+        || DKMsgBoolValue(element, @[@"isGroup", @"isGroupChat"], NO);
 
     BOOL isOfficial = DKMsgBoolValue(model, @[@"isOfficialAccount", @"shouldBeConsideredAsNoticeWhenSorting", @"isEcomBox",
                                               @"isEcomBoxSession", @"isHiHiBox", @"isHiHiBoxSession", @"isAuthorService",
@@ -333,8 +393,17 @@ static UITableView *DKMsgSkinFindTable(UIViewController *vc) {
 
 static UIView *DKMsgSkinFindNavBar(UIViewController *vc) {
     if (!vc) return nil;
+    // 消息页的 AWENavigationBar 挂在祖先控制器（AWEIMMessageTabViewController）的 view 上，不在列表控制器 view 内。
+    UIView *ancestor = vc.isViewLoaded ? vc.view.superview : nil;
+    for (NSUInteger depth = 0; ancestor && depth < 8; depth++, ancestor = ancestor.superview) {
+        for (UIView *subview in ancestor.subviews) {
+            NSString *className = NSStringFromClass(subview.class);
+            if ([className containsString:@"NavigationBar"] && CGRectGetHeight(subview.bounds) >= 40.0
+                && !subview.hidden && subview.alpha > 0.01) return subview;
+        }
+    }
     UINavigationBar *bar = vc.navigationController.navigationBar;
-    if (bar) return bar;
+    if (bar && bar.window && !bar.hidden && bar.alpha > 0.01) return bar;
     if (!vc.isViewLoaded) return nil;
     for (UIView *view in vc.view.subviews) {
         NSString *className = NSStringFromClass(view.class);
@@ -344,16 +413,20 @@ static UIView *DKMsgSkinFindNavBar(UIViewController *vc) {
 }
 
 static void DKMsgSkinHideNativeChrome(UIViewController *vc, DKMessageSkinState *state) {
-    NSMutableArray<UIView *> *queue = [NSMutableArray arrayWithObject:vc.view];
+    NSMutableArray<UIView *> *queue = [NSMutableArray array];
+    if (vc.isViewLoaded) [queue addObject:vc.view];
+    UIView *navBar = DKMsgSkinFindNavBar(vc);
+    if (navBar && navBar != vc.view && navBar.superview != vc.view) [queue addObject:navBar];
     NSUInteger visited = 0;
-    while (queue.count && visited < 600) {
+    while (queue.count && visited < 800) {
         UIView *view = queue.firstObject;
         [queue removeObjectAtIndex:0];
         visited++;
         if (view == state.backdrop || view == state.skinView || view == state.capsule) continue;
         BOOL target = NO;
+        NSString *className = NSStringFromClass(view.class);
         if ([view isKindOfClass:UILabel.class] && [((UILabel *)view).text isEqualToString:@"消息"]) target = YES;
-        if (view.tag == 918273) target = YES; // Instagram 消息页的导航栏覆盖层
+        if (view.tag == 918273 || [className containsString:@"DKInsMessagesNavOverlay"]) target = YES; // Instagram 消息页导航栏覆盖层
         if (target && !view.hidden) {
             view.hidden = YES;
             [state.hiddenViews addObject:view];
@@ -369,6 +442,7 @@ static void DKMessageSkinLayout(id vcObject) {
     UIView *root = vc.view;
     CGRect bounds = root.bounds;
     state.backdrop.frame = bounds;
+    if (state.navBackdrop && state.navBackdropHost) state.navBackdrop.frame = state.navBackdropHost.bounds;
     DKMsgSkinHideNativeChrome(vc, state);
     if (state.table) {
         state.table.alpha = 0.0;
@@ -376,8 +450,8 @@ static void DKMessageSkinLayout(id vcObject) {
     }
     UIView *navBar = DKMsgSkinFindNavBar(vc);
     CGRect navRect = navBar ? [navBar convertRect:navBar.bounds toView:root] : CGRectZero;
-    CGFloat navBottom = navBar ? CGRectGetMaxY(navRect) : (root.safeAreaInsets.top + 44.0);
-    if (navBottom <= 0.0) navBottom = root.safeAreaInsets.top + 44.0;
+    // 消息列表控制器的 view 通常已位于导航栏下方；找到祖先导航栏时按转换后的底边裁剪，找不到则从 0 开始。
+    CGFloat navBottom = navBar ? MAX(0.0, CGRectGetMaxY(navRect)) : 0.0;
     state.skinView.frame = CGRectMake(0.0, navBottom, CGRectGetWidth(bounds), MAX(0.0, CGRectGetHeight(bounds) - navBottom));
     if (state.capsule) {
         CGFloat capsuleW = 78.0;
@@ -421,6 +495,7 @@ static void DKMsgSkinDetach(UIViewController *vc, DKMessageSkinState *state) {
     }
     for (UIView *view in state.hiddenViews) view.hidden = NO;
     [state.backdrop removeFromSuperview];
+    [state.navBackdrop removeFromSuperview];
     [state.skinView removeFromSuperview];
     [state.capsule removeFromSuperview];
     objc_setAssociatedObject(vc, &kDKMsgSkinStateKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -454,6 +529,18 @@ static void DKMsgSkinSyncVC(UIViewController *vc) {
         state.backdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         [vc.view insertSubview:state.backdrop atIndex:0];
     }
+    // 导航栏位于祖先控制器 view 上：在其底部再垫一层同款壁纸，让透明顶栏透出壁纸而不是页面底色。
+    UIView *navBar = DKMsgSkinFindNavBar(vc);
+    UIView *navHost = navBar.superview;
+    if (navHost && navHost != vc.view) {
+        if (!state.navBackdrop || state.navBackdropHost != navHost) {
+            [state.navBackdrop removeFromSuperview];
+            state.navBackdrop = [[DKMessageSkinBackdropView alloc] initWithFrame:navHost.bounds];
+            state.navBackdrop.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+            [navHost insertSubview:state.navBackdrop atIndex:0];
+            state.navBackdropHost = navHost;
+        }
+    }
     if (!state.skinView) {
         state.skinView = [[DKMessageSkinView alloc] initWithFrame:CGRectZero];
         state.skinView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -474,9 +561,18 @@ static void DKMsgSkinSyncVC(UIViewController *vc) {
 
     NSString *wallpaperPath = DKMessageSkinWallpaperPath();
     UIImage *wallpaper = wallpaperPath ? [UIImage imageWithContentsOfFile:wallpaperPath] : nil;
-    [state.backdrop setWallpaperImage:wallpaper];
-    state.backdrop.dimAlpha = DKPrefFraction(DKKeyMessageSkinDim, 35);
+    if (wallpaper) {
+        [state.backdrop setWallpaperImage:wallpaper];
+        [state.navBackdrop setWallpaperImage:wallpaper];
+    } else if (!wallpaperPath.length) {
+        [state.backdrop setWallpaperImage:nil];
+        [state.navBackdrop setWallpaperImage:nil];
+    }
+    CGFloat dimAlpha = DKPrefFraction(DKKeyMessageSkinDim, 35);
+    state.backdrop.dimAlpha = dimAlpha;
+    state.navBackdrop.dimAlpha = dimAlpha;
     [state.backdrop refreshAppearance];
+    [state.navBackdrop refreshAppearance];
     [state.capsule refreshAppearance];
     [state.skinView refreshAppearance];
 
@@ -517,6 +613,39 @@ static void DKMessageSkinScheduleSync(id vcObject) {
 
 void DKMessageSkinRefresh(void) {
     DKMessageSkinSyncAll();
+}
+
+NSString *DKMessageSkinStatus(void) {
+    if (!NSThread.isMainThread) return @"（非主线程，未采集）\n";
+    NSMutableString *out = [NSMutableString string];
+    NSArray<UIViewController *> *vcs = gDKMsgSkinVCs.allObjects ?: @[];
+    [out appendFormat:@"消息页美化：开启=%d 壁纸=%@ 页面数=%lu\n",
+        DKPrefBool(DKKeyMessageSkinEnabled), DKMessageSkinHasWallpaper() ? @"有" : @"无", (unsigned long)vcs.count];
+    for (UIViewController *vc in vcs) {
+        UITableView *table = DKMsgSkinFindTable(vc);
+        NSArray *rawModels = DKMsgRawModels(vc, table);
+        DKMessageSkinState *state = objc_getAssociatedObject(vc, &kDKMsgSkinStateKey);
+        [out appendFormat:@"  VC=%@ 导航栏=%@ 覆盖=%@ 原生会话=%lu 皮肤=%@\n",
+            NSStringFromClass(vc.class), DKMsgSkinFindNavBar(vc) ? NSStringFromClass(DKMsgSkinFindNavBar(vc).class) : @"无",
+            state.capsule.superview ? NSStringFromClass(state.capsule.superview.class) : @"未挂载",
+            (unsigned long)rawModels.count, state.active ? @"已套用" : @"未套用"];
+        NSUInteger index = 0;
+        for (id element in rawModels) {
+            if (index >= 8) break;
+            id chat = DKMsgSafeValue(element, @[@"chat", @"model"]);
+            id model = chat ?: element;
+            DKMessageSkinItem *item = DKMsgConvertModel(element, index);
+            [out appendFormat:@"    [%lu] %@ 模型=%@ 标题=%@ 类型=%ld 人数=%ld 群ID=%@ 群名=%@ 群标志=%d 分类=%ld 置顶=%d 未读=%ld 头像=%@\n",
+                (unsigned long)index, item ? @"OK" : @"跳过", NSStringFromClass(model.class), item.title ?: @"-",
+                (long)DKMsgIntegerValue(model, @[@"type", @"conversationType"], 0),
+                (long)DKMsgIntegerValue(model, @[@"participantsCount", @"memberCount"], 0),
+                DKMsgStringValue(model, @[@"groupID"]) ?: @"-", DKMsgStringValue(model, @[@"groupName"]) ?: @"-",
+                DKMsgBoolValue(model, @[@"isGroup", @"isGroupChat", @"isFansGroup", @"isLiveFansGroupOrContentCreatorFansGroup"], NO),
+                (long)(item.category), item.isPinned, (long)item.unreadCount, item.avatarURL.length ? @"有" : @"无"];
+            index++;
+        }
+    }
+    return [out stringByAppendingString:@"\n"];
 }
 
 #pragma mark - Hook

@@ -24,6 +24,7 @@
 #import "DKDanmakuColor.h"
 #import "DKPlaybackClean.h"
 #import "DKMessageClean.h"
+#import "DKMessageSkin.h"
 #import "DKFriendClean.h"
 #import "DKProfileClean.h"
 #import "DKLongPressMenu.h"
@@ -1207,6 +1208,9 @@ NSString *DKTabBarProbeReport(void) {
 
     [out appendString:@"\n----- 消息页精简 -----\n"];
     [out appendString:DKMessageCleanStatus()];
+
+    [out appendString:@"\n----- 消息页美化 -----\n"];
+    [out appendString:DKMessageSkinStatus()];
 
     [out appendString:@"\n----- 个人主页精简 -----\n"];
     [out appendString:DKProfileCleanStatus()];

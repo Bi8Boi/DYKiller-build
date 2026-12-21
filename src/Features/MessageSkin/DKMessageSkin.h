@@ -26,6 +26,8 @@ void DKMessageSkinSaveWallpaper(UIImage *image);
 void DKMessageSkinClearWallpaper(void);
 /// 让所有消息页重新套用当前设置。
 void DKMessageSkinRefresh(void);
+/// 诊断：壁纸、页面状态与前几条原生会话的解析结果。
+NSString *DKMessageSkinStatus(void);
 
 #ifdef __cplusplus
 }
