@@ -62,10 +62,10 @@ static void DKMsgMenuApplyGlass(id sheetObject) {
     if (!CGRectEqualToRect(glass.frame, container.bounds)) glass.frame = container.bounds;
 
     if (@available(iOS 26.0, *)) {
-        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
+        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
         effect.interactive = YES;
         glass.effect = effect;
-        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.05];
+        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
     } else {
         glass.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
         glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
