@@ -9,9 +9,6 @@
 //
 
 #import "DKSideBarMallDarkTheme.h"
-#import "DKSearchClean.h"
-#import "DKInstagramPalette.h"
-#import "DKInstagramStyle.h"
 #import "DKInstagramSystemThemeSync.h"
 #import "DKUtils.h"
 #import "DouyinHeaders.h"
@@ -24,20 +21,13 @@ typedef NS_ENUM(NSInteger, DKDarkSurfaceScope) {
     DKDarkSurfaceScopeSideBar = 1,
     DKDarkSurfaceScopeMall = 2,
     DKDarkSurfaceScopeProfileSubpage = 3,
-    DKDarkSurfaceScopeMessage = 4,
-    DKDarkSurfaceScopeSettings = 5,
-    DKDarkSurfaceScopeSearchLynx = 6,
 };
 
 static NSHashTable<UIViewController *> *gDKDarkActiveSideBarVCs = nil;
 static NSHashTable<UIViewController *> *gDKDarkActiveMallVCs = nil;
 static NSHashTable<UIViewController *> *gDKDarkActiveProfileSubpageVCs = nil;
-static NSHashTable<UIViewController *> *gDKDarkActiveSettingsVCs = nil;
 static NSHashTable<UIView *> *gDKDarkTrackedViews = nil;
 static NSHashTable<CALayer *> *gDKDarkTrackedLayers = nil;
-static char kDKDarkOrigSeparatorColKey;
-static char kDKDarkOrigPlaceholderAttrKey;
-static char kDKDarkAppliedPlaceholderAttrKey;
 
 static BOOL gDKDarkMutating = NO;
 static BOOL gDKDarkWritingLayerContents = NO;
@@ -85,37 +75,27 @@ static char kDKDarkLynxSyncedKey;
 
 #pragma mark - Palette & Color Utilities
 
-static inline BOOL DKDarkUsesInsPalette(void) {
-    return DKInstagramStyleEnabled() && !DKInsUsesNativeDarkPalette();
-}
-
 static UIColor *DKSideBarCanvasDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsPageBackground(YES);
     return [UIColor colorWithRed:0.086 green:0.094 blue:0.137 alpha:1.0]; // #161823
 }
 
 static UIColor *DKSideBarCardDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsRGBColor(0x161B22);
     return [UIColor colorWithRed:0.133 green:0.145 blue:0.200 alpha:1.0]; // #222533
 }
 
 static UIColor *DKSideBarButtonDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsRGBColor(0x21262E);
     return [UIColor colorWithRed:0.165 green:0.180 blue:0.247 alpha:1.0]; // #2A2E3F
 }
 
 static UIColor *DKMallCanvasDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsPageBackground(YES);
     return [UIColor colorWithRed:0.071 green:0.078 blue:0.118 alpha:1.0]; // #12141E
 }
 
 static UIColor *DKMallCardDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsRGBColor(0x161B22);
     return [UIColor colorWithRed:0.110 green:0.122 blue:0.173 alpha:1.0]; // #1C1F2C
 }
 
 static UIColor *DKMallSearchCapsuleDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsRGBColor(0x1D222A);
     return [UIColor colorWithRed:0.133 green:0.145 blue:0.204 alpha:1.0]; // #222534
 }
 
@@ -124,33 +104,11 @@ static UIColor *DKMallWarmPromoCardDarkColor(void) {
 }
 
 static UIColor *DKProfileSubpageCanvasDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsPageBackground(YES);
     return [UIColor colorWithRed:0.067 green:0.071 blue:0.090 alpha:1.0]; // #111217（对齐个人主页暗色底板）
 }
 
-static UIColor *DKSearchLynxCanvasDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsPageBackground(YES);
-    return [UIColor colorWithWhite:31.0 / 255.0 alpha:1.0]; // #1F1F1F（对齐搜索结果页暗色底板）
-}
-
-static UIColor *DKSearchLynxCardDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsRGBColor(0x1C1C1E);
-    return [UIColor colorWithWhite:40.0 / 255.0 alpha:1.0]; // #28282A（搜索卡片内部嵌套浅灰胶囊/输入框）
-}
-
 static UIColor *DKProfileSubpageCardDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsRGBColor(0x161B22);
     return [UIColor colorWithRed:0.125 green:0.133 blue:0.169 alpha:1.0]; // #20222B（足迹/商品收藏深色悬浮卡片）
-}
-
-static UIColor *DKSettingsCanvasDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsPageBackground(YES);
-    return [UIColor colorWithRed:0.055 green:0.059 blue:0.078 alpha:1.0]; // #0E0F14（设置页分组底板）
-}
-
-static UIColor *DKSettingsCardDarkColor(void) {
-    if (DKDarkUsesInsPalette()) return DKInsRGBColor(0x161B22);
-    return [UIColor colorWithRed:0.110 green:0.118 blue:0.149 alpha:1.0]; // #1C1E26（设置页分组卡片与底部搜索框）
 }
 
 static BOOL DKDarkExtractRGBA(UIColor *color, UITraitCollection *traits,
@@ -238,50 +196,13 @@ static BOOL DKDarkIsProfileSubpageController(UIViewController *vc) {
     if (!vc) return NO;
     NSString *cls = NSStringFromClass(vc.class);
     if (!cls) return NO;
-    // 排除作品流、播放器与设置页（设置页由 DKDarkSurfaceScopeSettings 接管）
-    if ([cls containsString:@"AwemeViewController"]
-        || [cls containsString:@"PostWork"]
-        || [cls containsString:@"PlayerViewController"]
-        || [cls containsString:@"PlayVideoViewController"]
-        || [cls containsString:@"Setting"]) {
-        return NO;
-    }
-    // 个人主页「足迹/本地生活」（AWEProfileLynxViewController）、「收藏」（AWEFavorite*）与「主页访客」（*Visitor*）
+    // 个人主页「足迹/本地生活」（AWEProfileLynxViewController）与「收藏」（AWEFavoriteV2ViewController_New 及商品/音乐/团购/地点子页）
     if ([cls isEqualToString:@"AWEProfileLynxViewController"]
         || [cls containsString:@"ProfileLynxViewController"]
         || [cls isEqualToString:@"AWEFavoriteV2ViewController_New"]
-        || [cls hasPrefix:@"AWEFavorite"]
-        || (([cls hasPrefix:@"AWE"] || [cls hasPrefix:@"BD"] || [cls hasPrefix:@"IES"])
-            && ([cls containsString:@"Visitor"] || [cls containsString:@"ProfileGuest"]))) {
-        return YES;
-    }
-    NSString *title = vc.navigationItem.title ?: vc.title;
-    if (title.length > 0 && ([title isEqualToString:@"主页访客"]
-                             || [title isEqualToString:@"最近访客"]
-                             || [title isEqualToString:@"访客"])) {
-        return YES;
-    }
-    return NO;
-}
-
-static BOOL DKDarkIsSettingsController(UIViewController *vc) {
-    if (!vc) return NO;
-    Class settingBase = NSClassFromString(@"AWESettingBaseViewController");
-    if (settingBase && [vc isKindOfClass:settingBase]) return YES;
-    NSString *cls = NSStringFromClass(vc.class);
-    if (!cls) return NO;
-    if (([cls hasPrefix:@"AWE"] || [cls hasPrefix:@"BD"] || [cls hasPrefix:@"IES"])
-        && [cls containsString:@"Setting"]
-        && [cls hasSuffix:@"ViewController"]) {
-        if ([cls containsString:@"Publish"]
-            || [cls containsString:@"Record"]
-            || [cls containsString:@"Camera"]
-            || [cls containsString:@"Live"]
-            || [cls containsString:@"Studio"]
-            || [cls containsString:@"Editor"]
-            || [cls containsString:@"Beauty"]
-            || [cls containsString:@"Filter"]
-            || [cls containsString:@"Danmaku"]) {
+        || [cls hasPrefix:@"AWEFavorite"]) {
+        // 收藏下的「视频」双列/三列封面流保持作品原样不重绘封面网格
+        if ([cls containsString:@"AwemeViewController"] || [cls containsString:@"PostWork"]) {
             return NO;
         }
         return YES;
@@ -289,50 +210,13 @@ static BOOL DKDarkIsSettingsController(UIViewController *vc) {
     return NO;
 }
 
-static BOOL DKDarkIsInsideSearchLynxView(UIView *view) {
-    if (!view) return NO;
-    BOOL foundLynx = NO;
-    UIView *cur = view;
-    for (int i = 0; i < 16 && cur; i++, cur = cur.superview) {
-        UIResponder *nr = cur.nextResponder;
-        if ([nr isKindOfClass:UIViewController.class]) {
-            NSString *vcCls = NSStringFromClass(nr.class);
-            if ([vcCls containsString:@"PlayerViewController"] || [vcCls containsString:@"PlayVideoViewController"]) {
-                return NO;
-            }
-        }
-        NSString *c = NSStringFromClass(cur.class);
-        if ([c containsString:@"VideoPlayer"] || [c containsString:@"TTVideoEngine"]) {
-            return NO;
-        }
-        if ([c containsString:@"LynxView"]
-            || [c containsString:@"LynxText"]
-            || [c containsString:@"BDXLynx"]
-            || [c containsString:@"SearchDynamicContainerView"]
-            || [c containsString:@"AnnieXContainerCardView"]) {
-            foundLynx = YES;
-        }
-    }
-    return foundLynx;
-}
-
-static DKDarkSurfaceScope DKDarkScopeForView(UIView *view, UIViewController **ownerOut, BOOL *searchCell = NULL) {
+static DKDarkSurfaceScope DKDarkScopeForView(UIView *view, UIViewController **ownerOut) {
     if (!view) return DKDarkSurfaceScopeNone;
     for (UIResponder *resp = view; resp; resp = resp.nextResponder) {
         if (![resp isKindOfClass:UIViewController.class]) continue;
         UIViewController *vc = (UIViewController *)resp;
         NSString *cls = NSStringFromClass(vc.class);
-        if ([cls hasPrefix:@"AWESearch"] || [cls hasPrefix:@"AWEGeneralSearch"]) {
-            if (searchCell) *searchCell = YES;
-            if (DKDarkIsInsideSearchLynxView(view)) {
-                if (ownerOut) *ownerOut = vc;
-                return DKDarkSurfaceScopeSearchLynx;
-            }
-            return DKDarkSurfaceScopeNone;
-        }
-        if ([cls isEqualToString:@"AWEAwemeDetailTableViewController"]
-            || [cls isEqualToString:@"AWEFeedTableViewController"]
-            || [cls containsString:@"AWESearch"]
+        if ([cls containsString:@"AWESearch"]
             || [cls containsString:@"AWEPostWorkViewController"]
             || [cls containsString:@"AWEUserWork"]
             || [cls containsString:@"AWEProfileHeader"]
@@ -340,10 +224,6 @@ static DKDarkSurfaceScope DKDarkScopeForView(UIView *view, UIViewController **ow
             || [cls containsString:@"PlayVideoViewController"]
             || [cls containsString:@"FavoriteAweme"]) {
             return DKDarkSurfaceScopeNone;
-        }
-        if (DKMessageSecondaryController(vc)) {
-            if (ownerOut) *ownerOut = vc;
-            return DKDarkSurfaceScopeMessage;
         }
         if (DKDarkIsSideBarController(vc)) {
             if (ownerOut) *ownerOut = vc;
@@ -356,10 +236,6 @@ static DKDarkSurfaceScope DKDarkScopeForView(UIView *view, UIViewController **ow
         if (DKDarkIsProfileSubpageController(vc)) {
             if (ownerOut) *ownerOut = vc;
             return DKDarkSurfaceScopeProfileSubpage;
-        }
-        if (DKDarkIsSettingsController(vc)) {
-            if (ownerOut) *ownerOut = vc;
-            return DKDarkSurfaceScopeSettings;
         }
         // 子组件控制器（例如侧栏通知模块、商城瀑布流、收藏子容器 AWEProfileBaseContainerViewController）继续向上查父控制器
     }
@@ -555,21 +431,8 @@ static void DKDarkRestoreAllTrackedArtifacts(void) {
             objc_setAssociatedObject(iv, &kDKDarkOrigTintKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         if (objc_getAssociatedObject(v, &kDKDarkLynxSyncedKey)) {
-            if (DKDarkScopeForView(v, NULL) != DKDarkSurfaceScopeSearchLynx) {
-                DKDarkSetLynxThemeIfPossible(v, NO);
-            }
+            DKDarkSetLynxThemeIfPossible(v, NO);
             objc_setAssociatedObject(v, &kDKDarkLynxSyncedKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        id origSep = objc_getAssociatedObject(v, &kDKDarkOrigSeparatorColKey);
-        if (origSep && [v isKindOfClass:UITableView.class]) {
-            ((UITableView *)v).separatorColor = (origSep == NSNull.null) ? nil : (UIColor *)origSep;
-            objc_setAssociatedObject(v, &kDKDarkOrigSeparatorColKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        id origPh = objc_getAssociatedObject(v, &kDKDarkOrigPlaceholderAttrKey);
-        if (origPh && [v isKindOfClass:UITextField.class]) {
-            ((UITextField *)v).attributedPlaceholder = (origPh == NSNull.null) ? nil : (NSAttributedString *)origPh;
-            objc_setAssociatedObject(v, &kDKDarkOrigPlaceholderAttrKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            objc_setAssociatedObject(v, &kDKDarkAppliedPlaceholderAttrKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
     }
     [gDKDarkTrackedViews removeAllObjects];
@@ -707,27 +570,7 @@ static void DKDarkApplyToTextViewOrLabel(UIView *view) {
         }
     }
 
-    // 2. textColor（先于 attributedText 处理，避免将纯文本 UILabel 转为 attributedText 模式）
-    SEL getColSel = @selector(textColor);
-    SEL setColSel = @selector(setTextColor:);
-    if ([view respondsToSelector:getColSel] && [view respondsToSelector:setColSel]) {
-        UIColor *curCol = ((id (*)(id, SEL))objc_msgSend)(view, getColSel);
-        UIColor *appliedCol = objc_getAssociatedObject(view, &kDKDarkAppliedTextColorKey);
-        if (curCol && (!appliedCol || ![curCol isEqual:appliedCol])) {
-            UIColor *mapped = DKDarkRemapInkColor(curCol, traits);
-            if (mapped) {
-                if (!objc_getAssociatedObject(view, &kDKDarkOrigTextColorKey)) {
-                    objc_setAssociatedObject(view, &kDKDarkOrigTextColorKey, curCol, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                }
-                objc_setAssociatedObject(view, &kDKDarkAppliedTextColorKey, mapped, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                objc_setAssociatedObject(view, &kDKDarkAppliedAttrTextKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                DKDarkTrackView(view);
-                ((void (*)(id, SEL, id))objc_msgSend)(view, setColSel, mapped);
-            }
-        }
-    }
-
-    // 3. attributedText（仅当存在显式深色富文本属性时重映射）
+    // 2. attributedText
     SEL getAttrSel = @selector(attributedText);
     SEL setAttrSel = @selector(setAttributedText:);
     if ([view respondsToSelector:getAttrSel] && [view respondsToSelector:setAttrSel]) {
@@ -744,6 +587,25 @@ static void DKDarkApplyToTextViewOrLabel(UIView *view) {
                 objc_setAssociatedObject(view, &kDKDarkAppliedAttrTextKey, [mapped copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                 DKDarkTrackView(view);
                 ((void (*)(id, SEL, id))objc_msgSend)(view, setAttrSel, mapped);
+            }
+        }
+    }
+
+    // 3. textColor
+    SEL getColSel = @selector(textColor);
+    SEL setColSel = @selector(setTextColor:);
+    if ([view respondsToSelector:getColSel] && [view respondsToSelector:setColSel]) {
+        UIColor *curCol = ((id (*)(id, SEL))objc_msgSend)(view, getColSel);
+        UIColor *appliedCol = objc_getAssociatedObject(view, &kDKDarkAppliedTextColorKey);
+        if (curCol && (!appliedCol || ![curCol isEqual:appliedCol])) {
+            UIColor *mapped = DKDarkRemapInkColor(curCol, traits);
+            if (mapped) {
+                if (!objc_getAssociatedObject(view, &kDKDarkOrigTextColorKey)) {
+                    objc_setAssociatedObject(view, &kDKDarkOrigTextColorKey, curCol, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                }
+                objc_setAssociatedObject(view, &kDKDarkAppliedTextColorKey, mapped, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                DKDarkTrackView(view);
+                ((void (*)(id, SEL, id))objc_msgSend)(view, setColSel, mapped);
             }
         }
     }
@@ -1031,30 +893,6 @@ static BOOL DKDarkIsOpaqueLightNeutralGradientBitmap(CGImageRef cg) {
     return YES;
 }
 
-// 41.6 热榜的 432×384 圆角底板包着横向视频列表，深色渐变绘制在底板自身，
-// 与视频、封面和字幕分层。仅处理这一级，保留横滑内容和视频上的蒙层。
-static void DKDarkSyncSearchVideoListBackdrop(UIView *video, CGFloat containerW) {
-    UIView *card = video.superview;
-    BOOL inList = NO;
-    for (int i = 0; card && i < 8; i++, card = card.superview) {
-        NSString *name = NSStringFromClass(card.class);
-        if ([name isEqualToString:@"LynxListContainerView"]) inList = YES;
-        if (!inList) continue;
-        if (containerW <= 0 || CGRectGetWidth(card.bounds) < containerW * 0.9) return;
-        if (card.layer.cornerRadius <= 0 || ![name isEqualToString:@"UILynxView"]) continue;
-        CALayer *layer = card.layer;
-        DKDarkSetViewBg(card, DKSearchLynxCanvasDarkColor());
-        id contents = layer.contents;
-        if (contents && CFGetTypeID((__bridge CFTypeRef)contents) == CGImageGetTypeID()) {
-            objc_setAssociatedObject(layer, &kDKDarkOrigLayerContentsKey, contents, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            objc_setAssociatedObject(layer, &kDKDarkAppliedLayerContentsKey, NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            DKDarkTrackLayer(layer);
-            layer.contents = nil;
-        }
-        return;
-    }
-}
-
 static void DKDarkThemeLayerBackdrops(UIView *ownerView, CALayer *layer, DKDarkSurfaceScope scope,
                                       CGFloat containerW, NSUInteger depth) {
     if (!layer || depth > 4) return;
@@ -1092,9 +930,6 @@ static void DKDarkThemeLayerBackdrops(UIView *ownerView, CALayer *layer, DKDarkS
                 } else if (scope == DKDarkSurfaceScopeProfileSubpage) {
                     c0 = DKProfileSubpageCardDarkColor();
                     c1 = DKProfileSubpageCardDarkColor();
-                } else if (scope == DKDarkSurfaceScopeSettings) {
-                    c0 = DKSettingsCardDarkColor();
-                    c1 = DKSettingsCanvasDarkColor();
                 } else {
                     c0 = DKSideBarCanvasDarkColor();
                     c1 = DKSideBarCanvasDarkColor();
@@ -1122,8 +957,7 @@ static void DKDarkThemeLayerBackdrops(UIView *ownerView, CALayer *layer, DKDarkS
                     && DKDarkLuminance(r, g, b) > 0.78 && DKDarkChroma(r, g, b) <= 0.18) {
                     UIColor *target = (scope == DKDarkSurfaceScopeMall) ? DKMallCardDarkColor()
                         : ((scope == DKDarkSurfaceScopeProfileSubpage) ? DKProfileSubpageCardDarkColor()
-                           : ((scope == DKDarkSurfaceScopeSettings) ? DKSettingsCardDarkColor()
-                                                                    : DKSideBarCardDarkColor()));
+                                                                       : DKSideBarCardDarkColor());
                     if (!objc_getAssociatedObject(shape, &kDKDarkOrigShapeFillKey)) {
                         objc_setAssociatedObject(shape, &kDKDarkOrigShapeFillKey, fc, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
                     }
@@ -1137,25 +971,17 @@ static void DKDarkThemeLayerBackdrops(UIView *ownerView, CALayer *layer, DKDarkS
         // 兼容 Lynx UILynxView 直接将 CSS background-color:#fff 写入 view.layer.backgroundColor（此时 view.backgroundColor 为 nil）
         UIColor *lCol = [UIColor colorWithCGColor:layer.backgroundColor];
         CGFloat r = 0, g = 0, b = 0, a = 0;
-        if (DKDarkExtractRGBA(lCol, traits, &r, &g, &b, &a)) {
-            CGFloat lum = DKDarkLuminance(r, g, b);
+        if (DKDarkExtractRGBA(lCol, traits, &r, &g, &b, &a) && a >= 0.68 && DKDarkLuminance(r, g, b) > 0.76) {
             CGFloat ch = DKDarkChroma(r, g, b);
-            BOOL isLightSurface = (a >= 0.68 && lum > 0.76 && ch <= 0.24);
-            BOOL isNativeDarkIns = (DKDarkUsesInsPalette() && a >= 0.85 && lum < 0.22 && ch <= 0.12);
-            if (isLightSurface || isNativeDarkIns) {
+            if (ch <= 0.24) {
                 BOOL isFullCanvas = (CGRectGetWidth(layer.bounds) >= containerW - 6.0 && layer.cornerRadius < 3.5 && ch < 0.14);
                 UIColor *target = nil;
                 if (scope == DKDarkSurfaceScopeSideBar) {
                     target = isFullCanvas ? DKSideBarCanvasDarkColor() : DKSideBarCardDarkColor();
                 } else if (scope == DKDarkSurfaceScopeProfileSubpage) {
                     target = isFullCanvas ? DKProfileSubpageCanvasDarkColor() : DKProfileSubpageCardDarkColor();
-                } else if (scope == DKDarkSurfaceScopeSettings) {
-                    target = isFullCanvas ? DKSettingsCanvasDarkColor() : DKSettingsCardDarkColor();
-                } else if (scope == DKDarkSurfaceScopeSearchLynx) {
-                    BOOL isInnerPill = (layer.cornerRadius >= 4.0 && CGRectGetWidth(layer.bounds) < containerW - 24.0);
-                    target = isInnerPill ? DKSearchLynxCardDarkColor() : DKSearchLynxCanvasDarkColor();
                 } else {
-                    target = (isLightSurface && ch >= 0.05) ? DKMallWarmPromoCardDarkColor()
+                    target = (ch >= 0.05) ? DKMallWarmPromoCardDarkColor()
                            : (isFullCanvas ? DKMallCanvasDarkColor() : DKMallCardDarkColor());
                 }
                 DKDarkSetLayerBg(layer, target);
@@ -1181,14 +1007,14 @@ static void DKDarkThemeLayerBackdrops(UIView *ownerView, CALayer *layer, DKDarkS
             }
         }
     } else if (!isLynxTextOwner
-               && (scope == DKDarkSurfaceScopeProfileSubpage || scope == DKDarkSurfaceScopeSearchLynx)
+               && scope == DKDarkSurfaceScopeProfileSubpage
                && layer.contents
                && ![ownerView isKindOfClass:UIImageView.class]
                && ([ownerCls containsString:@"Lynx"] || [NSStringFromClass(layer.class) containsString:@"Lynx"])
                && CGRectGetWidth(layer.bounds) >= 160.0
                && CGRectGetHeight(layer.bounds) >= 22.0
                && CGRectGetHeight(layer.bounds) <= 180.0) {
-        // 足迹页与搜索 Lynx 卡片中的 <view> 线性浅白渐变位图背景（非 <image> 照片、非文字图层）压暗为深色卡片
+        // 足迹页「吃喝玩乐分享计划」等 Lynx <view> 线性浅白渐变位图背景（非 <image> 照片、非文字图层）压暗为深色卡片
         id curContents = layer.contents;
         id appliedContents = objc_getAssociatedObject(layer, &kDKDarkAppliedLayerContentsKey);
         if (curContents != appliedContents && CFGetTypeID((__bridge CFTypeRef)curContents) == CGImageGetTypeID()) {
@@ -1202,11 +1028,7 @@ static void DKDarkThemeLayerBackdrops(UIView *ownerView, CALayer *layer, DKDarkS
                 layer.contents = nil;
                 gDKDarkWritingLayerContents = NO;
                 BOOL isFull = (CGRectGetWidth(layer.bounds) >= containerW - 6.0 && layer.cornerRadius < 3.5);
-                if (scope == DKDarkSurfaceScopeSearchLynx) {
-                    DKDarkSetLayerBg(layer, isFull ? DKSearchLynxCanvasDarkColor() : DKSearchLynxCardDarkColor());
-                } else {
-                    DKDarkSetLayerBg(layer, isFull ? DKProfileSubpageCanvasDarkColor() : DKProfileSubpageCardDarkColor());
-                }
+                DKDarkSetLayerBg(layer, isFull ? DKProfileSubpageCanvasDarkColor() : DKProfileSubpageCardDarkColor());
             }
         }
     }
@@ -1218,18 +1040,7 @@ static void DKDarkThemeLayerBackdrops(UIView *ownerView, CALayer *layer, DKDarkS
 }
 
 static void DKDarkApplySubtree(UIView *view, DKDarkSurfaceScope scope, CGFloat containerW, NSUInteger depth) {
-    if (!view || depth > 24 || DKDarkShouldSkipViewSubtree(view)) return;
-    if (scope == DKDarkSurfaceScopeProfileSubpage &&
-        [view isKindOfClass:NSClassFromString(@"AWEProfileBaseHeaderCell")]) return;
-    if (scope == DKDarkSurfaceScopeSearchLynx) {
-        UIResponder *nr = view.nextResponder;
-        if ([nr isKindOfClass:UIViewController.class]) {
-            NSString *vcCls = NSStringFromClass(nr.class);
-            if ([vcCls containsString:@"PlayerViewController"] || [vcCls containsString:@"PlayVideoViewController"]) {
-                return;
-            }
-        }
-    }
+    if (!view || depth > 22 || DKDarkShouldSkipViewSubtree(view)) return;
 
     NSString *cls = NSStringFromClass(view.class);
     CGSize sz = view.bounds.size;
@@ -1248,16 +1059,9 @@ static void DKDarkApplySubtree(UIView *view, DKDarkSurfaceScope scope, CGFloat c
         }
     }
 
-    // 搜索卡片正在并行构建 Lynx 模板。只在 BDX 参数读取阶段提供主题，
-    // 布局、挂载和列表复用期间不能向已启动的渲染器回写全量 globalProps。
-    if (scope != DKDarkSurfaceScopeSearchLynx &&
-        ([cls isEqualToString:@"LynxView"] || [cls containsString:@"BDXLynxView"] || [cls isEqualToString:@"UILynxView"])) {
+    // LynxView / UILynxView 注入实时 dark globalProps
+    if ([cls isEqualToString:@"LynxView"] || [cls containsString:@"BDXLynxView"] || [cls isEqualToString:@"UILynxView"]) {
         DKDarkSetLynxThemeIfPossible(view, YES);
-    }
-
-    if (scope == DKDarkSurfaceScopeSearchLynx && [cls isEqualToString:@"AWESearchVideoView"]) {
-        DKDarkSyncSearchVideoListBackdrop(view, containerW);
-        return;
     }
 
     // 1. 商城页顶层亮粉皮肤背景（IESECMallBackgroundView / IESECMallGradientBackgroundView）
@@ -1345,11 +1149,9 @@ static void DKDarkApplySubtree(UIView *view, DKDarkSurfaceScope scope, CGFloat c
             CGFloat lum = DKDarkLuminance(r, g, b);
             CGFloat ch = DKDarkChroma(r, g, b);
             BOOL isHairline = (sz.height > 0.0 && sz.height <= 2.2 && sz.width >= 24.0 && view.subviews.count == 0);
-            BOOL isLightSurface = (a >= 0.70 && lum > 0.76 && ch <= 0.25);
-            BOOL isNativeDarkIns = (DKDarkUsesInsPalette() && a >= 0.85 && lum < 0.22 && ch <= 0.12);
             if (isHairline && ch <= 0.15 && ((a < 0.45 && lum < 0.45) || (a >= 0.45 && lum > 0.72))) {
                 DKDarkSetViewBg(view, [UIColor colorWithWhite:1.0 alpha:0.08]);
-            } else if (isLightSurface || isNativeDarkIns) {
+            } else if (a >= 0.70 && lum > 0.76 && ch <= 0.25) {
                 CGFloat cr = view.layer.cornerRadius;
                 if (scope == DKDarkSurfaceScopeSideBar) {
                     if (ch <= 0.16) {
@@ -1363,7 +1165,7 @@ static void DKDarkApplySubtree(UIView *view, DKDarkSurfaceScope scope, CGFloat c
                         DKDarkSetViewBg(view, isElevatedCard ? DKSideBarCardDarkColor() : DKSideBarCanvasDarkColor());
                     }
                 } else if (scope == DKDarkSurfaceScopeMall) {
-                    if (isLightSurface && ch >= 0.05) {
+                    if (ch >= 0.05) {
                         // 轻粉高亮度优惠券底块（如「870元 消费券」）压暗为暖暗紫底，消除刺眼亮块并突出红字金额
                         DKDarkSetViewBg(view, DKMallWarmPromoCardDarkColor());
                     } else {
@@ -1380,45 +1182,15 @@ static void DKDarkApplySubtree(UIView *view, DKDarkSurfaceScope scope, CGFloat c
                         || [cls isEqualToString:@"UITableViewCellContentView"]
                         || ([view isKindOfClass:UICollectionViewCell.class] && cr < 3.5 && sz.width >= containerW - 8.0);
                     DKDarkSetViewBg(view, isFullBleedCanvas ? DKProfileSubpageCanvasDarkColor() : DKProfileSubpageCardDarkColor());
-                } else if (scope == DKDarkSurfaceScopeSettings) {
-                    BOOL isElevatedCard = (cr >= 4.0)
-                        || [view isKindOfClass:UITableViewCell.class]
-                        || [cls isEqualToString:@"UITableViewCellContentView"]
-                        || [cls containsString:@"SearchBar"]
-                        || [cls containsString:@"SearchView"]
-                        || (containerW > 200.0 && sz.width > 50.0 && sz.width <= containerW - 12.0 && sz.height >= 28.0 && sz.height <= 420.0);
-                    BOOL isFullBleedCanvas = !isElevatedCard
-                        || [view isKindOfClass:UITableView.class]
-                        || [view isKindOfClass:UIScrollView.class]
-                        || [view isKindOfClass:UITableViewHeaderFooterView.class]
-                        || [cls containsString:@"NavigationBar"]
-                        || [cls containsString:@"NavBar"];
-                    if (isFullBleedCanvas && ([view isKindOfClass:UITableViewCell.class] || [cls isEqualToString:@"UITableViewCellContentView"])) {
-                        isFullBleedCanvas = NO;
-                    }
-                    DKDarkSetViewBg(view, isFullBleedCanvas ? DKSettingsCanvasDarkColor() : DKSettingsCardDarkColor());
-                } else if (scope == DKDarkSurfaceScopeSearchLynx) {
-                    BOOL isInnerPill = (cr >= 4.0 && containerW > 200.0 && sz.width > 24.0 && sz.width < containerW - 24.0 && sz.height <= 120.0);
-                    DKDarkSetViewBg(view, isInnerPill ? DKSearchLynxCardDarkColor() : DKSearchLynxCanvasDarkColor());
                 }
             }
         }
     }
 
-    if ((scope == DKDarkSurfaceScopeProfileSubpage || scope == DKDarkSurfaceScopeSettings) && [view isKindOfClass:UITableView.class]) {
+    if (scope == DKDarkSurfaceScopeProfileSubpage && [view isKindOfClass:UITableView.class]) {
         UITableView *tv = (UITableView *)view;
-        UIColor *canvas = (scope == DKDarkSurfaceScopeSettings) ? DKSettingsCanvasDarkColor() : DKProfileSubpageCanvasDarkColor();
         if (tv.backgroundView) {
-            DKDarkSetViewBg(tv.backgroundView, canvas);
-        }
-        if (scope == DKDarkSurfaceScopeSettings) {
-            if (!objc_getAssociatedObject(tv, &kDKDarkOrigSeparatorColKey)) {
-                objc_setAssociatedObject(tv, &kDKDarkOrigSeparatorColKey,
-                                         tv.separatorColor ?: NSNull.null,
-                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                DKDarkTrackView(tv);
-            }
-            tv.separatorColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+            DKDarkSetViewBg(tv.backgroundView, DKProfileSubpageCanvasDarkColor());
         }
     }
 
@@ -1440,45 +1212,9 @@ static void DKDarkApplySubtree(UIView *view, DKDarkSurfaceScope scope, CGFloat c
     // 6. 按钮与文本控件
     if ([view isKindOfClass:UIButton.class]) {
         DKDarkApplyToButton((UIButton *)view, scope);
-    } else if ([view isKindOfClass:UITextField.class]) {
-        UITextField *tf = (UITextField *)view;
-        if (tf.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) {
-            if (!objc_getAssociatedObject(tf, &kDKDarkOrigOverrideStyleKey)) {
-                objc_setAssociatedObject(tf, &kDKDarkOrigOverrideStyleKey,
-                                         @(tf.overrideUserInterfaceStyle),
-                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                DKDarkTrackView(tf);
-            }
-            tf.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-        }
-        DKDarkApplyToTextViewOrLabel(tf);
-        NSAttributedString *curPh = tf.attributedPlaceholder;
-        NSAttributedString *appliedPh = objc_getAssociatedObject(tf, &kDKDarkAppliedPlaceholderAttrKey);
-        if (curPh.length > 0 && (!appliedPh || ![curPh isEqualToAttributedString:appliedPh])) {
-            BOOL phChanged = NO;
-            NSAttributedString *mappedPh = DKDarkRemapAttributedString(curPh, traits, &phChanged);
-            if (phChanged && mappedPh) {
-                if (!objc_getAssociatedObject(tf, &kDKDarkOrigPlaceholderAttrKey)) {
-                    objc_setAssociatedObject(tf, &kDKDarkOrigPlaceholderAttrKey, [curPh copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                }
-                objc_setAssociatedObject(tf, &kDKDarkAppliedPlaceholderAttrKey, [mappedPh copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                DKDarkTrackView(tf);
-                tf.attributedPlaceholder = mappedPh;
-            }
-        } else if (!curPh.length && tf.placeholder.length > 0 && !appliedPh) {
-            NSAttributedString *mappedPh = [[NSAttributedString alloc] initWithString:tf.placeholder
-                                                                           attributes:@{ NSForegroundColorAttributeName: [UIColor colorWithWhite:1.0 alpha:0.48] }];
-            if (!objc_getAssociatedObject(tf, &kDKDarkOrigPlaceholderAttrKey)) {
-                objc_setAssociatedObject(tf, &kDKDarkOrigPlaceholderAttrKey, NSNull.null, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            }
-            objc_setAssociatedObject(tf, &kDKDarkAppliedPlaceholderAttrKey, mappedPh, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-            DKDarkTrackView(tf);
-            tf.attributedPlaceholder = mappedPh;
-        }
     } else if ([view isKindOfClass:UILabel.class]
                || [view isKindOfClass:UITextView.class]
-               || [cls containsString:@"YYLabel"]
-               || [cls containsString:@"LynxLabel"]) {
+               || [cls containsString:@"YYLabel"]) {
         DKDarkApplyToTextViewOrLabel(view);
     }
 
@@ -1618,78 +1354,7 @@ static void DKDarkSyncProfileSubpageVC(UIViewController *vc) {
             }
         }
     }
-    UINavigationBar *navBar = vc.navigationController.navigationBar;
-    if (navBar && !navBar.hidden && vc.navigationController.topViewController == vc) {
-        if (navBar.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) {
-            if (!objc_getAssociatedObject(navBar, &kDKDarkOrigOverrideStyleKey)) {
-                objc_setAssociatedObject(navBar, &kDKDarkOrigOverrideStyleKey,
-                                         @(navBar.overrideUserInterfaceStyle),
-                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                DKDarkTrackView(navBar);
-            }
-            navBar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-        }
-        DKDarkApplySubtree(navBar, DKDarkSurfaceScopeProfileSubpage, pageW, 1);
-    }
     [CATransaction commit];
-
-    [vc setNeedsStatusBarAppearanceUpdate];
-    [vc.navigationController setNeedsStatusBarAppearanceUpdate];
-}
-
-extern "C" void DKSideBarMallDarkThemeSyncSearchLynxView(UIView *lynxView) {
-    if (!lynxView || !NSThread.isMainThread || !DKDarkEffectiveForView(lynxView)) return;
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    CGFloat w = lynxView.window ? CGRectGetWidth(lynxView.window.bounds) : CGRectGetWidth(lynxView.bounds);
-    if (w < 200.0) w = 390.0;
-    DKDarkApplySubtree(lynxView, DKDarkSurfaceScopeSearchLynx, w, 1);
-    [CATransaction commit];
-}
-
-static void DKDarkSyncSettingsVC(UIViewController *vc) {
-    if (!vc || !vc.isViewLoaded) return;
-    if (!gDKDarkActiveSettingsVCs) gDKDarkActiveSettingsVCs = [NSHashTable weakObjectsHashTable];
-    [gDKDarkActiveSettingsVCs addObject:vc];
-
-    UIView *root = vc.view;
-    BOOL followSystem = !DKAppearanceFollowsDouyin();
-    DKInsSyncNativeSystemThemeWithOptions(root, followSystem, YES);
-
-    if (!DKDarkEffectiveForView(root)) {
-        if (gDKDarkTrackedViews.count > 0 || gDKDarkTrackedLayers.count > 0) {
-            DKDarkRestoreAllTrackedArtifacts();
-        }
-        [vc setNeedsStatusBarAppearanceUpdate];
-        [vc.navigationController setNeedsStatusBarAppearanceUpdate];
-        return;
-    }
-
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    CGFloat pageW = CGRectGetWidth(root.bounds);
-    if (pageW < 200.0 && root.window) pageW = CGRectGetWidth(root.window.bounds);
-    if (pageW < 200.0) pageW = 390.0;
-
-    DKDarkSetViewBg(root, DKSettingsCanvasDarkColor());
-    DKDarkApplySubtree(root, DKDarkSurfaceScopeSettings, pageW, 0);
-    UINavigationBar *navBar = vc.navigationController.navigationBar;
-    if (navBar && !navBar.hidden && vc.navigationController.topViewController == vc) {
-        if (navBar.overrideUserInterfaceStyle != UIUserInterfaceStyleDark) {
-            if (!objc_getAssociatedObject(navBar, &kDKDarkOrigOverrideStyleKey)) {
-                objc_setAssociatedObject(navBar, &kDKDarkOrigOverrideStyleKey,
-                                         @(navBar.overrideUserInterfaceStyle),
-                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-                DKDarkTrackView(navBar);
-            }
-            navBar.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
-        }
-        DKDarkApplySubtree(navBar, DKDarkSurfaceScopeSettings, pageW, 1);
-    }
-    [CATransaction commit];
-
-    [vc setNeedsStatusBarAppearanceUpdate];
-    [vc.navigationController setNeedsStatusBarAppearanceUpdate];
 }
 
 static void DKDarkScheduleCoalescedSync(UIViewController *vc, DKDarkSurfaceScope scope) {
@@ -1707,8 +1372,6 @@ static void DKDarkScheduleCoalescedSync(UIViewController *vc, DKDarkSurfaceScope
             DKDarkSyncMallVC(strongVC);
         } else if (scope == DKDarkSurfaceScopeProfileSubpage) {
             DKDarkSyncProfileSubpageVC(strongVC);
-        } else if (scope == DKDarkSurfaceScopeSettings) {
-            DKDarkSyncSettingsVC(strongVC);
         }
     });
 }
@@ -1735,7 +1398,6 @@ BOOL DKSideBarMallShouldForceLightStatusBarInWindow(UIWindow *window) {
         }
     }
     if (!win || !DKDarkEffectiveForView(win)) return NO;
-    if (DKMessageSecondaryLightStatus(win)) return YES;
 
     for (UIViewController *mallVC in gDKDarkActiveMallVCs.allObjects) {
         if (mallVC.isViewLoaded && DKDarkViewIsVisiblyOnScreenInWindow(mallVC.view, win)) {
@@ -1747,11 +1409,6 @@ BOOL DKSideBarMallShouldForceLightStatusBarInWindow(UIWindow *window) {
         UIView *drawer = DKDarkSafeObjGetter(sideVC, @"contentView");
         UIView *probe = [drawer isKindOfClass:UIView.class] ? drawer : sideVC.view;
         if (DKDarkViewIsVisiblyOnScreenInWindow(probe, win)) {
-            return YES;
-        }
-    }
-    for (UIViewController *settingsVC in gDKDarkActiveSettingsVCs.allObjects) {
-        if (settingsVC.isViewLoaded && DKDarkViewIsVisiblyOnScreenInWindow(settingsVC.view, win)) {
             return YES;
         }
     }
@@ -1769,9 +1426,6 @@ static void DKDarkCollectActiveControllersFromVC(UIViewController *vc) {
     } else if (DKDarkIsProfileSubpageController(vc)) {
         if (!gDKDarkActiveProfileSubpageVCs) gDKDarkActiveProfileSubpageVCs = [NSHashTable weakObjectsHashTable];
         [gDKDarkActiveProfileSubpageVCs addObject:vc];
-    } else if (DKDarkIsSettingsController(vc)) {
-        if (!gDKDarkActiveSettingsVCs) gDKDarkActiveSettingsVCs = [NSHashTable weakObjectsHashTable];
-        [gDKDarkActiveSettingsVCs addObject:vc];
     }
     if (vc.presentedViewController && vc.presentedViewController.presentingViewController == vc) {
         DKDarkCollectActiveControllersFromVC(vc.presentedViewController);
@@ -1803,9 +1457,6 @@ void DKSideBarMallDarkThemeRefresh(void) {
     }
     for (UIViewController *profSubVC in gDKDarkActiveProfileSubpageVCs.allObjects) {
         if (profSubVC.isViewLoaded) DKDarkSyncProfileSubpageVC(profSubVC);
-    }
-    for (UIViewController *settingsVC in gDKDarkActiveSettingsVCs.allObjects) {
-        if (settingsVC.isViewLoaded) DKDarkSyncSettingsVC(settingsVC);
     }
 }
 
@@ -1843,23 +1494,6 @@ void DKSideBarMallDarkThemeRefresh(void) {
 @end
 
 @interface DKProfileLynxVCHookTarget : UIViewController
-@end
-
-@interface DKSettingsBaseVCHookTarget : UIViewController
-@end
-
-@interface DKSettingsThemeReloadTarget : UIViewController
-- (void)awe_themeReload;
-@end
-
-@interface DKSettingsCellHookTarget : UITableViewCell
-- (void)setItemModel:(id)model;
-- (void)updateSubviewsColor;
-- (void)updateSubviewsAfterLayout;
-@end
-
-@interface DKSettingsCellThemeReloadTarget : UITableViewCell
-- (void)awe_themeReload;
 @end
 
 %group DKSideBarDarkVCHooks
@@ -2048,80 +1682,104 @@ void DKSideBarMallDarkThemeRefresh(void) {
 %end
 %end
 
-// 每个复用视图只走一次响应链。搜索列表只在挂载时处理新增内容，
-// 其他三个页面继续在布局后跟进原生样式。普通视频流不查主题、不扫描子树。
-static void DKDarkApplyReusableView(UIView *view, BOOL mounted) {
-    if (!view.window) return;
+%group DKDarkSharedCellAndStatusBarHooks
+
+%hook UICollectionViewCell
+- (void)didMoveToWindow {
+    %orig;
+    UIView *cell = (UIView *)self;
+    if (!cell.window || !DKDarkEffectiveForView(cell)) return;
     UIViewController *owner = nil;
-    BOOL search = NO;
-    DKDarkSurfaceScope scope = DKDarkScopeForView(view, &owner, &search);
-    if (mounted && search) {
-        DKSearchApplyMountedCellTheme(view);
-        return;
-    }
-    if (scope == DKDarkSurfaceScopeMessage) {
-        DKMessageSecondaryRow(view);
-        return;
-    }
-    if (scope == DKDarkSurfaceScopeNone || !DKDarkEffectiveForView(view)) return;
-    if (scope == DKDarkSurfaceScopeSettings && owner) {
-        if (!gDKDarkActiveSettingsVCs) gDKDarkActiveSettingsVCs = [NSHashTable weakObjectsHashTable];
-        if (![gDKDarkActiveSettingsVCs containsObject:owner]) {
-            [gDKDarkActiveSettingsVCs addObject:owner];
-            DKDarkScheduleCoalescedSync(owner, DKDarkSurfaceScopeSettings);
-        }
-    }
+    DKDarkSurfaceScope scope = DKDarkScopeForView(cell, &owner);
+    if (scope == DKDarkSurfaceScopeNone) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
         ? DKDarkResolveDrawerContainerWidth(owner.view)
-        : CGRectGetWidth(view.window.bounds);
-    DKDarkApplySubtree(view, scope, w, 2);
+        : CGRectGetWidth(cell.window.bounds);
+    DKDarkApplySubtree(cell, scope, w, 2);
     [CATransaction commit];
-}
-
-%group DKDarkSharedCellAndStatusBarHooks
-%hook UICollectionViewCell
-- (void)didMoveToWindow {
-    %orig;
-    DKDarkApplyReusableView(self, YES);
 }
 - (void)layoutSubviews {
     %orig;
-    DKDarkApplyReusableView(self, NO);
+    UIView *cell = (UIView *)self;
+    if (!cell.window || !DKDarkEffectiveForView(cell)) return;
+    UIViewController *owner = nil;
+    DKDarkSurfaceScope scope = DKDarkScopeForView(cell, &owner);
+    if (scope == DKDarkSurfaceScopeNone) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
+        ? DKDarkResolveDrawerContainerWidth(owner.view)
+        : CGRectGetWidth(cell.window.bounds);
+    DKDarkApplySubtree(cell, scope, w, 2);
+    [CATransaction commit];
 }
 %end
 
 %hook UITableViewCell
 - (void)didMoveToWindow {
     %orig;
-    DKDarkApplyReusableView(self, YES);
+    UIView *cell = (UIView *)self;
+    if (!cell.window || !DKDarkEffectiveForView(cell)) return;
+    UIViewController *owner = nil;
+    DKDarkSurfaceScope scope = DKDarkScopeForView(cell, &owner);
+    if (scope == DKDarkSurfaceScopeNone) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
+        ? DKDarkResolveDrawerContainerWidth(owner.view)
+        : CGRectGetWidth(cell.window.bounds);
+    DKDarkApplySubtree(cell, scope, w, 2);
+    [CATransaction commit];
 }
 - (void)layoutSubviews {
     %orig;
-    DKDarkApplyReusableView(self, NO);
-}
-%end
-
-%hook UITableViewHeaderFooterView
-- (void)didMoveToWindow {
-    %orig;
-    DKDarkApplyReusableView(self, YES);
-}
-- (void)layoutSubviews {
-    %orig;
-    DKDarkApplyReusableView(self, NO);
+    UIView *cell = (UIView *)self;
+    if (!cell.window || !DKDarkEffectiveForView(cell)) return;
+    UIViewController *owner = nil;
+    DKDarkSurfaceScope scope = DKDarkScopeForView(cell, &owner);
+    if (scope == DKDarkSurfaceScopeNone) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
+        ? DKDarkResolveDrawerContainerWidth(owner.view)
+        : CGRectGetWidth(cell.window.bounds);
+    DKDarkApplySubtree(cell, scope, w, 2);
+    [CATransaction commit];
 }
 %end
 
 %hook UICollectionReusableView
 - (void)didMoveToWindow {
     %orig;
-    if (![self isKindOfClass:UICollectionViewCell.class]) DKDarkApplyReusableView(self, YES);
+    UIView *rv = (UIView *)self;
+    if (!rv.window || [rv isKindOfClass:UICollectionViewCell.class] || !DKDarkEffectiveForView(rv)) return;
+    UIViewController *owner = nil;
+    DKDarkSurfaceScope scope = DKDarkScopeForView(rv, &owner);
+    if (scope == DKDarkSurfaceScopeNone) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
+        ? DKDarkResolveDrawerContainerWidth(owner.view)
+        : CGRectGetWidth(rv.window.bounds);
+    DKDarkApplySubtree(rv, scope, w, 2);
+    [CATransaction commit];
 }
 - (void)layoutSubviews {
     %orig;
-    if (![self isKindOfClass:UICollectionViewCell.class]) DKDarkApplyReusableView(self, NO);
+    UIView *rv = (UIView *)self;
+    if (!rv.window || [rv isKindOfClass:UICollectionViewCell.class] || !DKDarkEffectiveForView(rv)) return;
+    UIViewController *owner = nil;
+    DKDarkSurfaceScope scope = DKDarkScopeForView(rv, &owner);
+    if (scope == DKDarkSurfaceScopeNone) return;
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
+        ? DKDarkResolveDrawerContainerWidth(owner.view)
+        : CGRectGetWidth(rv.window.bounds);
+    DKDarkApplySubtree(rv, scope, w, 2);
+    [CATransaction commit];
 }
 %end
 
@@ -2177,31 +1835,6 @@ static void DKDarkApplyReusableView(UIView *view, BOOL mounted) {
 }
 %end
 
-%hook UIViewController
-- (void)viewWillAppear:(BOOL)animated {
-    %orig;
-    UIViewController *vc = (UIViewController *)self;
-    if (DKDarkIsProfileSubpageController(vc)) {
-        DKDarkSyncProfileSubpageVC(vc);
-    }
-}
-- (void)viewDidAppear:(BOOL)animated {
-    %orig;
-    UIViewController *vc = (UIViewController *)self;
-    if (DKDarkIsProfileSubpageController(vc)) {
-        DKDarkSyncProfileSubpageVC(vc);
-        DKDarkScheduleCoalescedSync(vc, DKDarkSurfaceScopeProfileSubpage);
-    }
-}
-- (UIStatusBarStyle)preferredStatusBarStyle {
-    UIViewController *vc = (UIViewController *)self;
-    if (DKDarkIsProfileSubpageController(vc) && DKDarkEffectiveForView(vc.viewIfLoaded)) {
-        return UIStatusBarStyleLightContent;
-    }
-    return %orig;
-}
-%end
-
 %end
 
 %group DKDarkLynxViewLiveHooks
@@ -2209,10 +1842,10 @@ static void DKDarkApplyReusableView(UIView *view, BOOL mounted) {
 - (void)layoutSubviews {
     %orig;
     UIView *lv = (UIView *)self;
-    if (!NSThread.isMainThread || !lv.window) return;
+    if (!lv.window || !DKDarkEffectiveForView(lv)) return;
     UIViewController *owner = nil;
     DKDarkSurfaceScope scope = DKDarkScopeForView(lv, &owner);
-    if (scope == DKDarkSurfaceScopeNone || !DKDarkEffectiveForView(lv)) return;
+    if (scope == DKDarkSurfaceScopeNone) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
@@ -2224,10 +1857,10 @@ static void DKDarkApplyReusableView(UIView *view, BOOL mounted) {
 - (void)didAddSubview:(UIView *)subview {
     %orig(subview);
     UIView *lv = (UIView *)self;
-    if (!NSThread.isMainThread || !subview || !lv.window) return;
+    if (!subview || !lv.window || !DKDarkEffectiveForView(lv)) return;
     UIViewController *owner = nil;
     DKDarkSurfaceScope scope = DKDarkScopeForView(lv, &owner);
-    if (scope == DKDarkSurfaceScopeNone || !DKDarkEffectiveForView(lv)) return;
+    if (scope == DKDarkSurfaceScopeNone) return;
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     CGFloat w = (scope == DKDarkSurfaceScopeSideBar && owner.isViewLoaded)
@@ -2242,14 +1875,14 @@ static void DKDarkApplyReusableView(UIView *view, BOOL mounted) {
 %group DKDarkLynxLayerLiveHooks
 %hook DKDarkLiveLynxLayerTarget
 - (void)setContents:(id)contents {
-    if (NSThread.isMainThread && !gDKDarkWritingLayerContents && contents) {
+    if (!gDKDarkWritingLayerContents && contents) {
         CALayer *layer = (CALayer *)self;
         id del = layer.delegate;
         if (del && ((!gDKLynxTextViewCls || [del isKindOfClass:gDKLynxTextViewCls])
                     || [NSStringFromClass([del class]) containsString:@"LynxText"])) {
             UIView *view = [del isKindOfClass:UIView.class] ? (UIView *)del : nil;
-            if (view.window && DKDarkScopeForView(view, NULL) != DKDarkSurfaceScopeNone
-                && DKDarkEffectiveForView(view)
+            if (view && view.window && DKDarkEffectiveForView(view)
+                && DKDarkScopeForView(view, NULL) != DKDarkSurfaceScopeNone
                 && CFGetTypeID((__bridge CFTypeRef)contents) == CGImageGetTypeID()) {
                 id prevOrig = objc_getAssociatedObject(layer, &kDKDarkOrigLayerContentsKey);
                 id prevMapped = objc_getAssociatedObject(layer, &kDKDarkAppliedLayerContentsKey);
@@ -2326,86 +1959,6 @@ static void DKDarkApplyReusableView(UIView *view, BOOL mounted) {
 %end
 %end
 
-%group DKSettingsDarkVCHooks
-%hook DKSettingsBaseVCHookTarget
-- (UIStatusBarStyle)preferredStatusBarStyle {
-    UIViewController *vc = (UIViewController *)self;
-    if (DKDarkEffectiveForView(vc.viewIfLoaded)) return UIStatusBarStyleLightContent;
-    return %orig;
-}
-- (UIViewController *)childViewControllerForStatusBarStyle {
-    UIViewController *vc = (UIViewController *)self;
-    if (DKDarkEffectiveForView(vc.viewIfLoaded)) return nil;
-    return %orig;
-}
-- (void)viewDidLoad {
-    %orig;
-    DKDarkSyncSettingsVC((UIViewController *)self);
-}
-- (void)viewWillAppear:(BOOL)animated {
-    %orig;
-    DKDarkSyncSettingsVC((UIViewController *)self);
-}
-- (void)viewDidAppear:(BOOL)animated {
-    %orig;
-    UIViewController *vc = (UIViewController *)self;
-    DKDarkSyncSettingsVC(vc);
-    DKDarkScheduleCoalescedSync(vc, DKDarkSurfaceScopeSettings);
-}
-- (void)viewDidLayoutSubviews {
-    %orig;
-    UIViewController *vc = (UIViewController *)self;
-    if (DKDarkEffectiveForView(vc.viewIfLoaded)) {
-        DKDarkScheduleCoalescedSync(vc, DKDarkSurfaceScopeSettings);
-    }
-}
-%end
-%end
-
-%group DKSettingsThemeReloadHooks
-%hook DKSettingsThemeReloadTarget
-- (void)awe_themeReload {
-    %orig;
-    DKDarkSyncSettingsVC((UIViewController *)self);
-}
-%end
-%end
-
-static void DKDarkApplySettingsCell(UIView *cell) {
-    if (!cell || !DKDarkEffectiveForView(cell)) return;
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    CGFloat w = cell.window ? CGRectGetWidth(cell.window.bounds) : CGRectGetWidth(UIScreen.mainScreen.bounds);
-    DKDarkApplySubtree(cell, DKDarkSurfaceScopeSettings, w > 200.0 ? w : 390.0, 2);
-    [CATransaction commit];
-}
-
-%group DKSettingsCellDarkHooks
-%hook DKSettingsCellHookTarget
-- (void)setItemModel:(id)model {
-    %orig;
-    DKDarkApplySettingsCell((UIView *)self);
-}
-- (void)updateSubviewsColor {
-    %orig;
-    DKDarkApplySettingsCell((UIView *)self);
-}
-- (void)updateSubviewsAfterLayout {
-    %orig;
-    DKDarkApplySettingsCell((UIView *)self);
-}
-%end
-%end
-
-%group DKSettingsCellThemeReloadHooks
-%hook DKSettingsCellThemeReloadTarget
-- (void)awe_themeReload {
-    %orig;
-    DKDarkApplySettingsCell((UIView *)self);
-}
-%end
-%end
-
 %ctor {
     Class sideBarVCCls = NSClassFromString(@"AWELeftSideBarViewController");
     if (sideBarVCCls) {
@@ -2464,24 +2017,4 @@ static void DKDarkApplySettingsCell(UIView *cell) {
     if (profileLynxCls) {
         %init(DKProfileSubpageDarkLynxVCHooks, DKProfileLynxVCHookTarget = profileLynxCls);
     }
-    Class settingsBaseCls = NSClassFromString(@"AWESettingBaseViewController");
-    if (settingsBaseCls) {
-        %init(DKSettingsDarkVCHooks, DKSettingsBaseVCHookTarget = settingsBaseCls);
-        if (class_getInstanceMethod(settingsBaseCls, @selector(awe_themeReload))) {
-            %init(DKSettingsThemeReloadHooks, DKSettingsThemeReloadTarget = settingsBaseCls);
-        }
-    }
-    Class settingsCellCls = NSClassFromString(@"AWESettingsTableViewCell");
-    if (settingsCellCls) {
-        %init(DKSettingsCellDarkHooks, DKSettingsCellHookTarget = settingsCellCls);
-        if (class_getInstanceMethod(settingsCellCls, @selector(awe_themeReload))) {
-            %init(DKSettingsCellThemeReloadHooks, DKSettingsCellThemeReloadTarget = settingsCellCls);
-        }
-    }
-    [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillEnterForegroundNotification
-                                                    object:nil
-                                                     queue:NSOperationQueue.mainQueue
-                                                usingBlock:^(__unused NSNotification *note) {
-        DKSideBarMallDarkThemeRefresh();
-    }];
 }
