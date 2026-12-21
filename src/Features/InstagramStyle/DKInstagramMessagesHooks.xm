@@ -289,7 +289,6 @@ static UIImage *DKInsMsgRenderSearchIcon(void) {
 
 - (void)refreshThemeAndTitle {
     BOOL dark = DKInsPageInterfaceStyle(self) == UIUserInterfaceStyleDark;
-    UIColor *bg = DKInsPageBackground(dark);
     UIColor *ink = dark ? UIColor.whiteColor : [UIColor colorWithWhite:0.06 alpha:1.0];
     UIColor *pillBg = dark
         ? DKInsDarkControlColor()
@@ -298,7 +297,8 @@ static UIImage *DKInsMsgRenderSearchIcon(void) {
         ? DKInsDarkSecondaryInk()
         : [UIColor colorWithWhite:0.46 alpha:1.0];
 
-    _bgFillView.backgroundColor = bg;
+    // 覆盖层保持透明底色：壁纸由消息页皮肤的导航栏垫层提供，顶栏不再压一层不透明纯色。
+    _bgFillView.backgroundColor = UIColor.clearColor;
     _titleLabel.text = DKInsMsgCurrentUsername();
     _titleLabel.textColor = ink;
     _chevronView.tintColor = ink;
@@ -791,7 +791,7 @@ static void DKInsSyncMessagesNavBar(AWENavigationBar *bar) {
         if (!CGRectEqualToRect(overlay.frame, desiredFrame)) overlay.frame = desiredFrame;
         [overlay refreshThemeAndTitle];
         BOOL dark = DKInsPageInterfaceStyle(bar) == UIUserInterfaceStyleDark;
-        bar.backgroundColor = DKInsPageBackground(dark);
+        bar.backgroundColor = DKPrefBool(DKKeyMessageSkinEnabled) ? UIColor.clearColor : DKInsPageBackground(dark);
     } else {
         if (overlay) {
             [overlay removeFromSuperview];
@@ -818,7 +818,7 @@ static void DKInsSyncMessagesNavBar(AWENavigationBar *bar) {
                 objc_setAssociatedObject(bar, &kDKInsMsgSavedBgKey,
                                          bar.backgroundColor ?: [NSNull null], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             }
-            bar.backgroundColor = DKMessagesEffectivePageBackground(dark);
+            bar.backgroundColor = DKPrefBool(DKKeyMessageSkinEnabled) ? UIColor.clearColor : DKMessagesEffectivePageBackground(dark);
             DKInsMsgSyncSubtreeContentColors(bar, YES, dark, 0);
         } else {
             if (savedBg) {

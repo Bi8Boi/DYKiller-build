@@ -106,6 +106,9 @@ void DKMessageSkinClearWallpaper(void) {
 @property (nonatomic, strong) DKMessageSkinBackdropView *backdrop;
 @property (nonatomic, strong) DKMessageSkinBackdropView *navBackdrop;
 @property (nonatomic, weak) UIView *navBackdropHost;
+@property (nonatomic, weak) UIView *styledNavBar;
+@property (nonatomic, strong) id styledNavBarSavedBg;
+@property (nonatomic) BOOL styledNavBarBgSaved;
 @property (nonatomic, strong) DKMessageSkinView *skinView;
 @property (nonatomic, strong) DKMessageSkinCapsuleView *capsule;
 @property (nonatomic, strong) NSMutableArray<UIView *> *hiddenViews;
@@ -322,13 +325,17 @@ static DKMessageSkinItem *DKMsgConvertModel(id element, NSUInteger index) {
 
     NSInteger type = DKMsgIntegerValue(model, @[@"type", @"conversationType"], 0);
     NSInteger participants = DKMsgIntegerValue(model, @[@"participantsCount", @"memberCount"], 0);
-    BOOL isGroup = (type == 2) || (participants > 1)
+    // 抖音 41.5 实测：单聊 type=0 / participantsCount=2，群聊 type=100 / participantsCount>=3，
+    // 旧判定 participants > 1 会把所有单聊都算成群聊。
+    BOOL isGroup = (type == 2 || type == 100) || (participants > 2)
         || DKMsgBoolValue(model, @[@"isGroup", @"isGroupChat", @"isFansGroup", @"isLiveFansGroupOrContentCreatorFansGroup"], NO)
         || DKMsgBoolValue(element, @[@"isGroup", @"isGroupChat"], NO);
 
-    BOOL isOfficial = DKMsgBoolValue(model, @[@"isOfficialAccount", @"shouldBeConsideredAsNoticeWhenSorting", @"isEcomBox",
-                                              @"isEcomBoxSession", @"isHiHiBox", @"isHiHiBoxSession", @"isAuthorService",
-                                              @"isFormatAssistant", @"isAIAssistantInIM", @"isOfficial"], NO);
+    BOOL isOfficialModel = [NSStringFromClass([model class]) containsString:@"OfficialChat"];
+    BOOL isOfficial = isOfficialModel || type == 1000
+        || DKMsgBoolValue(model, @[@"isOfficialAccount", @"shouldBeConsideredAsNoticeWhenSorting", @"isEcomBox",
+                                    @"isEcomBoxSession", @"isHiHiBox", @"isHiHiBoxSession", @"isAuthorService",
+                                    @"isFormatAssistant", @"isAIAssistantInIM", @"isOfficial"], NO);
     NSInteger boxType = DKMsgIntegerValue(model, @[@"boxType"], 0);
     NSString *roleTag = DKMsgStringValue(model, @[@"officialRoleTag"]);
     BOOL isSystem = isOfficial || boxType > 0 || roleTag.length > 0 || type == 1003
@@ -424,9 +431,7 @@ static void DKMsgSkinHideNativeChrome(UIViewController *vc, DKMessageSkinState *
         visited++;
         if (view == state.backdrop || view == state.skinView || view == state.capsule) continue;
         BOOL target = NO;
-        NSString *className = NSStringFromClass(view.class);
         if ([view isKindOfClass:UILabel.class] && [((UILabel *)view).text isEqualToString:@"消息"]) target = YES;
-        if (view.tag == 918273 || [className containsString:@"DKInsMessagesNavOverlay"]) target = YES; // Instagram 消息页导航栏覆盖层
         if (target && !view.hidden) {
             view.hidden = YES;
             [state.hiddenViews addObject:view];
@@ -449,24 +454,60 @@ static void DKMessageSkinLayout(id vcObject) {
         state.table.userInteractionEnabled = NO;
     }
     UIView *navBar = DKMsgSkinFindNavBar(vc);
+    UIView *insOverlay = nil;
+    if (navBar) {
+        for (UIView *sub in navBar.subviews) {
+            NSString *subClass = NSStringFromClass(sub.class);
+            if (sub.tag == 918273 || [subClass containsString:@"DKInsMessagesNavOverlay"]) {
+                insOverlay = sub;
+                break;
+            }
+        }
+    }
+    if (navBar) {
+        if (state.styledNavBar != navBar) {
+            if (state.styledNavBar && state.styledNavBarBgSaved) {
+                state.styledNavBar.backgroundColor = [state.styledNavBarSavedBg isKindOfClass:UIColor.class]
+                    ? (UIColor *)state.styledNavBarSavedBg : nil;
+            }
+            state.styledNavBar = navBar;
+            state.styledNavBarSavedBg = navBar.backgroundColor ?: [NSNull null];
+            state.styledNavBarBgSaved = YES;
+        }
+        // 顶栏保持透明，让后面的壁纸透出来；INS 消息页覆盖层本身也改为透明底色。
+        if (navBar.backgroundColor != nil && ![navBar.backgroundColor isEqual:UIColor.clearColor]) {
+            navBar.backgroundColor = UIColor.clearColor;
+        }
+    }
     CGRect navRect = navBar ? [navBar convertRect:navBar.bounds toView:root] : CGRectZero;
     // 消息列表控制器的 view 通常已位于导航栏下方；找到祖先导航栏时按转换后的底边裁剪，找不到则从 0 开始。
     CGFloat navBottom = navBar ? MAX(0.0, CGRectGetMaxY(navRect)) : 0.0;
+    if (insOverlay && !insOverlay.hidden) {
+        // INS 搜索胶囊伸到导航栏下方，内容需要从覆盖层底边开始，避免筛选胶囊被它压住。
+        CGRect overlayRect = [insOverlay convertRect:insOverlay.bounds toView:root];
+        navBottom = MAX(navBottom, CGRectGetMaxY(overlayRect));
+    }
     state.skinView.frame = CGRectMake(0.0, navBottom, CGRectGetWidth(bounds), MAX(0.0, CGRectGetHeight(bounds) - navBottom));
     if (state.capsule) {
         CGFloat capsuleW = 78.0;
         CGFloat capsuleH = 36.0;
-        if (navBar) {
-            if (state.capsule.superview != navBar) [navBar addSubview:state.capsule];
-            CGFloat barHeight = CGRectGetHeight(navBar.bounds);
-            CGFloat y = MAX(0.0, barHeight - 44.0) + (44.0 - capsuleH) * 0.5;
-            state.capsule.frame = CGRectMake((CGRectGetWidth(navBar.bounds) - capsuleW) * 0.5, y, capsuleW, capsuleH);
-            [navBar bringSubviewToFront:state.capsule];
-        } else {
-            if (state.capsule.superview != root) [root addSubview:state.capsule];
-            CGFloat centerY = root.safeAreaInsets.top + 22.0;
-            state.capsule.frame = CGRectMake((CGRectGetWidth(bounds) - capsuleW) * 0.5, centerY - capsuleH * 0.5, capsuleW, capsuleH);
-            [root bringSubviewToFront:state.capsule];
+        state.capsule.alpha = 1.0;
+        // 有 INS 透明覆盖层时用原生 INS 标题/搜索/新建按钮，不再叠自己的「消息」胶囊；关闭 INS 消息页时用胶囊兜底。
+        BOOL hasInsHeader = insOverlay && !insOverlay.hidden;
+        state.capsule.hidden = hasInsHeader;
+        if (!hasInsHeader) {
+            if (navBar) {
+                if (state.capsule.superview != navBar) [navBar addSubview:state.capsule];
+                CGFloat barHeight = CGRectGetHeight(navBar.bounds);
+                CGFloat y = MAX(0.0, barHeight - 44.0) + (44.0 - capsuleH) * 0.5;
+                state.capsule.frame = CGRectMake((CGRectGetWidth(navBar.bounds) - capsuleW) * 0.5, y, capsuleW, capsuleH);
+                [navBar bringSubviewToFront:state.capsule];
+            } else {
+                if (state.capsule.superview != root) [root addSubview:state.capsule];
+                CGFloat centerY = root.safeAreaInsets.top + 22.0;
+                state.capsule.frame = CGRectMake((CGRectGetWidth(bounds) - capsuleW) * 0.5, centerY - capsuleH * 0.5, capsuleW, capsuleH);
+                [root bringSubviewToFront:state.capsule];
+            }
         }
     }
 }
@@ -494,6 +535,13 @@ static void DKMsgSkinDetach(UIViewController *vc, DKMessageSkinState *state) {
         state.table.userInteractionEnabled = state.tableUserInteraction;
     }
     for (UIView *view in state.hiddenViews) view.hidden = NO;
+    if (state.styledNavBar && state.styledNavBarBgSaved) {
+        state.styledNavBar.backgroundColor = [state.styledNavBarSavedBg isKindOfClass:UIColor.class]
+            ? (UIColor *)state.styledNavBarSavedBg : nil;
+        state.styledNavBar = nil;
+        state.styledNavBarSavedBg = nil;
+        state.styledNavBarBgSaved = NO;
+    }
     [state.backdrop removeFromSuperview];
     [state.navBackdrop removeFromSuperview];
     [state.skinView removeFromSuperview];
@@ -625,9 +673,17 @@ NSString *DKMessageSkinStatus(void) {
         UITableView *table = DKMsgSkinFindTable(vc);
         NSArray *rawModels = DKMsgRawModels(vc, table);
         DKMessageSkinState *state = objc_getAssociatedObject(vc, &kDKMsgSkinStateKey);
-        [out appendFormat:@"  VC=%@ 导航栏=%@ 覆盖=%@ 原生会话=%lu 皮肤=%@\n",
-            NSStringFromClass(vc.class), DKMsgSkinFindNavBar(vc) ? NSStringFromClass(DKMsgSkinFindNavBar(vc).class) : @"无",
+        UIView *probeNav = DKMsgSkinFindNavBar(vc);
+        UIView *probeOverlay = nil;
+        for (UIView *sub in probeNav.subviews) {
+            NSString *subClass = NSStringFromClass(sub.class);
+            if (sub.tag == 918273 || [subClass containsString:@"DKInsMessagesNavOverlay"]) { probeOverlay = sub; break; }
+        }
+        CGFloat barBgAlpha = probeNav.backgroundColor ? CGColorGetAlpha(probeNav.backgroundColor.CGColor) : -1.0;
+        [out appendFormat:@"  VC=%@ 导航栏=%@ 覆盖=%@ INS覆盖=%d 栏底透明=%.2f 胶囊隐藏=%d 原生会话=%lu 皮肤=%@\n",
+            NSStringFromClass(vc.class), probeNav ? NSStringFromClass(probeNav.class) : @"无",
             state.capsule.superview ? NSStringFromClass(state.capsule.superview.class) : @"未挂载",
+            probeOverlay ? 1 : 0, barBgAlpha, state.capsule.hidden ? 1 : 0,
             (unsigned long)rawModels.count, state.active ? @"已套用" : @"未套用"];
         NSUInteger index = 0;
         for (id element in rawModels) {
