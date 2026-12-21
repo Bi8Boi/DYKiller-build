@@ -479,6 +479,20 @@ static NSString *const DKKeyMessageDailyMode        = @"DYKillerMessageDailyMode
 static NSString *const DKKeyMessageFriendAvatarMode = @"DYKillerMessageFriendAvatarMode";
 static NSString *const DKKeyMessageInteractionMode  = @"DYKillerMessageInteractionMode";
 
+#pragma mark - 功能组：消息页美化（壁纸 + 液态玻璃分组卡片）
+
+static NSString *const DKKeyMessageSkinEnabled       = @"DYKillerMessageSkinEnabled";
+// 壁纸选择 / 清除动作行标识（不存值）；背景图保存在应用 Caches/DYKiller/message-skin-wallpaper.jpg。
+static NSString *const DKKeyMessageSkinWallpaperPick = @"DYKillerMessageSkinWallpaperPick";
+static NSString *const DKKeyMessageSkinWallpaperClear = @"DYKillerMessageSkinWallpaperClear";
+// 顶部筛选胶囊（全部 / 未读 / 置顶 / 群聊）。
+static NSString *const DKKeyMessageSkinPills         = @"DYKillerMessageSkinPills";
+// 壁纸压暗百分比（0–80，默认 35）。
+static NSString *const DKKeyMessageSkinDim           = @"DYKillerMessageSkinDim";
+// 玻璃材质单选（DKMakeGlassChoice）：总开关 + 清透档。
+static NSString *const DKKeyMessageSkinGlass         = @"DYKillerMessageSkinGlass";
+static NSString *const DKKeyMessageSkinGlassClear    = @"DYKillerMessageSkinGlassClear";
+
 #pragma mark - 功能组：聊天页输入区
 
 static NSString *const DKKeyChatRemoveEmojiSuggestions = @"DYKillerChatRemoveEmojiSuggestions";

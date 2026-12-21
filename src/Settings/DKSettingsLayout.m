@@ -258,6 +258,20 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyChatGroupZoneNoAutoExpand, @"ic_hamburgeruparrow_outlined_20"),
                 ]),
             ]),
+            DKPage(@"消息页美化", @"ic_magic_outlined_20", @[
+                DKSectionWithFooter(@"整体", @"开启后消息页改为壁纸背景 + 液态玻璃分组卡片：顶部「消息」玻璃胶囊、全部 / 未读 / 置顶 / 群聊筛选胶囊，以及置顶会话 / 好友消息 / 群聊消息 / 系统通知四组可折叠卡片。点卡片行进入会话，点分组标题折叠或展开。", @[
+                    DKRow(DKKeyMessageSkinEnabled, @"ic_magic_outlined_20"),
+                ]),
+                DKSectionWithFooter(@"壁纸", @"未设置背景图时使用默认深色渐变。壁纸保存在应用缓存目录，不参与备份。", @[
+                    DKRow(DKKeyMessageSkinWallpaperPick, @"ic_image_outlined_20"),
+                    DKRow(DKKeyMessageSkinDim, @"ic_eyeslash_outlined_20"),
+                    DKRow(DKKeyMessageSkinWallpaperClear, @"ic_trash_outlined_20"),
+                ]),
+                DKSectionWithFooter(@"筛选与材质", @"筛选胶囊与玻璃材质即时生效；玻璃材质在 iOS 26 及以上使用系统液态玻璃，旧系统使用深色模糊。", @[
+                    DKRow(DKKeyMessageSkinPills, @"ic_switch_outlined"),
+                    DKRow(DKKeyMessageSkinGlass, @"ic_module_outlined_20"),
+                ]),
+            ]),
         ]),
         DKSection(@"个人主页", @[
             DKPage(@"个人主页精简", @"ic_personcircleclean_outlined_20", @[
