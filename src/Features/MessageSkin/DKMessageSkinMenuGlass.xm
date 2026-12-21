@@ -13,6 +13,7 @@
 #import <objc/runtime.h>
 
 static const NSInteger kDKMsgMenuGlassTag = 0x51A55;
+static NSString *gDKMsgMenuGlassDiag;
 
 static UIView *DKMsgMenuCardContainer(UIView *sheet) {
     if (!sheet) return nil;
@@ -42,11 +43,23 @@ static void DKMsgMenuApplyGlass(id sheetObject) {
     if (!container) return;
 
     container.backgroundColor = UIColor.clearColor;
+    container.layer.backgroundColor = UIColor.clearColor.CGColor;
     container.clipsToBounds = YES;
     container.layer.cornerRadius = 20.0;
     if (@available(iOS 13.0, *)) container.layer.cornerCurve = kCACornerCurveContinuous;
     container.layer.borderWidth = 0.8;
     container.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+
+    // 原生卡片可能还有独立的背景 sublayer，全部隐藏，避免盖住玻璃。
+    NSMutableSet<NSValue *> *viewLayers = [NSMutableSet set];
+    for (UIView *sub in container.subviews) {
+        if (sub.layer) [viewLayers addObject:[NSValue valueWithPointer:(__bridge void *)sub.layer]];
+    }
+    for (CALayer *layer in container.layer.sublayers) {
+        if (![viewLayers containsObject:[NSValue valueWithPointer:(__bridge void *)layer]]) {
+            layer.hidden = YES;
+        }
+    }
 
     UIVisualEffectView *glass = [container viewWithTag:kDKMsgMenuGlassTag];
     if (![glass isKindOfClass:UIVisualEffectView.class]) {
@@ -57,6 +70,7 @@ static void DKMsgMenuApplyGlass(id sheetObject) {
         glass.layer.cornerRadius = 20.0;
         if (@available(iOS 13.0, *)) glass.layer.cornerCurve = kCACornerCurveContinuous;
         glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+        glass.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
         [container insertSubview:glass atIndex:0];
     }
     if (!CGRectEqualToRect(glass.frame, container.bounds)) glass.frame = container.bounds;
@@ -65,11 +79,28 @@ static void DKMsgMenuApplyGlass(id sheetObject) {
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
         effect.interactive = YES;
         glass.effect = effect;
-        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.06];
+        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
     } else {
         glass.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
         glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
     }
+
+    NSMutableString *layersDesc = [NSMutableString string];
+    for (CALayer *layer in container.layer.sublayers) {
+        if (layersDesc.length) [layersDesc appendString:@","];
+        [layersDesc appendFormat:@"%@%@", NSStringFromClass([layer class]), layer.hidden ? @"(隐)" : @""];
+    }
+    gDKMsgMenuGlassDiag = [NSString stringWithFormat:@"菜单玻璃：容器=%@ 底色=%@ 层底=%@ 层=[%@] 玻璃=%p 效果=%@ 亮=%.2f 描边=%.2f 帧=%@",
+        NSStringFromClass([container class]),
+        container.backgroundColor ?: @"nil",
+        container.layer.backgroundColor ? (__bridge id)container.layer.backgroundColor : @"nil",
+        layersDesc, (__bridge void *)glass, glass.effect ? NSStringFromClass([glass.effect class]) : @"nil",
+        glass.contentView.backgroundColor ? 1.0 : 0.0, container.layer.borderWidth,
+        NSStringFromCGRect(glass.frame)];
+}
+
+NSString *DKMsgMenuGlassStatus(void) {
+    return gDKMsgMenuGlassDiag ?: @"菜单玻璃：未出现";
 }
 
 @interface AWEPopoverActionSheet : UIView

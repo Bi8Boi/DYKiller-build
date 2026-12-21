@@ -765,6 +765,8 @@ NSString *DKMessageSkinStatus(void) {
     if (gDKMsgSkinLastLongPress.length) {
         [out appendFormat:@"  最近长按：%@\n", gDKMsgSkinLastLongPress];
     }
+    extern NSString *DKMsgMenuGlassStatus(void);
+    [out appendFormat:@"  %@\n", DKMsgMenuGlassStatus()];
     return [out stringByAppendingString:@"\n"];
 }
 
