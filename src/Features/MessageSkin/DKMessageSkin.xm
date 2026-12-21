@@ -636,7 +636,7 @@ NSString *DKMessageSkinStatus(void) {
             id model = chat ?: element;
             DKMessageSkinItem *item = DKMsgConvertModel(element, index);
             [out appendFormat:@"    [%lu] %@ 模型=%@ 标题=%@ 类型=%ld 人数=%ld 群ID=%@ 群名=%@ 群标志=%d 分类=%ld 置顶=%d 未读=%ld 头像=%@\n",
-                (unsigned long)index, item ? @"OK" : @"跳过", NSStringFromClass(model.class), item.title ?: @"-",
+                (unsigned long)index, item ? @"OK" : @"跳过", NSStringFromClass([model class]), item.title ?: @"-",
                 (long)DKMsgIntegerValue(model, @[@"type", @"conversationType"], 0),
                 (long)DKMsgIntegerValue(model, @[@"participantsCount", @"memberCount"], 0),
                 DKMsgStringValue(model, @[@"groupID"]) ?: @"-", DKMsgStringValue(model, @[@"groupName"]) ?: @"-",
