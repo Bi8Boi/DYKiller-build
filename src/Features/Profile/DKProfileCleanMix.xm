@@ -10,6 +10,16 @@
 @interface AWEProfileMixCollectionViewCell : UICollectionViewCell
 @property (nonatomic, strong) AWEProfileMixViewController *mixViewController;
 @end
+@interface AWEPostWorkHorizontalSectionController : NSObject
+- (UIEdgeInsets)inset;
+- (void)configCell:(id)cell index:(NSInteger)index model:(id)model;
+- (CGSize)sizeForItemAtIndex:(NSInteger)index model:(id)model collectionViewSize:(CGSize)size;
+@end
+@interface DKMixWeakRef : NSObject
+@property (nonatomic, weak) id target;
+@end
+@implementation DKMixWeakRef
+@end
 @interface AWEProfileMixItemCollectionViewCell : UICollectionViewCell
 @property (nonatomic, readonly) UILabel *titleLabel;
 @end
@@ -34,7 +44,9 @@
 @end
 
 static char kDKMixHiddenPaths, kDKMixEmpty, kDKMixEmptyPath, kDKMixRelayoutPending, kDKMixCellCollapsed;
+static char kDKMixSectionCellRef, kDKMixSectionCollapsed, kDKMixSectionUpdatePending;
 static NSHashTable<UICollectionView *> *gMixLists, *gCollapsedWorkLists;
+static NSHashTable *gMixSections;
 static NSHashTable<AWEProfileMixCollectionViewCell *> *gMixCells;
 static NSMutableSet<Class> *gHookedOuterDelegateClasses;
 static NSMutableDictionary<NSString *, NSValue *> *gOrigOuterSizeIMPs;
@@ -53,6 +65,45 @@ static UICollectionView *DKMixParentList(UIView *mix) {
         if ([v isKindOfClass:UICollectionView.class] && v != mix) return (UICollectionView *)v;
     }
     return nil;
+}
+
+static UICollectionView *DKMixParentListForCell(UIView *cell) {
+    for (UIView *v = cell.superview; v; v = v.superview) {
+        if ([v isKindOfClass:UICollectionView.class]) return (UICollectionView *)v;
+    }
+    return nil;
+}
+
+// 入口横条由 AWEPostWorkHorizontalSectionController 提供；只在它配置了入口 cell 时，
+// 按入口是否已全部隐藏把分区高度/内边距归零，让原生列表自行上移作品，不改布局类。
+static void DKMixSyncSectionCollapse(void) {
+    if (!NSThread.isMainThread) {
+        dispatch_async(dispatch_get_main_queue(), ^{ DKMixSyncSectionCollapse(); });
+        return;
+    }
+    for (id section in gMixSections.allObjects) {
+        DKMixWeakRef *ref = objc_getAssociatedObject(section, &kDKMixSectionCellRef);
+        UIView *cell = ref.target;
+        BOOL collapsed = cell && [objc_getAssociatedObject(cell, &kDKMixCellCollapsed) boolValue];
+        BOOL was = [objc_getAssociatedObject(section, &kDKMixSectionCollapsed) boolValue];
+        if (collapsed == was) continue;
+        objc_setAssociatedObject(section, &kDKMixSectionCollapsed, collapsed ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (objc_getAssociatedObject(section, &kDKMixSectionUpdatePending)) continue;
+        objc_setAssociatedObject(section, &kDKMixSectionUpdatePending, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        __weak id weakSection = section;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            id strongSection = weakSection;
+            if (!strongSection) return;
+            objc_setAssociatedObject(strongSection, &kDKMixSectionUpdatePending, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            DKMixWeakRef *currentRef = objc_getAssociatedObject(strongSection, &kDKMixSectionCellRef);
+            UICollectionView *list = DKMixParentListForCell(currentRef.target);
+            if (!list) return;
+            [list.collectionViewLayout invalidateLayout];
+            @try { [list performBatchUpdates:nil completion:nil]; } @catch (__unused NSException *e) {
+                [list setNeedsLayout];
+            }
+        });
+    }
 }
 
 static id DKMixEnclosingController(UIView *view, Class targetCls) {
@@ -153,6 +204,7 @@ static void DKMixScheduleOuterRelayout(UICollectionView *list) {
             }
             [current setNeedsLayout];
             [current layoutIfNeeded];
+            DKMixSyncSectionCollapse();
         }];
     });
 }
@@ -215,6 +267,7 @@ static void DKMixSync(UICollectionView *mix) {
             DKMixScheduleOuterRelayout(list);
         }
     }
+    DKMixSyncSectionCollapse();
 }
 
 void DKProfileMixRefresh(void) {
@@ -238,6 +291,7 @@ void DKProfileMixRefresh(void) {
         [mix.collectionViewLayout invalidateLayout];
         [mix setNeedsLayout];
     }
+    DKMixSyncSectionCollapse();
 }
 
 %hook AWEProfileMixCollectionView
@@ -280,6 +334,44 @@ void DKProfileMixRefresh(void) {
     DKMixApplyCellCollapsed(self, nil, NO);
     %orig;
 }
+%end
+
+%group DKMixHorizontalConfigHooks
+%hook AWEPostWorkHorizontalSectionController
+- (void)configCell:(id)cell index:(NSInteger)index model:(id)model {
+    %orig;
+    if (![cell isKindOfClass:%c(AWEProfileMixCollectionViewCell)]) return;
+    if (!gMixSections) gMixSections = [NSHashTable weakObjectsHashTable];
+    [gMixSections addObject:self];
+    DKMixWeakRef *ref = objc_getAssociatedObject(self, &kDKMixSectionCellRef);
+    if (!ref) {
+        ref = [[DKMixWeakRef alloc] init];
+        objc_setAssociatedObject(self, &kDKMixSectionCellRef, ref, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    ref.target = cell;
+    DKMixSyncSectionCollapse();
+}
+%end
+%end
+
+%group DKMixHorizontalSizeHooks
+%hook AWEPostWorkHorizontalSectionController
+- (CGSize)sizeForItemAtIndex:(NSInteger)index model:(id)model collectionViewSize:(CGSize)size {
+    if ([objc_getAssociatedObject(self, &kDKMixSectionCollapsed) boolValue]) {
+        return CGSizeMake(size.width, 0.0);
+    }
+    return %orig;
+}
+%end
+%end
+
+%group DKMixHorizontalInsetHooks
+%hook AWEPostWorkHorizontalSectionController
+- (UIEdgeInsets)inset {
+    if ([objc_getAssociatedObject(self, &kDKMixSectionCollapsed) boolValue]) return UIEdgeInsetsZero;
+    return %orig;
+}
+%end
 %end
 
 %group DKMixItemSize
@@ -367,6 +459,16 @@ static BOOL DKMixIsCollapsedSectionInListVC(AWEBaseListViewController *vc, NSInt
     gHookedOuterDelegateClasses = [NSMutableSet set];
     gOrigOuterSizeIMPs = [NSMutableDictionary dictionary];
     %init;
+    Class horizontalCls = NSClassFromString(@"AWEPostWorkHorizontalSectionController");
+    if ([horizontalCls instancesRespondToSelector:@selector(configCell:index:model:)]) {
+        %init(DKMixHorizontalConfigHooks);
+    }
+    if ([horizontalCls instancesRespondToSelector:@selector(sizeForItemAtIndex:model:collectionViewSize:)]) {
+        %init(DKMixHorizontalSizeHooks);
+    }
+    if ([horizontalCls instancesRespondToSelector:@selector(inset)]) {
+        %init(DKMixHorizontalInsetHooks);
+    }
     Class cls = NSClassFromString(@"AWEProfileMixViewController");
     if ([cls instancesRespondToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)]) {
         %init(DKMixItemSize);
