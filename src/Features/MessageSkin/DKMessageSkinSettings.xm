@@ -65,6 +65,8 @@ static BOOL gDKMsgSkinPickerBusy = NO;
     [NSUserDefaults.standardUserDefaults registerDefaults:@{
         DKKeyMessageSkinPills: @YES,
         DKKeyMessageSkinGlass: @YES,
+        DKKeyMessageMenuGlass: @YES,
+        DKKeyMessageMenuGlassClear: @YES,
     }];
     DKInvalidatePreferences();
 
@@ -113,5 +115,12 @@ static BOOL gDKMsgSkinPickerBusy = NO;
         return DKSettingsWithInfo(item,
             @"分组卡片与筛选胶囊的材质：关闭为深色半透明卡片；模糊玻璃使用系统 Regular；清透玻璃显示更多壁纸细节。"
             @"顶部「消息」胶囊与筛选胶囊跟随同一档位。");
+    });
+
+    DKSettingsRegister(DKKeyMessageMenuGlass, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeGlassChoice(DKKeyMessageMenuGlass, DKKeyMessageMenuGlassClear, @"长按菜单玻璃材质", nil);
+        return DKSettingsWithInfo(item,
+            @"会话长按弹出的操作菜单材质：关闭恢复抖音原生卡片；模糊玻璃为磨砂毛玻璃；清透玻璃更通透、透出更多壁纸细节。"
+            @"下次打开长按菜单生效。");
     });
 }

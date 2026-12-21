@@ -492,6 +492,9 @@ static NSString *const DKKeyMessageSkinDim           = @"DYKillerMessageSkinDim"
 // 玻璃材质单选（DKMakeGlassChoice）：总开关 + 清透档。
 static NSString *const DKKeyMessageSkinGlass         = @"DYKillerMessageSkinGlass";
 static NSString *const DKKeyMessageSkinGlassClear    = @"DYKillerMessageSkinGlassClear";
+// 会话长按菜单玻璃材质单选（DKMakeGlassChoice）：总开关 + 清透档；默认清透，关闭即原生卡片。
+static NSString *const DKKeyMessageMenuGlass         = @"DYKillerMessageMenuGlass";
+static NSString *const DKKeyMessageMenuGlassClear    = @"DYKillerMessageMenuGlassClear";
 
 #pragma mark - 功能组：聊天页输入区
 

@@ -37,6 +37,8 @@ static UIView *DKMsgMenuCardContainer(UIView *sheet) {
 
 static void DKMsgMenuApplyGlass(id sheetObject) {
     if (!DKPrefBool(DKKeyMessageSkinEnabled)) return;
+    if (!DKPrefBool(DKKeyMessageMenuGlass)) return;
+    BOOL clear = DKPrefBool(DKKeyMessageMenuGlassClear);
     UIView *sheet = (UIView *)sheetObject;
     if (![sheet isKindOfClass:UIView.class]) return;
     UIView *container = DKMsgMenuCardContainer(sheet);
@@ -70,19 +72,21 @@ static void DKMsgMenuApplyGlass(id sheetObject) {
         glass.layer.cornerRadius = 20.0;
         if (@available(iOS 13.0, *)) glass.layer.cornerCurve = kCACornerCurveContinuous;
         glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-        glass.overrideUserInterfaceStyle = UIUserInterfaceStyleLight;
         [container insertSubview:glass atIndex:0];
     }
     if (!CGRectEqualToRect(glass.frame, container.bounds)) glass.frame = container.bounds;
 
+    // 清透：浅色 Regular 玻璃 + 轻微白色染色（当前外观）；模糊：深色 Regular 磨砂毛玻璃。
+    UIUserInterfaceStyle style = clear ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
+    if (glass.overrideUserInterfaceStyle != style) glass.overrideUserInterfaceStyle = style;
     if (@available(iOS 26.0, *)) {
         UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
         effect.interactive = YES;
         glass.effect = effect;
-        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:(clear ? 0.10 : 0.05)];
     } else {
-        glass.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
-        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.08];
+        glass.effect = [UIBlurEffect effectWithStyle:(clear ? UIBlurEffectStyleSystemUltraThinMaterialDark : UIBlurEffectStyleSystemMaterialDark)];
+        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:(clear ? 0.08 : 0.04)];
     }
 
     NSMutableString *layersDesc = [NSMutableString string];
@@ -90,13 +94,14 @@ static void DKMsgMenuApplyGlass(id sheetObject) {
         if (layersDesc.length) [layersDesc appendString:@","];
         [layersDesc appendFormat:@"%@%@", NSStringFromClass([layer class]), layer.hidden ? @"(隐)" : @""];
     }
-    gDKMsgMenuGlassDiag = [NSString stringWithFormat:@"菜单玻璃：容器=%@ 底色=%@ 层底=%@ 层=[%@] 玻璃=%p 效果=%@ 亮=%.2f 描边=%.2f 帧=%@",
+    gDKMsgMenuGlassDiag = [NSString stringWithFormat:@"菜单玻璃：材质=%@ 外观=%@ 容器=%@ 底色=%@ 层底=%@ 层=[%@] 玻璃=%p 效果=%@ 描边=%.2f 帧=%@",
+        clear ? @"清透玻璃" : @"模糊玻璃",
+        glass.overrideUserInterfaceStyle == UIUserInterfaceStyleLight ? @"浅色" : @"深色",
         NSStringFromClass([container class]),
         container.backgroundColor ?: @"nil",
         container.layer.backgroundColor ? (__bridge id)container.layer.backgroundColor : @"nil",
         layersDesc, (__bridge void *)glass, glass.effect ? NSStringFromClass([glass.effect class]) : @"nil",
-        glass.contentView.backgroundColor ? 1.0 : 0.0, container.layer.borderWidth,
-        NSStringFromCGRect(glass.frame)];
+        container.layer.borderWidth, NSStringFromCGRect(glass.frame)];
 }
 
 NSString *DKMsgMenuGlassStatus(void) {
