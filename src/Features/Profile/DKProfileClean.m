@@ -52,7 +52,6 @@ NSString *DKProfileCleanStatus(void) {
     [out appendString:DKProfileCleanNameAreaStatus()];
     [out appendString:DKProfileCleanHeaderStatus()];
     [out appendString:DKProfileCleanTabsStatus()];
-    [out appendString:DKProfileMixStatus()];
     [out appendString:DKProfileSettingsEntryStatus()];
     return out;
 }
