@@ -1,4 +1,5 @@
 // 作品长按面板：按开关加入无水印保存项；与原生「保存至相册」重叠时移除原生项，插件项放在原生项的位置。
+// 宫格排列（每行 2–4 个）开启时，插件保存项并入宫格区，与清屏播放等单按钮一起排在面板上方。
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
 #import "DKLongPressMenu.h"
@@ -90,6 +91,22 @@ static unsigned long long DKFeedActionType(id item) {
     return [value respondsToSelector:@selector(unsignedLongLongValue)] ? [value unsignedLongLongValue] : 0;
 }
 
+// 宫格排列开启时，找到面板里的宫格区（第一个非空普通分组）。
+// 分区钩子已跑过时它就是宫格区；分区钩子还没跑（两个 dataArray 钩子先后顺序不同）时，
+// 保存项加进任一普通分组都会在分区时按单按钮归入宫格区，所以取第一个普通分组即可。
+static NSInteger DKFeedTileGroupIndex(NSArray *groups) {
+    if (DKLongPressMenuColumns(DKLongPressMenuFeed) < 2) return -1;
+    Class groupClass = NSClassFromString(@"AWELongPressPanelViewGroupModel");
+    if (!groupClass) return -1;
+    for (NSUInteger g = 0; g < groups.count; g++) {
+        id group = groups[g];
+        if (![group isKindOfClass:groupClass] || ((AWELongPressPanelViewGroupModel *)group).groupType != 0) continue;
+        NSArray *items = DKMediaValue(group, @"groupArr");
+        if ([items isKindOfClass:NSArray.class] && items.count > 0) return (NSInteger)g;
+    }
+    return -1;
+}
+
 static NSArray *DKFeedMerge(NSArray *groups, NSArray *added, BOOL removeNative) {
     NSInteger nativeGroup = -1, nativeIndex = -1, speedGroup = -1;
     for (NSUInteger g = 0; g < groups.count; g++) {
@@ -102,6 +119,22 @@ static NSArray *DKFeedMerge(NSArray *groups, NSArray *added, BOOL removeNative) 
         }
     }
     NSMutableArray *out = [groups mutableCopy];
+    NSInteger tileGroup = DKFeedTileGroupIndex(groups);
+    if (tileGroup >= 0 && nativeGroup != tileGroup) {
+        // 宫格排列：插件保存项并入宫格区（与清屏播放等单按钮同组排在面板上方），
+        // 不跟着倍速等整行项落到长按钮区。原生「保存至相册」在别的分组时从原分组移除。
+        if (nativeGroup >= 0 && removeNative) {
+            NSMutableArray *nativeItems = [DKMediaValue(groups[nativeGroup], @"groupArr") mutableCopy];
+            if (nativeIndex < (NSInteger)nativeItems.count) [nativeItems removeObjectAtIndex:(NSUInteger)nativeIndex];
+            id group = DKFeedGroup(groups[nativeGroup], nativeItems);
+            if (group) out[nativeGroup] = group;
+        }
+        NSMutableArray *items = [DKMediaValue(groups[tileGroup], @"groupArr") mutableCopy];
+        [items addObjectsFromArray:added];
+        id group = DKFeedGroup(groups[tileGroup], items);
+        if (group) out[tileGroup] = group;
+        return out;
+    }
     if (nativeGroup >= 0) {
         NSMutableArray *items = [DKMediaValue(groups[nativeGroup], @"groupArr") mutableCopy];
         if (removeNative) [items removeObjectAtIndex:nativeIndex];
