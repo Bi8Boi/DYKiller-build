@@ -430,23 +430,12 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
         [self addSubview:_chevronView];
 
         [self addTarget:self action:@selector(handleTap) forControlEvents:UIControlEventTouchUpInside];
-
-        UILongPressGestureRecognizer *longPress = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
-        longPress.minimumPressDuration = 0.42;
-        longPress.allowableMovement = 14.0;
-        longPress.cancelsTouchesInView = YES;
-        [self addGestureRecognizer:longPress];
     }
     return self;
 }
 
 - (void)handleTap {
     if (self.onTap) self.onTap();
-}
-
-- (void)handleLongPress:(UILongPressGestureRecognizer *)recognizer {
-    if (recognizer.state != UIGestureRecognizerStateBegan) return;
-    if (self.onLongPress) self.onLongPress([recognizer locationInView:self.window]);
 }
 
 - (void)configureWithSection:(DKMessageSkinSection *)section expanded:(BOOL)expanded {
