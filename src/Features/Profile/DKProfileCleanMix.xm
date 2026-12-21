@@ -35,6 +35,7 @@
 @end
 
 static char kDKMixHiddenPaths, kDKMixEmpty, kDKMixEmptyPath, kDKMixRelayoutPending, kDKMixCellCollapsed;
+static char kDKMixLayoutInstalled, kDKMixLayoutReading;
 static NSHashTable<UICollectionView *> *gMixLists, *gCollapsedWorkLists;
 static NSHashTable<AWEProfileMixCollectionViewCell *> *gMixCells;
 static NSMutableSet<Class> *gHookedOuterDelegateClasses;
@@ -133,6 +134,14 @@ static void DKMixEnsureOuterDelegateHooked(UICollectionView *list) {
     class_replaceMethod(cls, sel, (IMP)DKMixSwizzledOuterSizeForItem, method_getTypeEncoding(m));
 }
 
+static inline double DKMixRemainingHeight(double listWidth, double slotWidth, double slotHeight) {
+    return listWidth > 0 && slotWidth >= listWidth - 1 && slotHeight > 0 ? slotHeight : 0;
+}
+
+static inline double DKMixAdjustedY(double y, double slotY, double height) {
+    return y >= slotY + height - 0.5 ? y - height : y;
+}
+
 // 作品页（AWEUserWorkViewController 里的 AWEDCFeedListViewController）是 AWEListKit 列表：
 // 父列表的代理是列表适配器，没有 collectionView:layout:sizeForItemAtIndexPath:，所以旧的高度 hook 从未生效。
 // AWEListKit 改问列表控制器 awelistkit_sizeForItemAtSectionIndex:itemIndex:，下方 DKMixListKitSizing 与这里配套：
@@ -164,6 +173,88 @@ static void DKMixScheduleOuterRelayout(UICollectionView *list) {
             [current layoutIfNeeded];
         }];
     });
+}
+
+// 作品瀑布流会复用分区高度，即使内层入口都已归零，外层仍可能保留原始占位。
+// 只读原生 layout 的结果，复制受影响的属性。原生已收起时不再减第二次。
+static UICollectionViewLayoutAttributes *DKMixCompactAttribute(UICollectionViewLayoutAttributes *attr,
+                                                               NSIndexPath *path, CGRect slot) {
+    if (!attr) return nil;
+    CGRect frame = attr.frame;
+    if (attr.representedElementCategory == UICollectionElementCategoryCell && [attr.indexPath isEqual:path]) {
+        frame.size.height = 0;
+    } else {
+        CGFloat y = DKMixAdjustedY(frame.origin.y, slot.origin.y, slot.size.height);
+        if (y == frame.origin.y) return attr;
+        frame.origin.y = y;
+    }
+    UICollectionViewLayoutAttributes *copy = [attr copy];
+    copy.frame = frame;
+    return copy;
+}
+
+// 挂在作品列表实际使用的自定义 layout 上，不替换共享 delegate 的方法。
+// 使用原 IMP 取未调整的占位，避免布局回调再向 collectionView 索取 cell。
+static void DKMixInstallLayout(UICollectionViewLayout *layout) {
+    Class cls = object_getClass(layout);
+    if (!cls || [NSBundle bundleForClass:cls] == [NSBundle bundleForClass:UICollectionViewLayout.class]) return;
+    for (Class c = cls; c; c = class_getSuperclass(c)) {
+        if (objc_getAssociatedObject(c, &kDKMixLayoutInstalled)) return;
+    }
+    SEL item = @selector(layoutAttributesForItemAtIndexPath:);
+    SEL elements = @selector(layoutAttributesForElementsInRect:);
+    SEL size = @selector(collectionViewContentSize);
+    Method im = class_getInstanceMethod(cls, item);
+    Method em = class_getInstanceMethod(cls, elements);
+    Method sm = class_getInstanceMethod(cls, size);
+    if (!im || !em || !sm) return;
+    UICollectionViewLayoutAttributes *(*rawItem)(id, SEL, NSIndexPath *) =
+        (UICollectionViewLayoutAttributes *(*)(id, SEL, NSIndexPath *))method_getImplementation(im);
+    NSArray *(*rawElements)(id, SEL, CGRect) = (NSArray *(*)(id, SEL, CGRect))method_getImplementation(em);
+    CGSize (*rawSize)(id, SEL) = (CGSize (*)(id, SEL))method_getImplementation(sm);
+
+    CGRect (^slotForLayout)(UICollectionViewLayout *, NSIndexPath *) = ^CGRect(UICollectionViewLayout *l, NSIndexPath *path) {
+        UICollectionView *cv = l.collectionView;
+        if (!path || path.section >= cv.numberOfSections || path.item >= [cv numberOfItemsInSection:path.section]) return CGRectZero;
+        CGRect frame = [rawItem(l, item, path) frame];
+        frame.size.height = DKMixRemainingHeight(CGRectGetWidth(cv.bounds), frame.size.width, frame.size.height);
+        return frame;
+    };
+    class_replaceMethod(cls, item, imp_implementationWithBlock(^UICollectionViewLayoutAttributes *(UICollectionViewLayout *l, NSIndexPath *ip) {
+        NSIndexPath *path = objc_getAssociatedObject(l, &kDKMixEmptyPath);
+        if (!path || objc_getAssociatedObject(l, &kDKMixLayoutReading)) return rawItem(l, item, ip);
+        objc_setAssociatedObject(l, &kDKMixLayoutReading, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        CGRect slot = slotForLayout(l, path);
+        UICollectionViewLayoutAttributes *attr = rawItem(l, item, ip);
+        objc_setAssociatedObject(l, &kDKMixLayoutReading, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return slot.size.height > 0 ? DKMixCompactAttribute(attr, path, slot) : attr;
+    }), method_getTypeEncoding(im));
+    class_replaceMethod(cls, elements, imp_implementationWithBlock(^NSArray *(UICollectionViewLayout *l, CGRect rect) {
+        NSIndexPath *path = objc_getAssociatedObject(l, &kDKMixEmptyPath);
+        if (!path || objc_getAssociatedObject(l, &kDKMixLayoutReading)) return rawElements(l, elements, rect);
+        objc_setAssociatedObject(l, &kDKMixLayoutReading, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        CGRect slot = slotForLayout(l, path);
+        CGRect query = CGRectUnion(rect, CGRectOffset(rect, 0, slot.size.height));
+        NSArray *attrs = rawElements(l, elements, query);
+        objc_setAssociatedObject(l, &kDKMixLayoutReading, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        if (slot.size.height <= 0) return attrs;
+        NSMutableArray *result = [NSMutableArray arrayWithCapacity:attrs.count];
+        for (UICollectionViewLayoutAttributes *attr in attrs) {
+            [result addObject:DKMixCompactAttribute(attr, path, slot)];
+        }
+        return result;
+    }), method_getTypeEncoding(em));
+    class_replaceMethod(cls, size, imp_implementationWithBlock(^CGSize(UICollectionViewLayout *l) {
+        NSIndexPath *path = objc_getAssociatedObject(l, &kDKMixEmptyPath);
+        if (!path || objc_getAssociatedObject(l, &kDKMixLayoutReading)) return rawSize(l, size);
+        objc_setAssociatedObject(l, &kDKMixLayoutReading, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        CGSize value = rawSize(l, size);
+        CGRect slot = slotForLayout(l, path);
+        objc_setAssociatedObject(l, &kDKMixLayoutReading, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        value.height = MAX(0, value.height - slot.size.height);
+        return value;
+    }), method_getTypeEncoding(sm));
+    objc_setAssociatedObject(cls, &kDKMixLayoutInstalled, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 }
 
 static void DKMixUpdateItemClassification(UICollectionView *mix,
@@ -215,10 +306,13 @@ static void DKMixSync(UICollectionView *mix) {
     if (list) {
         DKMixEnsureOuterDelegateHooked(list);
         NSIndexPath *mixPath = mixCell ? [list indexPathForCell:mixCell] : nil;
-        if (mixPath) {
-            objc_setAssociatedObject(list, &kDKMixEmptyPath, mixPath, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        }
-        if (empty != [objc_getAssociatedObject(list, &kDKMixEmpty) boolValue]) {
+        NSIndexPath *oldPath = objc_getAssociatedObject(list, &kDKMixEmptyPath);
+        if (empty && !mixPath) return; // 外层刚开始构建，待 layoutSubviews 绑定真实 indexPath。
+        if (empty != (oldPath != nil) || (empty && (![oldPath isEqual:mixPath] ||
+            !objc_getAssociatedObject(list.collectionViewLayout, &kDKMixEmptyPath)))) {
+            if (empty) DKMixInstallLayout(list.collectionViewLayout);
+            objc_setAssociatedObject(list, &kDKMixEmptyPath, empty ? mixPath : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            objc_setAssociatedObject(list.collectionViewLayout, &kDKMixEmptyPath, empty ? mixPath : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             if (empty) [gCollapsedWorkLists addObject:list];
             objc_setAssociatedObject(list, &kDKMixEmpty, empty ? @YES : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
             [list.collectionViewLayout invalidateLayout];
@@ -235,6 +329,7 @@ void DKProfileMixRefresh(void) {
     for (UICollectionView *list in gCollapsedWorkLists.allObjects) {
         objc_setAssociatedObject(list, &kDKMixEmpty, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         objc_setAssociatedObject(list, &kDKMixEmptyPath, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        objc_setAssociatedObject(list.collectionViewLayout, &kDKMixEmptyPath, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         [list.collectionViewLayout invalidateLayout];
         DKMixScheduleOuterRelayout(list);
     }
@@ -281,6 +376,14 @@ NSString *DKProfileMixStatus(void) {
             (unsigned long)hidden.count, [objc_getAssociatedObject(list, &kDKMixEmpty) boolValue],
             NSStringFromClass(list.class), emptyPath ? [NSString stringWithFormat:@"%@/%@", @(emptyPath.section), @(emptyPath.item)] : @"无",
             NSStringFromCGSize(mix.contentSize), [items componentsJoinedByString:@", "]];
+        if (list) {
+            Class layoutCls = object_getClass(list.collectionViewLayout);
+            BOOL installed = layoutCls != nil && objc_getAssociatedObject(layoutCls, &kDKMixLayoutInstalled) != nil;
+            NSIndexPath *layoutPath = objc_getAssociatedObject(list.collectionViewLayout, &kDKMixEmptyPath);
+            [out appendFormat:@"    layout=%@ 已装=%d layout入口=%@\n",
+                NSStringFromClass(layoutCls), installed,
+                layoutPath ? [NSString stringWithFormat:@"%@/%@", @(layoutPath.section), @(layoutPath.item)] : @"无"];
+        }
     }
     return out;
 }
