@@ -80,3 +80,5 @@ void DKMessageSkinRefresh(void);
 - (void)setWallpaperImage:(UIImage *)image;
 - (void)refreshAppearance;
 @end
+
+#endif /* DKMessageSkin_h */
