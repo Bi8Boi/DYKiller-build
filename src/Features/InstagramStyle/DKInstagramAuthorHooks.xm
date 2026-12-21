@@ -881,6 +881,43 @@ static BOOL DKInsStackHasVisibleContent(UIView *stack) {
     return stack.subviews.count > 0;
 }
 
+static BOOL DKInsViewSubtreeHasClassPrefix(UIView *view, NSString *prefix, NSInteger depth) {
+    if (!view || depth > 6) return NO;
+    if ([NSStringFromClass(view.class) hasPrefix:prefix]) return YES;
+    for (UIView *sub in view.subviews) {
+        if (DKInsViewSubtreeHasClassPrefix(sub, prefix, depth + 1)) return YES;
+    }
+    return NO;
+}
+
+/// 朋友页（AFDStoryPlayInteractionViewController）底部的「私信/评论」横条（AFDStoryDiverseDiggElement）
+/// 不是 bottomContainerView 的子项，原生却把左侧文案栈底边正好压在它顶边上。
+/// 返回该横条的布局顶边，供作者头像卡与右栏把底边收在它上方，避免头像/右栏压住评论条。
+static CGFloat DKInsAuthorStoryCommentBarTop(AWEPlayInteractionViewController *vc, CGFloat rootH) {
+    if (!vc || !vc.isViewLoaded || !(rootH > 80.0)) return NAN;
+    UIView *root = vc.view;
+    for (UIView *sub in root.subviews) {
+        if (sub.hidden || sub.alpha <= 0.05 || CGRectGetHeight(sub.bounds) <= 4.0) continue;
+        if (!DKInsViewSubtreeHasClassPrefix(sub, @"AFDStoryDiverseDigg", 0)) continue;
+        if (!DKInsStackHasVisibleContent(sub)) continue;
+        CGFloat top = CGRectGetMinY(DKAdjustLayoutFrame(sub)) + DKAdjustDockTranslation(sub);
+        if (!isfinite(top) || top < rootH * 0.4) continue;
+        return top;
+    }
+    return NAN;
+}
+
+static void DKInsApplyStoryCommentBarCap(AWEPlayInteractionViewController *vc, CGFloat rootH,
+                                         CGFloat *storyLimit, CGFloat *targetBottom) {
+    CGFloat barTop = DKInsAuthorStoryCommentBarTop(vc, rootH);
+    if (!isfinite(barTop)) return;
+    CGFloat cap = barTop - DKProgressDockGap;
+    if (storyLimit && isfinite(*storyLimit)) *storyLimit = MIN(*storyLimit, barTop);
+    if (targetBottom) {
+        *targetBottom = (targetBottom && isfinite(*targetBottom)) ? MIN(*targetBottom, cap) : cap;
+    }
+}
+
 /// 模型层零透明遮罩 + 合成层加法抑制双保险：
 /// 即使抖音在关闭评论区时调用 [layer removeAllAnimations] 或通过 snapshotView / renderInContext 截帧转场，
 /// 模型层 0x0 零透明 mask 依然在所有渲染管线里严格保持 0% 可见，彻底杜绝原生昵称/文案/弹幕栏一闪而过！
@@ -1109,6 +1146,7 @@ static CGRect DKInsSolveAuthorCardTargetFrame(AWEPlayInteractionViewController *
             targetBottom = isfinite(targetBottom) ? MIN(targetBottom, relatedBottom) : relatedBottom;
         }
     }
+    DKInsApplyStoryCommentBarCap(vc, h, &storyLimit, &targetBottom);
     if (detailPage) {
         CGFloat storyBottom = DKDetailStoryAuthorBottom(root, storyLimit, persistAnchor);
         if (isfinite(storyBottom)) targetBottom = storyBottom;
@@ -1283,6 +1321,7 @@ CGFloat DKInstagramAuthorSyncLiveDockTopForPage(UIViewController *page, CGFloat 
             }
         }
     }
+    DKInsApplyStoryCommentBarCap(vc, rootH, NULL, &targetBottom);
     if (!(targetBottom > rootH * 0.35 && targetBottom <= rootH + 110.0)) return NAN;
     // 用户自由调节：与 DKInsSolveAuthorCardTargetFrame 同一套偏移（正值右移 / 上移）。
     CGFloat authorOffX = (CGFloat)DKAdjustValue(DKKeyInsAuthorOffsetX);
