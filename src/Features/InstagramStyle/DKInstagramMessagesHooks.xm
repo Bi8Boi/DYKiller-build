@@ -229,6 +229,8 @@ static UIImage *DKInsMsgRenderSearchIcon(void) {
 @property (nonatomic, strong, readonly) UIButton *searchPillButton;
 @property (nonatomic, strong, readonly) UIImageView *searchIconView;
 @property (nonatomic, strong, readonly) UILabel *searchPlaceholderLabel;
+@property (nonatomic, strong) UIVisualEffectView *searchGlassView;
+@property (nonatomic, strong) UIView *searchGlassTintView;
 - (void)refreshThemeAndTitle;
 @end
 
@@ -271,6 +273,19 @@ static UIImage *DKInsMsgRenderSearchIcon(void) {
         [_searchPillButton addTarget:self action:@selector(handleSearchTap) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:_searchPillButton];
 
+        _searchGlassView = [[UIVisualEffectView alloc] initWithEffect:nil];
+        _searchGlassView.userInteractionEnabled = NO;
+        _searchGlassView.clipsToBounds = YES;
+        _searchGlassView.layer.cornerRadius = 19.0;
+        _searchGlassView.layer.cornerCurve = kCACornerCurveContinuous;
+        _searchGlassView.hidden = YES;
+        [_searchPillButton addSubview:_searchGlassView];
+
+        _searchGlassTintView = [UIView new];
+        _searchGlassTintView.userInteractionEnabled = NO;
+        _searchGlassTintView.hidden = YES;
+        [_searchPillButton addSubview:_searchGlassTintView];
+
         _searchIconView = [[UIImageView alloc] initWithImage:DKInsMsgRenderSearchIcon()];
         _searchIconView.contentMode = UIViewContentModeCenter;
         _searchIconView.userInteractionEnabled = NO;
@@ -306,7 +321,29 @@ static UIImage *DKInsMsgRenderSearchIcon(void) {
     BOOL hideCompose = DKPrefBool(DKKeyInsMessagesHideCompose);
     _composeButton.hidden = hideCompose;
     _composeButton.userInteractionEnabled = !hideCompose;
-    _searchPillButton.backgroundColor = pillBg;
+    // 开启消息页美化后，搜索胶囊改为液态透明玻璃（清透档），与筛选胶囊/卡片材质统一。
+    BOOL skinGlass = DKPrefBool(DKKeyMessageSkinEnabled);
+    if (skinGlass) {
+        _searchPillButton.backgroundColor = UIColor.clearColor;
+        _searchGlassView.hidden = NO;
+        if (@available(iOS 26.0, *)) {
+            UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
+            effect.interactive = YES;
+            _searchGlassView.effect = effect;
+        } else {
+            _searchGlassView.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
+        }
+        _searchGlassTintView.hidden = NO;
+        _searchGlassTintView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.05];
+        _searchPillButton.layer.borderWidth = 0.8;
+        _searchPillButton.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.18].CGColor;
+    } else {
+        _searchGlassView.hidden = YES;
+        _searchGlassView.effect = nil;
+        _searchGlassTintView.hidden = YES;
+        _searchPillButton.backgroundColor = pillBg;
+        _searchPillButton.layer.borderWidth = 0.0;
+    }
     _searchIconView.tintColor = muted;
     _searchPlaceholderLabel.textColor = muted;
     [self setNeedsLayout];
@@ -348,6 +385,8 @@ static UIImage *DKInsMsgRenderSearchIcon(void) {
     CGFloat pillY = navH + 5.0;
     CGFloat pillW = MAX(120.0, w - 32.0);
     _searchPillButton.frame = CGRectMake(16.0, pillY, pillW, 38.0);
+    _searchGlassView.frame = _searchPillButton.bounds;
+    _searchGlassTintView.frame = _searchPillButton.bounds;
     _searchIconView.frame = CGRectMake(14.0, 11.0, 16.0, 16.0);
     _searchPlaceholderLabel.frame = CGRectMake(38.0, 0.0, MAX(40.0, pillW - 50.0), 38.0);
 }

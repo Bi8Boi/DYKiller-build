@@ -388,7 +388,7 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
         [self addSubview:_iconView];
 
         _titleLabel = [UILabel new];
-        _titleLabel.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightSemibold];
+        _titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular];
         _titleLabel.textColor = DKMsgSkinInk();
         _titleLabel.userInteractionEnabled = NO;
         [self addSubview:_titleLabel];
@@ -427,7 +427,7 @@ static NSCache<NSString *, UIImage *> *DKMsgSkinAvatarCache(void) {
 }
 
 - (void)configureWithSection:(DKMessageSkinSection *)section expanded:(BOOL)expanded {
-    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightSemibold];
+    UIImageSymbolConfiguration *config = [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightMedium];
     self.iconView.image = [UIImage systemImageNamed:section.symbolName ?: @"bubble.left" withConfiguration:config];
     self.titleLabel.text = [NSString stringWithFormat:@"%@ (%lu)", section.title ?: @"", (unsigned long)section.items.count];
     self.chevronView.image = [UIImage systemImageNamed:(expanded ? @"chevron.up" : @"chevron.down") withConfiguration:config];
