@@ -19,6 +19,7 @@
 //
 
 #import "DKPublishInfo.h"
+#import "DKPublishFormat.h"
 #import "DKInstagramStyle.h"
 #import "DKProfilePublishInfo.h"
 #import "DKPublishRegion.h"

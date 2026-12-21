@@ -1,4 +1,6 @@
 #import "DKPublishInfo.h"
+#import "DKPublishFormat.h"
+#import "DKPublishInsEditor.h"
 #import "DKProfilePublishInfo.h"
 #import "DKColorScheme.h"
 #import "DKKeys.h"
