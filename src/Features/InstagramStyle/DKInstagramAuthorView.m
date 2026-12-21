@@ -11,6 +11,7 @@
 #import "DKInstagramAuthorView.h"
 #import "DKKeys.h"
 #import "DKPrompt.h"
+#import "DKPublishFormat.h"
 #import "DKUtils.h"
 #import "DKInstagramHDR.h"
 #import "DKTabBarIconDraw.h"
