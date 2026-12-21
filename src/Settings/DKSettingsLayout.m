@@ -267,9 +267,10 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyMessageSkinDim, @"ic_eyeslash_outlined_20"),
                     DKRow(DKKeyMessageSkinWallpaperClear, @"ic_trash_outlined_20"),
                 ]),
-                DKSectionWithFooter(@"筛选与材质", @"筛选胶囊与玻璃材质即时生效；玻璃材质在 iOS 26 及以上使用系统液态玻璃，旧系统使用深色模糊。", @[
+                DKSectionWithFooter(@"筛选与材质", @"筛选胶囊与卡片玻璃材质即时生效；长按菜单玻璃材质在下次打开长按菜单时生效。玻璃材质在 iOS 26 及以上使用系统液态玻璃，旧系统使用深色模糊。", @[
                     DKRow(DKKeyMessageSkinPills, @"ic_switch_outlined"),
                     DKRow(DKKeyMessageSkinGlass, @"ic_module_outlined_20"),
+                    DKRow(DKKeyMessageMenuGlass, @"ic_module_outlined_20"),
                 ]),
             ]),
         ]),
