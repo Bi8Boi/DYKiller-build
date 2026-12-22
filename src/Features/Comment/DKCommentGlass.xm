@@ -242,13 +242,14 @@ static UIUserInterfaceStyle DKGlassOverrideStyle(BOOL clear, UIUserInterfaceStyl
 // 参考 dyyytest 的四档：
 //  · 标准液态：系统 Regular，不额外染色（跟随场景深浅色）；
 //  · 清透液态：系统 Clear，浅色不染色、深色仅轻压黑 18%，尽量透出背后视频；
-//  · 自定义透明度：同样基于 Clear 清透玻璃，按 0~100% 调节染色浓淡（0% 近乎全透明，100% 浓郁玻璃）。
+//  · 自定义透明度：同样基于 Clear 清透玻璃，按 0~100% 线性调节深/浅色染色（0% 全透明，100% 近实心浓郁玻璃）。
 static UIColor *DKCommentGlassTint(BOOL clear, UIUserInterfaceStyle style) {
     if (DKCommentGlassUsesCustomMaterial()) {
+        // 参考 dyyytest 截图：0% 完全透明 → 50% 半透明压暗 → 100% 近实心浓郁玻璃，染色浓度随滑条线性走。
         CGFloat fraction = DKPrefFraction(DKKeyCommentGlassOpacity, 45);
         return style == UIUserInterfaceStyleDark
-            ? [UIColor colorWithWhite:0.0 alpha:0.30 * fraction]
-            : [UIColor colorWithWhite:1.0 alpha:0.20 * fraction];
+            ? [UIColor colorWithWhite:0.0 alpha:0.82 * fraction]
+            : [UIColor colorWithWhite:1.0 alpha:0.80 * fraction];
     }
     if (!clear) return nil;
     return style == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.0 alpha:0.18] : nil;
