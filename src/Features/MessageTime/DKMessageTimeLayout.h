@@ -202,7 +202,7 @@ static inline DKMTDecorationLayoutResult DKMTComputeDecorationLayout(DKMTLayoutR
 static inline DKMTDecorationLayoutResult DKMTChatLayout(DKMTLayoutRect bounds, DKMTLayoutRect bubble,
     DKMTLayoutRect primary, DKMTLayoutItem time, DKMTLayoutItem recall, DKMTLayoutItem edit,
     int outgoing, const DKMTLayoutRect *obstacles, size_t count) {
-    int side=outgoing ? DKMTLayoutLeft : DKMTLayoutRight;
+    DKMTLayoutPosition side=outgoing ? DKMTLayoutLeft : DKMTLayoutRight;
     if (outgoing && time.position==DKMTLayoutRight) time.position=DKMTLayoutLeft;
     int sameAnchor=bubble.x==primary.x && bubble.y==primary.y && bubble.width==primary.width && bubble.height==primary.height;
     DKMTLayoutItem hidden={0};
