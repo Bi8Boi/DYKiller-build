@@ -13,6 +13,7 @@
 #import "DKUtils.h"
 #import "DouyinHeaders.h"
 #import <QuartzCore/QuartzCore.h>
+#import <objc/message.h>
 
 static NSInteger gDKConfirmBypassDepth = 0;
 
@@ -233,40 +234,63 @@ static NSString *DKConfirmTitleForButton(AWEFeedVideoButton *button, BOOL like) 
     return active ? @"确认取消收藏?" : @"确认收藏?";
 }
 
-%hook AWEFeedVideoButton
-
-- (void)sendActionsForControlEvents:(UIControlEvents)controlEvents {
-    if (!(controlEvents & UIControlEventTouchUpInside) || gDKConfirmBypassDepth > 0) {
-        %orig;
-        return;
-    }
-    DKInteractionIconSlot slot = DKInteractionIconSlotForName(self.imageNameString);
+// 返回 YES 表示本次点击已被确认框接管（含已有确认框时吞掉重复点击）。
+static BOOL DKConfirmInterceptButton(AWEFeedVideoButton *button, dispatch_block_t replay) {
+    if (!button || gDKConfirmBypassDepth > 0) return NO;
+    DKInteractionIconSlot slot = DKInteractionIconSlotForName(button.imageNameString);
     BOOL isLike = slot == DKInteractionIconLikeBefore || slot == DKInteractionIconLikeAfter;
     BOOL isFavorite = slot == DKInteractionIconFavoriteBefore || slot == DKInteractionIconFavoriteAfter;
     BOOL confirmLike = isLike && DKPrefBool(DKKeyConfirmLike);
     BOOL confirmFavorite = isFavorite && DKPrefBool(DKKeyConfirmFavorite);
-    if (!confirmLike && !confirmFavorite) {
-        %orig;
-        return;
-    }
-    if (gDKConfirmDialog) return;
-    UIWindow *window = DKConfirmTopWindow(self.window);
-    if (!window) {
+    if (!confirmLike && !confirmFavorite) return NO;
+    if (gDKConfirmDialog) return YES;
+    UIWindow *window = DKConfirmTopWindow(button.window);
+    if (!window) return NO;
+    DKConfirmDialogView *dialog = [DKConfirmDialogView presentInWindow:window
+        title:DKConfirmTitleForButton(button, isLike)
+        onConfirm:^{
+            gDKConfirmBypassDepth++;
+            if (replay) replay();
+            gDKConfirmBypassDepth--;
+        } onCancel:nil];
+    return dialog != nil;
+}
+
+%group DKConfirmButtonHooks
+%hook AWEFeedVideoButton
+
+- (void)sendActionsForControlEvents:(UIControlEvents)controlEvents {
+    if (!(controlEvents & UIControlEventTouchUpInside)) {
         %orig;
         return;
     }
     AWEFeedVideoButton *button = self;
     UIControlEvents events = controlEvents;
-    DKConfirmDialogView *dialog = [DKConfirmDialogView presentInWindow:window
-        title:DKConfirmTitleForButton(button, isLike)
-        onConfirm:^{
-            gDKConfirmBypassDepth++;
-            [button sendActionsForControlEvents:events];
-            gDKConfirmBypassDepth--;
-        } onCancel:nil];
-    if (!dialog) %orig;
+    if (DKConfirmInterceptButton(button, ^{
+        [button sendActionsForControlEvents:events];
+    })) return;
+    %orig;
 }
 
+- (void)_onTouchUpInside {
+    AWEFeedVideoButton *button = self;
+    if (DKConfirmInterceptButton(button, ^{
+        ((void (*)(id, SEL))objc_msgSend)(button, @selector(_onTouchUpInside));
+    })) return;
+    %orig;
+}
+
+- (void)_onSafeTouchUpInside:(id)touch withEvent:(id)event {
+    AWEFeedVideoButton *button = self;
+    id strongTouch = touch;
+    id strongEvent = event;
+    if (DKConfirmInterceptButton(button, ^{
+        ((void (*)(id, SEL, id, id))objc_msgSend)(button, @selector(_onSafeTouchUpInside:withEvent:), strongTouch, strongEvent);
+    })) return;
+    %orig;
+}
+
+%end
 %end
 
 %group DKConfirmDoubleTapPlayerHooks
@@ -330,6 +354,7 @@ static NSString *DKConfirmTitleForButton(AWEFeedVideoButton *button, BOOL like) 
         return DKMakeSwitch(DKKeyConfirmFavorite, @"收藏二次确认",
             @"点击右侧收藏按钮时先弹出确认框，确认后才收藏或取消收藏；取消不改变状态。");
     });
+    %init(DKConfirmButtonHooks);
     Class feed = NSClassFromString(@"AWEPlayInteractionViewController");
     if (feed && [feed instancesRespondToSelector:@selector(onPlayer:didDoubleClick:)]) {
         %init(DKConfirmDoubleTapPlayerHooks);

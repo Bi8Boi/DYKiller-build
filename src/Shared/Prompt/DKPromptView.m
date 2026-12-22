@@ -318,11 +318,12 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 - (void)dk_configureMaterial {
     BOOL capsule = self.displayContent.capsule;
     CGFloat radius = capsule ? 25.0 : 21.0;
-    BOOL blur = self.materialKind == DKPromptMaterialBlur && !capsule;
+    BOOL blur = self.materialKind == DKPromptMaterialBlur;
+    BOOL clip = blur || capsule;
     self.material.overrideUserInterfaceStyle = self.materialKind == DKPromptMaterialClear ? UIUserInterfaceStyleUnspecified : self.style;
-    self.material.layer.cornerRadius = blur ? radius : 0.0;
+    self.material.layer.cornerRadius = clip ? radius : 0.0;
     self.material.layer.cornerCurve = kCACornerCurveContinuous;
-    self.material.clipsToBounds = blur;
+    self.material.clipsToBounds = clip;
     if (@available(iOS 26.0, *)) {
         self.material.cornerConfiguration =
             [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:radius]];
@@ -330,7 +331,6 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 }
 
 - (UIVisualEffect *)dk_targetEffect {
-    if (self.displayContent.capsule) return nil;
     if (self.materialKind != DKPromptMaterialBlur && DKGlassOSAvailable()) {
         if (@available(iOS 26.0, *)) {
             BOOL clear = self.materialKind == DKPromptMaterialClear;
@@ -364,7 +364,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     self.glyph.tintColor = DKPromptColor(glyph, 1.0);
     if (self.displayContent.capsule) {
         BOOL dark = self.style != UIUserInterfaceStyleLight;
-        self.contentView.backgroundColor = dark ? [UIColor colorWithWhite:0.12 alpha:0.86] : [UIColor colorWithWhite:1.0 alpha:0.90];
+        self.contentView.backgroundColor = UIColor.clearColor;
         self.contentView.layer.cornerCurve = kCACornerCurveContinuous;
         self.contentView.layer.borderWidth = 0.75;
         self.contentView.layer.borderColor = (dark ? [UIColor colorWithWhite:1.0 alpha:0.20]
@@ -437,7 +437,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
         CGFloat subtitleWidth = DKPromptTextWidth(self.subtitleLabel.text ?: @"", self.subtitleLabel.font);
         CGFloat textWidth = MIN(230.0, MAX(titleWidth, subtitleWidth));
         CGFloat width = 14.0 + 30.0 + 10.0 + textWidth + 18.0;
-        return MIN(maximum, MAX(150.0, width));
+        return MIN(maximum, MAX(214.0, width));
     }
     CGFloat desired = 208.0;
     for (UILabel *label in @[self.titleLabel, self.subtitleLabel, self.progressLabel]) {
@@ -575,6 +575,11 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     self.contentView.frame = self.bounds;
     if (self.displayContent.capsule) {
         self.contentView.layer.cornerRadius = radius;
+        self.material.layer.cornerRadius = radius;
+        if (@available(iOS 26.0, *)) {
+            self.material.cornerConfiguration =
+                [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:radius]];
+        }
         self.capsuleGradient.frame = self.capsuleLine.bounds;
         self.ringGradient.frame = self.iconWell.bounds;
         self.ringMask.frame = self.ringGradient.bounds;

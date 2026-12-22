@@ -31,6 +31,19 @@ static BOOL DKTipsGlassEnabled(void) {
     return DKGlassOSAvailable() && DKPrefBool(DKKeyTipsGlass);
 }
 
+static BOOL DKTipsGlassViewContainsFavoriteText(UIView *view, NSUInteger depth) {
+    if (!view || depth > 5) return NO;
+    NSString *text = nil;
+    if ([view isKindOfClass:UILabel.class]) text = ((UILabel *)view).text;
+    if (!text.length) text = view.accessibilityLabel;
+    if ([text containsString:@"收藏成功"] || [text containsString:@"取消收藏"]
+        || [text containsString:@"已收藏"] || [text containsString:@"已取消收藏"]) return YES;
+    for (UIView *sub in view.subviews) {
+        if (DKTipsGlassViewContainsFavoriteText(sub, depth + 1)) return YES;
+    }
+    return NO;
+}
+
 // 各提示只登记业务身份与底板，材质及恢复由同一条路径处理。
 static UIView *DKTipsGlassPlate(UIView *host) {
     if ([host isKindOfClass:NSClassFromString(@"AFDSnackBar")]) {
@@ -41,9 +54,14 @@ static UIView *DKTipsGlassPlate(UIView *host) {
         }
     } else if ([host isKindOfClass:NSClassFromString(@"AWEPlayInteractionSnackBar")]) {
         AWEPlayInteractionSnackBar *bar = (AWEPlayInteractionSnackBar *)host;
-        if ([bar.snakeBarConfig.identifier isEqualToString:@"ios_unfavorite_bottom_notification"]) {
+        NSString *identifier = [bar.snakeBarConfig.identifier lowercaseString] ?: @"";
+        if ([identifier containsString:@"unfavorite"] || [identifier containsString:@"favorite"]
+            || [identifier containsString:@"collect"]) {
             return host;
         }
+        if (DKTipsGlassViewContainsFavoriteText(host, 0)) return host;
+    } else if ([host isKindOfClass:NSClassFromString(@"DUXBottomNotification")]) {
+        if (DKTipsGlassViewContainsFavoriteText(host, 0)) return host;
     }
     return nil;
 }
