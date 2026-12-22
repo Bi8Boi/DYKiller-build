@@ -160,7 +160,18 @@ static inline CGFloat DKDarkChroma(CGFloat r, CGFloat g, CGFloat b) {
     return mx - mn;
 }
 
+static BOOL DKDarkIsMallController(UIViewController *vc);
+
+static BOOL DKDarkViewBelongsToMall(UIView *view) {
+    for (UIResponder *resp = view; resp; resp = resp.nextResponder) {
+        if ([resp isKindOfClass:UIViewController.class] && DKDarkIsMallController((UIViewController *)resp)) return YES;
+    }
+    return NO;
+}
+
 static BOOL DKDarkEffectiveForView(UIView *refView) {
+    // 商城页保持原生默认浅色，不再套用插件暗色重绘
+    if (refView && DKDarkViewBelongsToMall(refView)) return NO;
     return DKPluginInterfaceStyle(refView) == UIUserInterfaceStyleDark;
 }
 
@@ -230,8 +241,8 @@ static DKDarkSurfaceScope DKDarkScopeForView(UIView *view, UIViewController **ow
             return DKDarkSurfaceScopeSideBar;
         }
         if (DKDarkIsMallController(vc)) {
-            if (ownerOut) *ownerOut = vc;
-            return DKDarkSurfaceScopeMall;
+            // 商城页恢复原生默认浅色：不参与暗色重绘
+            return DKDarkSurfaceScopeNone;
         }
         if (DKDarkIsProfileSubpageController(vc)) {
             if (ownerOut) *ownerOut = vc;
@@ -1273,47 +1284,13 @@ static void DKDarkSyncSideBarVC(UIViewController *vc) {
 
 static void DKDarkSyncMallVC(UIViewController *vc) {
     if (!vc || !vc.isViewLoaded) return;
-    if (!gDKDarkActiveMallVCs) gDKDarkActiveMallVCs = [NSHashTable weakObjectsHashTable];
-    [gDKDarkActiveMallVCs addObject:vc];
-
+    // 商城页恢复原生默认浅色：撤销插件此前可能施加过的原生主题覆盖，不再做暗色重绘
     UIView *root = vc.view;
-    BOOL followSystem = !DKAppearanceFollowsDouyin();
-    DKInsSyncNativeSystemThemeWithOptions(root, followSystem, YES);
-
+    DKInsSyncNativeSystemThemeWithOptions(root, NO, YES);
     UIViewController *mallMain = DKDarkSafeObjGetter(vc, @"mallMainVC");
     if ([mallMain isKindOfClass:UIViewController.class] && mallMain.isViewLoaded) {
-        [gDKDarkActiveMallVCs addObject:mallMain];
-        DKInsSyncNativeSystemThemeWithOptions(mallMain.view, followSystem, YES);
+        DKInsSyncNativeSystemThemeWithOptions(mallMain.view, NO, YES);
     }
-
-    if (!DKDarkEffectiveForView(root)) {
-        if (gDKDarkTrackedViews.count > 0 || gDKDarkTrackedLayers.count > 0) {
-            DKDarkRestoreAllTrackedArtifacts();
-        }
-        [vc setNeedsStatusBarAppearanceUpdate];
-        [vc.parentViewController setNeedsStatusBarAppearanceUpdate];
-        [root.window.rootViewController setNeedsStatusBarAppearanceUpdate];
-        return;
-    }
-
-    [CATransaction begin];
-    [CATransaction setDisableActions:YES];
-    CGFloat pageW = CGRectGetWidth(root.bounds);
-    if (pageW < 200.0 && root.window) pageW = CGRectGetWidth(root.window.bounds);
-    if (pageW < 200.0) pageW = 390.0;
-
-    DKDarkSetViewBg(root, DKMallCanvasDarkColor());
-    DKDarkApplySubtree(root, DKDarkSurfaceScopeMall, pageW, 0);
-    if ([mallMain isKindOfClass:UIViewController.class] && mallMain.isViewLoaded
-        && ![mallMain.view isDescendantOfView:root]) {
-        DKDarkSetViewBg(mallMain.view, DKMallCanvasDarkColor());
-        DKDarkApplySubtree(mallMain.view, DKDarkSurfaceScopeMall, pageW, 0);
-    }
-    [CATransaction commit];
-
-    [vc setNeedsStatusBarAppearanceUpdate];
-    [vc.parentViewController setNeedsStatusBarAppearanceUpdate];
-    [root.window.rootViewController setNeedsStatusBarAppearanceUpdate];
 }
 
 static void DKDarkSyncProfileSubpageVC(UIViewController *vc) {
@@ -1399,11 +1376,7 @@ BOOL DKSideBarMallShouldForceLightStatusBarInWindow(UIWindow *window) {
     }
     if (!win || !DKDarkEffectiveForView(win)) return NO;
 
-    for (UIViewController *mallVC in gDKDarkActiveMallVCs.allObjects) {
-        if (mallVC.isViewLoaded && DKDarkViewIsVisiblyOnScreenInWindow(mallVC.view, win)) {
-            return YES;
-        }
-    }
+    // 商城页恢复原生默认浅色，不再强制亮白状态栏
     for (UIViewController *sideVC in gDKDarkActiveSideBarVCs.allObjects) {
         if (!sideVC.isViewLoaded) continue;
         UIView *drawer = DKDarkSafeObjGetter(sideVC, @"contentView");
@@ -1421,8 +1394,8 @@ static void DKDarkCollectActiveControllersFromVC(UIViewController *vc) {
         if (!gDKDarkActiveSideBarVCs) gDKDarkActiveSideBarVCs = [NSHashTable weakObjectsHashTable];
         [gDKDarkActiveSideBarVCs addObject:vc];
     } else if (DKDarkIsMallController(vc)) {
-        if (!gDKDarkActiveMallVCs) gDKDarkActiveMallVCs = [NSHashTable weakObjectsHashTable];
-        [gDKDarkActiveMallVCs addObject:vc];
+        // 商城页恢复原生默认浅色：不纳入暗色适配
+        return;
     } else if (DKDarkIsProfileSubpageController(vc)) {
         if (!gDKDarkActiveProfileSubpageVCs) gDKDarkActiveProfileSubpageVCs = [NSHashTable weakObjectsHashTable];
         [gDKDarkActiveProfileSubpageVCs addObject:vc];
@@ -1971,25 +1944,7 @@ void DKSideBarMallDarkThemeRefresh(void) {
     if (sideBarNavCls) {
         %init(DKSideBarDarkNavHooks, DKSideBarNavHookTarget = sideBarNavCls);
     }
-    if (NSClassFromString(@"AWEECMallBaseViewController")) {
-        %init(DKMallDarkBaseVCHooks);
-    }
-    Class mallCoreCls = NSClassFromString(@"IESECMallCoreViewController");
-    if (mallCoreCls) {
-        %init(DKMallDarkCoreVCHooks, DKMallCoreVCHookTarget = mallCoreCls);
-    }
-    Class mallBgCls = NSClassFromString(@"IESECMallBackgroundView") ?: NSClassFromString(@"IESECMallGradientBackgroundView");
-    if (mallBgCls) {
-        %init(DKMallBgViewDarkHooks, DKMallBgViewHookTarget = mallBgCls);
-    }
-    Class mallSearchCardCls = NSClassFromString(@"IESECMallCoreSearchCardNode");
-    if (mallSearchCardCls) {
-        %init(DKMallSearchCardDarkHooks, DKMallSearchCardHookTarget = mallSearchCardCls);
-    }
-    Class sliceXCls = NSClassFromString(@"IESECSliceXContainerView");
-    if (sliceXCls) {
-        %init(DKMallSliceXDarkHooks, DKMallSliceXViewHookTarget = sliceXCls);
-    }
+    // 商城页（顶栏/底栏商城）保持原生默认浅色，不再安装商城暗色 Hook
     %init(DKDarkSharedCellAndStatusBarHooks);
 
     Class lynxViewCls = NSClassFromString(@"LynxView");

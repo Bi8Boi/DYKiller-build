@@ -148,13 +148,9 @@ NSDictionary *DKSearchCleanGlobalProps(NSDictionary *props, NSString *url) {
         || DKSearchIsAnySearchLynxURL(props[@"originUrl"])
         || DKSearchIsAnySearchLynxURL(props[@"resolvedUrl"])
         || DKSearchIsAnySearchLynxURL(props[@"schema"]);
-    BOOL anyMallLynx = DKSearchIsAnyMallLynxURL(url)
-        || DKSearchIsAnyMallLynxURL(props[@"originUrl"])
-        || DKSearchIsAnyMallLynxURL(props[@"resolvedUrl"])
-        || DKSearchIsAnyMallLynxURL(props[@"schema"]);
     BOOL followSystemTheme = !DKAppearanceFollowsDouyin();
-    BOOL wantMallDarkSync = anyMallLynx && (followSystemTheme || DKPluginInterfaceStyle(nil) == UIUserInterfaceStyleDark);
-    BOOL wantThemeSync = (anySearchLynx && followSystemTheme) || wantMallDarkSync;
+    // 商城页保持原生默认浅色：不再向商城 Lynx 页面注入暗色主题参数
+    BOOL wantThemeSync = anySearchLynx && followSystemTheme;
     NSSet *hidden = middleProps ? DKSearchHiddenComponents() : nil;
     if (!hidden.count && !wantThemeSync) return props;
 
