@@ -124,7 +124,7 @@ static void DKCacheUpdateStats(uint64_t bytes, NSUInteger count) {
         item.detail = [NSString stringWithFormat:@"占用 %@ · %lu 个文件",
                        DKCacheFormatBytes(bytes), (unsigned long)count];
     }
-    DKCachePageViewController *page = gDKCachePageVC;
+    id<DKCachePageStatsDelegate> page = gDKCachePageVC;
     if (page) [page dkCacheReloadStats];
 }
 
