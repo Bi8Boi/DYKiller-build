@@ -350,6 +350,15 @@ static NSString *const DKKeyAutoPlay = @"DYKillerAutoPlay";
 static NSString *const DKKeyAutoPlayLiveIdle = @"DYKillerAutoPlayLiveIdle";
 static NSString *const DKKeyAutoPlayOwned = @"DYKillerAutoPlayOwned";
 static NSString *const DKKeySkipAdChapters = @"DYKillerSkipAdChapters";
+static NSString *const DKKeyLiveInfoViewers = @"DYKillerLiveInfoViewers";
+static NSString *const DKKeyLiveInfoDuration = @"DYKillerLiveInfoDuration";
+static NSString *const DKKeyLiveInfoCountFormat = @"DYKillerLiveInfoCountFormat";
+static NSString *const DKKeyLiveInfoOpacity = @"DYKillerLiveInfoOpacity";
+static NSString *const DKKeyLiveInfoFontSize = @"DYKillerLiveInfoFontSize";
+static NSString *const DKKeyLiveInfoTextColor = @"DYKillerLiveInfoTextColor";
+static NSString *const DKKeyLiveInfoBackgroundColor = @"DYKillerLiveInfoBackgroundColor";
+static NSString *const DKKeyLiveInfoReset = @"DYKillerLiveInfoReset";
+static NSString *const DKKeyLiveInfoPage = @"DYKillerLiveInfoPage";
 
 static NSString *const DKKeyPlaybackHideVideoAIEntrance    = @"DYKillerPlaybackHideVideoAIEntrance";
 static NSString *const DKKeyPlaybackHidePauseRecognition   = @"DYKillerPlaybackHidePauseRecognition";

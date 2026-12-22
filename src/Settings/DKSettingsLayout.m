@@ -184,6 +184,21 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyLiveHideEnterRoomButton, @"ic_tv_outlined_20"),
                     DKRow(DKKeyLiveHideRotateButton, @"ic_fullscreen_outlined_16"),
                 ]),
+                DKNotedPage(@"直播信息", @"ic_tv_outlined_20", DKKeyLiveInfoPage,
+                            @"进入直播间后显示在线人数与开播时长胶囊，可拖动、长按固定；横竖屏分别记住位置。仅对直播间内生效。", @[
+                    DKSection(@"直播信息胶囊", @[
+                        DKRow(DKKeyLiveInfoViewers, @"ic_user_outlined_20"),
+                        DKRow(DKKeyLiveInfoDuration, @"ic_clock_outlined_20"),
+                        DKRow(DKKeyLiveInfoCountFormat, @"ic_text_outlined_20"),
+                        DKRow(DKKeyLiveInfoOpacity, @"ic_eyeslash_outlined_20"),
+                        DKRow(DKKeyLiveInfoFontSize, @"ic_text_outlined_20"),
+                        DKRow(DKKeyLiveInfoTextColor, @"ic_pensketch_outlined_20"),
+                        DKRow(DKKeyLiveInfoBackgroundColor, @"ic_magic_outlined_20"),
+                    ]),
+                    DKSection(@"位置", @[
+                        DKRow(DKKeyLiveInfoReset, @"ic_arrowcircleleft_outlined_16"),
+                    ]),
+                ]),
             ]),
             DKPage(@"评论区精简", @"ic_comment_outlined_20", @[
                 DKSection(@"评论区顶部标签", @[
