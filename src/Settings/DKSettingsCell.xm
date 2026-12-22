@@ -197,7 +197,22 @@ static BOOL DKIconTileLayout(AWESettingsTableViewCell *cell) {
 }
 
 static void DKIconAppearanceLayout(AWESettingsTableViewCell *cell) {
-    if (!DKIconTileLayout(cell)) DKDestructiveIconLayout(cell);
+    AWESettingItemModel *item = [cell respondsToSelector:@selector(itemModel)] ? cell.itemModel : nil;
+    UIImageView *iconView = [cell respondsToSelector:@selector(iconImageView)] ? cell.iconImageView : nil;
+    UIView *tile = objc_getAssociatedObject(cell, &kDKIconTileKey);
+    if (tile && !tile.hidden) tile.hidden = YES;
+    if (!DKSettingsIsOwnItem(item) || !iconView) return;
+    if (DKSettingsItemIsDestructive(item)) {
+        DKDestructiveIconLayout(cell);
+        return;
+    }
+    UIColor *ink = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *trait) {
+        return trait.userInterfaceStyle == UIUserInterfaceStyleDark
+            ? [UIColor colorWithRed:0xF5 / 255.0 green:0xF5 / 255.0 blue:0xF7 / 255.0 alpha:1.0]
+            : [UIColor colorWithRed:0x11 / 255.0 green:0x11 / 255.0 blue:0x13 / 255.0 alpha:1.0];
+    }];
+    if (![iconView.tintColor isEqual:ink]) iconView.tintColor = ink;
+    iconView.alpha = item.isEnable ? 1.0 : 0.34;
 }
 
 %hook AWESettingsTableViewCell

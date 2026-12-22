@@ -1744,7 +1744,7 @@ NSString *DKRefreshRateDiagnostics(void) {
      proc.isLowPowerModeEnabled ? @"开启(系统可能限60Hz)" : @"关闭",
      DKRefreshThermalName(proc.thermalState)];
 
-    [out appendFormat:@"[3. 链路覆盖] 追踪DisplayLink: UI可协调=%lu(已接管=%lu) DYe自有=%lu 音视频/渲染排除=%lu 诊断排除=%lu · 累计创建=%llu 还原=%llu\n",
+    [out appendFormat:@"[3. 链路覆盖] 追踪DisplayLink: UI可协调=%lu(已接管=%lu) DYveil 自有=%lu 音视频/渲染排除=%lu 诊断排除=%lu · 累计创建=%llu 还原=%llu\n",
      (unsigned long)uiCount, (unsigned long)uiOverridden, (unsigned long)dyeCount,
      (unsigned long)mediaCount, (unsigned long)diagCount,
      (unsigned long long)atomic_load_explicit(&gDisplayLinkCreatedCount, memory_order_relaxed),
@@ -1778,7 +1778,7 @@ NSString *DKRefreshRateDiagnostics(void) {
          (unsigned long long)updateStats.hitchCount, (unsigned long long)updateStats.severeHitchCount];
     }
 
-    [out appendFormat:@"  DYe真实UI动画回调(Dock/TopBar/Naloia/Viz): 样本=%u 总回调=%llu p50=%.2fms(%.1fHz) p95=%.2fms max=%.2fms hitch=%llu severe=%llu\n",
+    [out appendFormat:@"  DYveil 真实UI动画回调(Dock/TopBar/Naloia/Viz): 样本=%u 总回调=%llu p50=%.2fms(%.1fHz) p95=%.2fms max=%.2fms hitch=%llu severe=%llu\n",
      uiStats.sampleCount, (unsigned long long)uiStats.totalCallbacks,
      uiStats.p50Ms, uiStats.estimatedHz, uiStats.p95Ms, uiStats.maxMs,
      (unsigned long long)uiStats.hitchCount, (unsigned long long)uiStats.severeHitchCount];

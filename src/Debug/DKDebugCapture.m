@@ -411,7 +411,7 @@ static void DKCollectPageClassesFromVC(UIViewController *vc, NSMutableSet<NSStri
 static NSDictionary *DKDebugMetadata(UIWindow *targetWindow, CGPoint point) {
     return @{
         @"generatedAt": DKObjectDesc(NSDate.date),
-        @"pluginName": @"Dye",
+        @"pluginName": @"DYveil",
         @"dykillerVersion": DK_VERSION,
         @"bundleIdentifier": NSBundle.mainBundle.bundleIdentifier ?: @"",
         @"bundleName": NSBundle.mainBundle.infoDictionary[@"CFBundleName"] ?: @"",

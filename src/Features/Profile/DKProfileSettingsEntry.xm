@@ -2,7 +2,7 @@
 //  DKProfileSettingsEntry.xm
 //  DYKiller
 //
-//  个人主页功能区（观看历史、稍后再看 … 全部功能）末尾的 Dye 设置入口，只作用于自己的主页。
+//  个人主页功能区（观看历史、稍后再看 … 全部功能）末尾的 DYveil 设置入口，只作用于自己的主页。
 //
 //  实现：
 //   - 功能区数据源 AWEProfileEAVajraDataSource 按服务端顺序生成卡片列表，「全部功能」（cardType 120）追加在末尾，
@@ -10,7 +10,7 @@
 //     cell 里的卡片视图按下标向数据源取。
 //   - 入口只追加在视图持有者的列表末尾，排布由抖音按五张卡片重算。数据源的列表、卡片控制器与视图都不含入口，
 //     抖音的曝光、点击上报与长按编辑不经过它：入口的 cell 用原生复用标识与原生卡片视图（cardViewWithCardModel:）自建，
-//     willDisplay 不交给抖音，点击直接打开 Dye 设置；可见下标、曝光、加载与点击回调都跳过入口的下标。
+//     willDisplay 不交给抖音，点击直接打开 DYveil 设置；可见下标、曝光、加载与点击回调都跳过入口的下标。
 //   - 功能区最多五张：数据源生成列表时，若加上入口会超过五张，从「全部功能」之前的最后一个入口开始去掉，
 //     被去掉的卡片不再生成控制器与视图，其余卡片在两份列表里的下标保持一致。
 //   - 图标取个人主页 SVG 图标集里的齿轮（ic_gearsimplify_outlined_20），模板渲染，按标题文字色着色；
@@ -70,7 +70,7 @@ BOOL DKProfileEntryInTopBar(void) {
 }
 
 NSString *DKProfileEntryTitle(void) {
-    return DKPrefInteger(DKKeyProfileSettingsEntryName) == 1 ? @"插件设置" : @"Dye";
+    return DKPrefInteger(DKKeyProfileSettingsEntryName) == 1 ? @"插件设置" : @"DYveil";
 }
 
 static BOOL DKEntryIsModel(id card) {
@@ -331,7 +331,7 @@ NSString *DKProfileSettingsEntryStatus(void) {
 
 %ctor {
     DKSettingsRegister(DKKeyProfileSettingsEntry, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeSwitch(DKKeyProfileSettingsEntry, @"个人主页添加 Dye 入口",
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyProfileSettingsEntry, @"个人主页添加 DYveil 入口",
             @"只在自己的主页添加入口，点击直接打开插件设置。可在下方选择入口位置。");
         DKSettingsOnChange(item, ^{ DKProfileSettingsEntryRefresh(); });
         return item;
@@ -342,8 +342,8 @@ NSString *DKProfileSettingsEntryStatus(void) {
         return DKSettingsWithInfo(item, @"功能区：入口在「观看历史」所在行的末尾。顶部：在主页顶栏显示齿轮。顶部+功能区：在两处显示。移除主页功能区时，仍可使用顶部入口。");
     });
     DKSettingsRegister(DKKeyProfileSettingsEntryName, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeChoice(DKKeyProfileSettingsEntryName, @"主页设置入口名称", @[ @"Dye", @"插件设置" ]);
+        AWESettingItemModel *item = DKMakeChoice(DKKeyProfileSettingsEntryName, @"主页设置入口名称", @[ @"DYveil", @"插件设置" ]);
         DKSettingsOnChange(item, ^{ DKProfileSettingsEntryRefresh(); });
-        return DKSettingsWithInfo(item, @"功能区图标下方的文字，也是顶部齿轮的辅助功能名称。需先开启「个人主页添加 Dye 入口」。");
+        return DKSettingsWithInfo(item, @"功能区图标下方的文字，也是顶部齿轮的辅助功能名称。需先开启「个人主页添加 DYveil 入口」。");
     });
 }

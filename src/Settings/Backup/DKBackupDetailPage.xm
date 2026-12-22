@@ -14,7 +14,7 @@ NSString *DKBackupSourceText(DKBackupDocument *document) {
     NSMutableArray<NSString *> *parts = [NSMutableArray array];
     NSDictionary<NSString *, NSString *> *source = document.source;
     if (source[@"plugin"].length) {
-        NSString *name = source[@"pluginName"].length ? source[@"pluginName"] : @"DYKiller";
+        NSString *name = source[@"pluginName"].length ? source[@"pluginName"] : @"DYveil";
         [parts addObject:[NSString stringWithFormat:@"%@ %@", name, source[@"plugin"]]];
     }
     if (source[@"app"].length) [parts addObject:[@"抖音 " stringByAppendingString:source[@"app"]]];

@@ -516,7 +516,7 @@ static UIImage *DKInsProfAddPersonIcon(void) {
     [_secTrailBtn setImage:(_isSelfProfile ? DKInsProfThreadsIcon() : nil) forState:UIControlStateNormal];
     _leadingBtn.accessibilityLabel = _isSelfProfile ? @"发布" : @"返回";
     _titleBtn.accessibilityHint = _isSelfProfile ? @"切换账号" : @"查看公开资料";
-    _secTrailBtn.accessibilityLabel = @"DYe 设置";
+    _secTrailBtn.accessibilityLabel = @"DYveil 设置";
     _trailBtn.accessibilityLabel = @"更多";
 
     [_trailBtn setTitle:nil forState:UIControlStateNormal];

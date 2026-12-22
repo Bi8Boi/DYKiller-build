@@ -33,7 +33,7 @@ static NSString *DKExportDirectory(void) {
 static NSDictionary<NSString *, NSString *> *DKBackupSource(void) {
     id app = [NSBundle.mainBundle objectForInfoDictionaryKey:@"CFBundleShortVersionString"];
     return @{
-        @"pluginName": @"Dye",
+        @"pluginName": @"DYveil",
         @"plugin": DK_VERSION,
         @"app": [app isKindOfClass:NSString.class] ? app : @"",
         @"system": UIDevice.currentDevice.systemVersion ?: @"",

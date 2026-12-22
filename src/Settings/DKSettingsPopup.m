@@ -8,14 +8,14 @@
 #import "DKKeys.h"
 #import "DKChangelogData.h"
 
-static NSString *const kDKAuthorName   = @"SOLHK";
-static NSString *const kDKAuthorRole   = @"Dye 作者";
-static NSString *const kDKAuthorHandle = @"@SOLHK";
-static NSString *const kDKRepoTitle    = @"GitHub · Dye";
-static NSString *const kDKRepoURL      = @"https://github.com/SOLHK/DYe";
-static NSString *const kDKTelegramName  = @"Telegram 频道";
-static NSString *const kDKTelegramTitle = @"t.me/Naloiafeed";
-static NSString *const kDKTelegramURL   = @"https://t.me/Naloiafeed";
+static NSString *const kDKAuthorName   = @"@bi8boa";
+static NSString *const kDKAuthorRole   = @"DYveil 作者";
+static NSString *const kDKAuthorHandle = @"@bi8boa";
+static NSString *const kDKRepoTitle    = @"GitHub";
+static NSString *const kDKRepoURL      = @"";
+static NSString *const kDKTelegramName  = @"";
+static NSString *const kDKTelegramTitle = @"";
+static NSString *const kDKTelegramURL   = @"";
 
 static UIColor *DKDynamicColor(UIColor *light, UIColor *dark) {
     return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *trait) {
@@ -289,12 +289,6 @@ static UIImageView *DKSymbol(NSString *name, NSString *fallback, CGFloat size, U
     UILabel *name = DKLabel(kDKAuthorName, [UIFont systemFontOfSize:19.0 weight:UIFontWeightSemibold], text);
     UILabel *role = DKLabel(kDKAuthorRole, [UIFont systemFontOfSize:13.0], sub);
 
-    // 仓库行与 Telegram 行。
-    DKSettingsPressRow *repo = [self dk_linkRowWithSymbol:@"chevron.left.forwardslash.chevron.right" fallback:@"link"
-                                                    title:kDKAuthorHandle subtitle:kDKRepoTitle url:kDKRepoURL];
-    DKSettingsPressRow *telegram = [self dk_linkRowWithSymbol:@"paperplane" fallback:@"link"
-                                                        title:kDKTelegramName subtitle:kDKTelegramTitle url:kDKTelegramURL];
-
     UIView *separator = [[UIView alloc] init];
     separator.backgroundColor = line;
     separator.translatesAutoresizingMaskIntoConstraints = NO;
@@ -306,7 +300,7 @@ static UIImageView *DKSymbol(NSString *name, NSString *fallback, CGFloat size, U
     close.translatesAutoresizingMaskIntoConstraints = NO;
     [close addTarget:self action:@selector(dk_close) forControlEvents:UIControlEventTouchUpInside];
 
-    for (UIView *view in @[ name, role, repo, telegram, separator, close ]) [self addSubview:view];
+    for (UIView *view in @[ name, role, separator, close ]) [self addSubview:view];
 
     [NSLayoutConstraint activateConstraints:@[
         [self.widthAnchor constraintEqualToConstant:300.0],
@@ -315,14 +309,7 @@ static UIImageView *DKSymbol(NSString *name, NSString *fallback, CGFloat size, U
         [role.topAnchor constraintEqualToAnchor:name.bottomAnchor constant:2.0],
         [role.centerXAnchor constraintEqualToAnchor:self.centerXAnchor],
 
-        [repo.topAnchor constraintEqualToAnchor:role.bottomAnchor constant:20.0],
-        [repo.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:16.0],
-        [repo.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-16.0],
-        [telegram.topAnchor constraintEqualToAnchor:repo.bottomAnchor constant:20.0],
-        [telegram.leadingAnchor constraintEqualToAnchor:repo.leadingAnchor],
-        [telegram.trailingAnchor constraintEqualToAnchor:repo.trailingAnchor],
-
-        [separator.topAnchor constraintEqualToAnchor:telegram.bottomAnchor constant:20.0],
+        [separator.topAnchor constraintEqualToAnchor:role.bottomAnchor constant:20.0],
         [separator.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [separator.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [separator.heightAnchor constraintEqualToConstant:1.0 / UIScreen.mainScreen.scale],
@@ -381,8 +368,22 @@ static NSArray<NSString *> *DKVersionCurrentEntry(void) {
     return entries.firstObject;
 }
 
+static NSString *DKVeilCleanText(NSString *text) {
+    if (!text.length) return text ?: @"";
+    NSArray<NSArray<NSString *> *> *pairs = @[
+        @[@"DYKiller", @"DYveil"], @[@"DYins", @"DYveil"], @[@"DY778", @"DYveil"],
+        @[@"dyyytest", @"DYveil"], @[@"DYe", @"DYveil"], @[@"Dye", @"DYveil"],
+        @[@"SOLHK", @"@bi8boa"], @[@"Naloiafeed", @"DYveil"],
+    ];
+    for (NSArray<NSString *> *pair in pairs) {
+        text = [text stringByReplacingOccurrencesOfString:pair[0] withString:pair[1]];
+    }
+    return text;
+}
+
 static void DKVersionAppendBody(NSMutableAttributedString *out, NSString *body,
                                 UIColor *text, UIColor *sub, UIColor *accent) {
+    body = DKVeilCleanText(body);
     NSMutableParagraphStyle *headPara = [[NSMutableParagraphStyle alloc] init];
     headPara.lineSpacing = 3.0;
     headPara.paragraphSpacingBefore = 10.0;
@@ -458,7 +459,7 @@ static NSAttributedString *DKVersionNotesText(DKVersionNotesMode mode, UIColor *
             NSMutableParagraphStyle *para = [versionPara mutableCopy];
             if (first) para.paragraphSpacingBefore = 2.0;
             first = NO;
-            [out appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"Dye %@\n", entry[0]] attributes:@{
+            [out appendAttributedString:[[NSAttributedString alloc] initWithString:[NSString stringWithFormat:@"DYveil %@\n", entry[0]] attributes:@{
                 NSFontAttributeName: [UIFont systemFontOfSize:17.0 weight:UIFontWeightBold],
                 NSForegroundColorAttributeName: text,
                 NSParagraphStyleAttributeName: para,
@@ -523,7 +524,7 @@ static NSAttributedString *DKVersionNotesText(DKVersionNotesMode mode, UIColor *
 
     _titleButton = [UIButton buttonWithType:UIButtonTypeCustom];
     _titleButton.translatesAutoresizingMaskIntoConstraints = NO;
-    [_titleButton setTitle:[NSString stringWithFormat:@"Dye %@", DKVersionDisplayText()] forState:UIControlStateNormal];
+    [_titleButton setTitle:[NSString stringWithFormat:@"DYveil %@", DKVersionDisplayText()] forState:UIControlStateNormal];
     [_titleButton setTitleColor:_text forState:UIControlStateNormal];
     [_titleButton setTitleColor:[_text colorWithAlphaComponent:0.5] forState:UIControlStateHighlighted];
     _titleButton.titleLabel.font = [UIFont systemFontOfSize:24.0 weight:UIFontWeightBold];

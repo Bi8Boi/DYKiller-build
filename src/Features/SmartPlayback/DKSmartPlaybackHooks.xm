@@ -158,7 +158,7 @@ static void DKPBReleaseSpeed(AWEPlayVideoViewController *vc) {
         gDKLastWriteDecoder = state.decoder;
         gDKLastWriteWork = state.workID;
         gDKLastSpeedWrite = state.beforeWrite;
-        gDKLastSpeedReason = @"释放本次 DYe 倍速";
+        gDKLastSpeedReason = @"释放本次 DYveil 倍速";
     }
 }
 
@@ -574,7 +574,7 @@ static void DKPBObserveHostRate(AWEPlayVideoViewController *vc, double rate, BOO
             && (!gDKStillDouble || vc != gDKDoublePlayer || decoder != gDKDoubleDecoder || ![gDKDoubleWork isEqual:work])) {
             gDKDoublePlayer = vc; gDKDoubleDecoder = decoder; gDKDoubleWork = work;
             gDKStillDouble = YES; gDKDoubleTime = now;
-            gDKDoubleSource = synchronous && gDKSetterPlayer == vc ? @"DYe 写入调用中" : @"播放器回报（发起来源未确定）";
+            gDKDoubleSource = synchronous && gDKSetterPlayer == vc ? @"DYveil 写入调用中" : @"播放器回报（发起来源未确定）";
             gDKDoublePress = !synchronous ? @"未知（异步回报）"
                 : (DKPBHasActiveLongPress(page) ? @"观察到活动长按" : @"未观察到活动长按");
         }
@@ -929,5 +929,5 @@ NSString *DKSmartPlaybackDiagnostics(void) {
     BOOL same = vc && gDKDoublePlayer == vc && [gDKDoubleWork isEqual:work]
         && gDKDoubleDecoder == DKFilterObject(vc, NSSelectorFromString(@"playerController"));
     NSString *event = same ? [NSString stringWithFormat:@"%.1f 秒前 · %@ · %@", MAX(0, NSProcessInfo.processInfo.systemUptime - gDKDoubleTime), gDKDoubleSource, gDKDoublePress] : @"未采集到";
-    return [summary stringByAppendingFormat:@"当前播放器速率=%@ · 当前作品最近 DYe 写入=%@\n当前作品最近 2× 回报=%@\n", observed, write, event];
+    return [summary stringByAppendingFormat:@"当前播放器速率=%@ · 当前作品最近 DYveil 写入=%@\n当前作品最近 2× 回报=%@\n", observed, write, event];
 }

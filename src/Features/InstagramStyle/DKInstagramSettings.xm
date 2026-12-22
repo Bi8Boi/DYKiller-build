@@ -369,7 +369,7 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
         sample.alphaEditable = NO;
         AWESettingItemModel *item = DKMakeColorPicker(DKKeyInsCaptionTagColor, @"文案标签颜色", sample);
         return DKSettingsWithInfo(item,
-            @"设置播放页左下角文案中 #话题 与 @好友 标签的强调颜色，默认 DYins 浅蓝色 #4FA3FF；支持色谱或十六进制输入。");
+            @"设置播放页左下角文案中 #话题 与 @好友 标签的强调颜色，默认浅蓝色 #4FA3FF；支持色谱或十六进制输入。");
     });
 
     DKSettingsRegister(DKKeyInsMessagesUI, ^AWESettingItemModel *{

@@ -112,16 +112,27 @@ static DKSettingsPage *DKDrawerPage(BOOL profile) {
 }
 
 static NSArray<DKSettingsSection *> *DKBuildMain(void) {
+    DKSettingsPage *messageSkin = DKPage(@"消息页美化", @"ic_magic_outlined_20", @[
+            DKSectionWithFooter(@"整体", @"开启后消息页改为壁纸背景 + 液态玻璃分组卡片：顶部「消息」玻璃胶囊、全部 / 未读 / 置顶 / 群聊筛选胶囊，以及置顶会话 / 好友消息 / 群聊消息 / 系统通知四组可折叠卡片。点卡片行进入会话，点分组标题折叠或展开。", @[
+                DKRow(DKKeyMessageSkinEnabled, @"ic_magic_outlined_20"),
+            ]),
+            DKSectionWithFooter(@"壁纸", @"未设置背景图时使用默认深色渐变。壁纸保存在应用缓存目录，不参与备份。", @[
+                DKRow(DKKeyMessageSkinWallpaperPick, @"ic_image_outlined_20"),
+                DKRow(DKKeyMessageSkinDim, @"ic_eyeslash_outlined_20"),
+                DKRow(DKKeyMessageSkinWallpaperClear, @"ic_trash_outlined_20"),
+            ]),
+            DKSectionWithFooter(@"筛选与材质", @"筛选胶囊与卡片玻璃材质即时生效；长按菜单玻璃材质在下次打开长按菜单时生效。玻璃材质在 iOS 26 及以上使用系统液态玻璃，旧系统使用深色模糊。", @[
+                DKRow(DKKeyMessageSkinPills, @"ic_switch_outlined"),
+                DKRow(DKKeyMessageSkinGlass, @"ic_module_outlined_20"),
+                DKRow(DKKeyMessageMenuGlass, @"ic_module_outlined_20"),
+            ]),
+        ]);
+
     DKSettingsPage *interface = DKPage(@"界面精简", @"ic_eyeslash_outlined_20", @[
+        DKSection(@"通用外观", @[ DKRow(DKKeyAppearanceFollowMode, @"ic_magic_outlined_20") ]),
         DKSection(@"侧栏精简", @[ DKDrawerPage(NO), DKDrawerPage(YES) ]),
         DKSectionWithFooter(@"分享防误建群", @"多选个人私信分享时隐藏「建群并发送」，保留原生「分别发送」并铺满整行。", @[
             DKRow(DKKeyShareHideCreateGroup, @"ic_share_outlined"),
-        ]),
-        DKSection(@"缓存管理", @[
-            DKRow(DKKeyCacheCleaner, @"ic_trash_outlined_20"),
-        ]),
-        DKSection(@"直播信息", @[
-            DKRow(DKKeyLiveInfoPage, @"ic_tv_outlined_20"),
         ]),
         DKSection(@"首页顶栏", @[
             DKRow(DKKeyTopBarSideBarMode, @"ic_hamburgernut_outlined_20"),
@@ -256,7 +267,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyMessageInteractionMode, @"ic_msgheart_outlined_20"),
                 ]),
                 DKSection(@"聊天页", @[
-                    DKRow(DKKeyMessageTimePage, @"ic_clock_outlined_20"),
                     DKRow(DKKeyChatRemoveEmojiSuggestions, @"ic_emoji_outlined_20"),
                     DKRow(DKKeyChatPlayEntryMode, @"ic_squaresplit_outlined_20"),
                     DKRow(DKKeyChatRemovePlusPhotos, @"ic_removeimage_outlined_20"),
@@ -266,21 +276,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyChatRemoveCall, @"ic_phoneup_outlined"),
                     DKRow(DKKeyChatRemoveMenu, @"ic_hamburgernut_outlined_20"),
                     DKRow(DKKeyChatGroupZoneNoAutoExpand, @"ic_hamburgeruparrow_outlined_20"),
-                ]),
-            ]),
-            DKPage(@"消息页美化", @"ic_magic_outlined_20", @[
-                DKSectionWithFooter(@"整体", @"开启后消息页改为壁纸背景 + 液态玻璃分组卡片：顶部「消息」玻璃胶囊、全部 / 未读 / 置顶 / 群聊筛选胶囊，以及置顶会话 / 好友消息 / 群聊消息 / 系统通知四组可折叠卡片。点卡片行进入会话，点分组标题折叠或展开。", @[
-                    DKRow(DKKeyMessageSkinEnabled, @"ic_magic_outlined_20"),
-                ]),
-                DKSectionWithFooter(@"壁纸", @"未设置背景图时使用默认深色渐变。壁纸保存在应用缓存目录，不参与备份。", @[
-                    DKRow(DKKeyMessageSkinWallpaperPick, @"ic_image_outlined_20"),
-                    DKRow(DKKeyMessageSkinDim, @"ic_eyeslash_outlined_20"),
-                    DKRow(DKKeyMessageSkinWallpaperClear, @"ic_trash_outlined_20"),
-                ]),
-                DKSectionWithFooter(@"筛选与材质", @"筛选胶囊与卡片玻璃材质即时生效；长按菜单玻璃材质在下次打开长按菜单时生效。玻璃材质在 iOS 26 及以上使用系统液态玻璃，旧系统使用深色模糊。", @[
-                    DKRow(DKKeyMessageSkinPills, @"ic_switch_outlined"),
-                    DKRow(DKKeyMessageSkinGlass, @"ic_module_outlined_20"),
-                    DKRow(DKKeyMessageMenuGlass, @"ic_module_outlined_20"),
                 ]),
             ]),
         ]),
@@ -746,7 +741,19 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
     ]);
 
-    DKSettingsPage *tools = DKPage(@"插件工具", @"ic_gearsimplify_outlined_20", @[
+    DKSettingsPage *dataTools = DKPage(@"数据与工具", @"ic_boxarrowdown_outlined", @[
+        DKSection(@"缓存管理", @[
+            DKRow(DKKeyCacheCleaner, @"ic_trash_outlined_20"),
+        ]),
+        DKSectionWithFooter(@"备份与恢复",
+            @"备份所有设置和自定义拍摄图标。卸载抖音后插件设置会一起清空，请把备份存到「文件」App 或其他设备。", @[
+            DKRow(DKKeyBackupExport, @"ic_phonearrowup_outlined_20"),
+            DKRow(DKKeyBackupRestore, @"ic_circlearrowin_outlined_20"),
+            DKRow(DKKeyBackupUndo, @"ic_arrowcircleleft_outlined_16"),
+        ]),
+        DKSectionWithFooter(@"重置", @"所有设置回到默认，自定义图标一起清除；重置前会自动快照，可以撤销。", @[
+            DKRow(DKKeyBackupReset, @"ic_trash_outlined_20"),
+        ]),
         DKSection(@"快捷入口", @[
             DKRow(DKKeyProfileSettingsEntry, @"ic_gearsimplify_outlined_20"),
             DKRow(DKKeyProfileSettingsEntryPosition, @"ic_location_outlined_20"),
@@ -761,18 +768,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
     ]);
 
-    DKSettingsPage *backup = DKPage(@"备份工具", @"ic_memorycard_outlined_20", @[
-        DKSectionWithFooter(@"备份与恢复",
-            @"备份所有设置和自定义拍摄图标。卸载抖音后插件设置会一起清空，请把备份存到「文件」App 或其他设备。", @[
-            DKRow(DKKeyBackupExport, @"ic_phonearrowup_outlined_20"),
-            DKRow(DKKeyBackupRestore, @"ic_circlearrowin_outlined_20"),
-            DKRow(DKKeyBackupUndo, @"ic_arrowcircleleft_outlined_16"),
-        ]),
-        DKSectionWithFooter(@"重置", @"所有设置回到默认，自定义图标一起清除；重置前会自动快照，可以撤销。", @[
-            DKRow(DKKeyBackupReset, @"ic_trash_outlined_20"),
-        ]),
-    ]);
-
     DKSettingsLink *version = [[DKSettingsLink alloc] initWithTitle:@"版本信息"
                                                                icon:@"ic_magic_outlined_20"
                                                              action:DKSettingsLinkVersion];
@@ -781,12 +776,10 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                                                              action:DKSettingsLinkAuthor];
 
     return @[
-        DKSection(@"风格与外观", @[
-            DKRow(DKKeyAppearanceFollowMode, @"ic_magic_outlined_20"),
-            insStyle, glass, dock, playbackLook
-        ]),
-        DKSection(@"播放与内容", @[ enhance, filter, interface, gestures ]),
-        DKSection(@"保存与数据", @[ media, backup, tools ]),
+        DKSection(@"风格与外观", @[ insStyle, glass, playbackLook, dock ]),
+        DKSection(@"界面与精简", @[ interface, messageSkin, DKRow(DKKeyMessageTimePage, @"ic_clock_outlined_20") ]),
+        DKSection(@"播放与互动", @[ enhance, filter, gestures ]),
+        DKSection(@"直播与工具", @[ DKRow(DKKeyLiveInfoPage, @"ic_tv_outlined_20"), media, dataTools ]),
         [[DKSettingsSection alloc] initWithHeader:@"关于" footer:kDKDisclaimer
                                              rows:@[ version, author ]],
     ];
@@ -874,7 +867,7 @@ static NSArray<DKSettingsLayoutEntry *> *DKLayoutEntries(void) {
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         NSMutableArray<DKSettingsLayoutEntry *> *list = [NSMutableArray array];
-        DKCollectEntries(DKSettingsLayoutMain(), @"Dye", list);
+        DKCollectEntries(DKSettingsLayoutMain(), @"DYveil", list);
         entries = [list copy];
     });
     return entries;

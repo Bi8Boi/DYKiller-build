@@ -433,7 +433,7 @@ NSDictionary *DKMediaWorkInfoBuildPayload(DKWorkInfoRecord *work,
                                           DKMediaWorkInfoScope scope) {
     NSMutableDictionary *payload = [NSMutableDictionary dictionary];
     payload[@"schema_version"] = @(1);
-    payload[@"source"] = @"DYe";
+    payload[@"source"] = @"DYveil";
     if (scope == DKMediaWorkInfoScopeVideoInfoOnly) {
         payload[@"export_type"] = @"media_info";
         payload[@"aweme_id"] = DKNullIfNil(media.awemeID.length ? media.awemeID : work.awemeID);
@@ -492,7 +492,7 @@ static NSString *DKFormatDurationMs(id msVal) {
 }
 
 static void DKAppendWorkPlainText(NSMutableString *out, NSDictionary *work) {
-    [out appendString:@"=== 作品数据 (DYe) ===\n"];
+    [out appendString:@"=== 作品数据 (DYveil) ===\n"];
     [out appendFormat:@"作品 ID：%@\n", DKValStr(work[@"aweme_id"], nil)];
     [out appendFormat:@"作品类型：%@\n", DKValStr(work[@"work_type"], nil)];
     [out appendFormat:@"分享链接：%@\n", DKValStr(work[@"share_url"], nil)];
@@ -529,7 +529,7 @@ static void DKAppendMediaPlainText(NSMutableString *out, NSString *awemeID, NSDi
     NSDictionary *container = media[@"container"];
     NSDictionary *measure = media[@"measurement"];
 
-    [out appendString:@"=== 视频媒体技术信息 (DYe) ===\n"];
+    [out appendString:@"=== 视频媒体技术信息 (DYveil) ===\n"];
     if (awemeID.length) [out appendFormat:@"作品 ID：%@\n", awemeID];
     [out appendFormat:@"数据来源层级：%@\n", DKTierTitle(measure[@"evidence_tier"])];
     [out appendFormat:@"是否真实探测：%@  媒体来源：%@  选中画质：%@\n",

@@ -139,7 +139,7 @@ static id DKAutoPlayPatchedConfig(id raw) {
     %init;
     DKSettingsRegister(DKKeyAutoPlay, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyAutoPlay, @"自动连播",
-            @"保持抖音原生自动连播。启用 DYe 智能播放控制时，优先使用智能播放。"
+            @"保持抖音原生自动连播。启用 DYveil 智能播放控制时，优先使用智能播放。"
             @"长按面板里移除了自动连播入口时同样生效；在长按面板关闭自动连播会同时关闭本开关。"
             @"关闭本开关时，只撤回由本开关打开的连播，之后完全按抖音原生逻辑。"), ^{ DKNativeAutoPlayPreferencesDidChange(); });
     });

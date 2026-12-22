@@ -154,9 +154,9 @@ static NSString *DKModeName(DKDebugExportMode mode) {
 
 static NSString *DKReadme(DKDebugExportContext *context, DKDebugExportMode mode) {
     NSMutableString *text = [NSMutableString string];
-    [text appendString:@"Dye Debug Export\n"];
+    [text appendString:@"DYveil Debug Export\n"];
     [text appendFormat:@"Generated: %@\n", context.metadata[@"generatedAt"] ?: @""];
-    [text appendFormat:@"Dye: %@\n", DK_VERSION];
+    [text appendFormat:@"DYveil: %@\n", DK_VERSION];
     [text appendFormat:@"Bundle: %@\n", context.metadata[@"bundleIdentifier"] ?: @""];
     [text appendFormat:@"App: %@ %@ (%@)\n",
      context.metadata[@"bundleName"] ?: @"", context.metadata[@"appVersion"] ?: @"",
@@ -264,7 +264,7 @@ DKDebugExportResult *DKDebugCreateExport(DKDebugExportContext *context,
 
     NSString *state = mode == DKDebugExportModeAudio ? (context.audioCapture.declaredState ?: @"unknown") : @"";
     NSString *suffix = state.length ? [NSString stringWithFormat:@"-%@", DKSafeFileName(state)] : @"";
-    NSString *rootName = [NSString stringWithFormat:@"Dye-Debug-%@%@-%@-%lld",
+    NSString *rootName = [NSString stringWithFormat:@"DYveil-Debug-%@%@-%@-%lld",
                           DKModeName(mode), suffix, NSBundle.mainBundle.bundleIdentifier ?: @"Aweme",
                           (long long)NSDate.date.timeIntervalSince1970];
     NSString *temporary = NSTemporaryDirectory();
@@ -295,7 +295,7 @@ DKDebugExportResult *DKDebugCreateExport(DKDebugExportContext *context,
     NSDictionary *manifest = @{
         @"schemaVersion": mode == DKDebugExportModeAudio ? @"dykiller.audio-probe.v2" : @"dykiller.debug.v2",
         @"mode": DKModeName(mode),
-        @"pluginName": @"Dye",
+        @"pluginName": @"DYveil",
         @"dykillerVersion": DK_VERSION,
         @"device": context.metadata ?: @{},
         @"declaredState": context.audioCapture.declaredState ?: @"not-applicable",

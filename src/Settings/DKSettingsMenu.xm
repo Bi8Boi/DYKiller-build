@@ -1,6 +1,6 @@
 //
 //  DKSettingsMenu.xm
-//  在「抖音设置」主页插入 Dye 入口，并按 DKSettingsLayout 建出各级设置页。
+//  在「抖音设置」主页插入 DYveil 入口，并按 DKSettingsLayout 建出各级设置页。
 //  页面统一走 DKMakeSettingsPage：卡片样式、viewModel 挂在关联对象上、出现时接管弹窗宿主并重算联动锁。
 //
 
@@ -43,7 +43,7 @@ void DKSettingsRegister(NSString *key, DKSettingItemBuilder builder) {
     if (!key.length || !builder) return;
     NSMutableDictionary *registry = DKBuilderRegistry();
     if (registry[key]) {
-        NSLog(@"[Dye] 设置键重复登记，保留首个：%@", key);
+        NSLog(@"[DYveil] 设置键重复登记，保留首个：%@", key);
         return;
     }
     registry[key] = [builder copy];
@@ -71,10 +71,14 @@ NSArray<NSString *> *DKSettingsRegisteredKeys(void) {
 #pragma mark - 当前页
 
 // 当前显示的 DYKiller 设置页；子页出现时由 viewWillAppear 接管。
-static __weak AWESettingBaseViewController *gSettingsPresenter = nil;
+static __weak UIViewController *gSettingsPresenter = nil;
 
 UIViewController *DKSettingsCurrentPage(void) {
     return gSettingsPresenter;
+}
+
+void DKSettingsSetCurrentPage(UIViewController *page) {
+    gSettingsPresenter = page;
 }
 
 static UIUserInterfaceStyle DKSettingsStyleFromColor(UIColor *color, UITraitCollection *traits) {
@@ -322,7 +326,7 @@ static UIView *DKMakeHeroHeader(UIViewController *page) {
 
     UILabel *title = [[UILabel alloc] init];
     title.tag = kDKHeroTitleTag;
-    title.text = @"Dye";
+    title.text = @"DYveil";
     title.font = [UIFont systemFontOfSize:30.0 weight:UIFontWeightBold];
     title.textColor = UIColor.labelColor;
     title.textAlignment = NSTextAlignmentCenter;
@@ -330,7 +334,7 @@ static UIView *DKMakeHeroHeader(UIViewController *page) {
 
     UILabel *subtitle = [[UILabel alloc] init];
     subtitle.tag = kDKHeroSubtitleTag;
-    subtitle.text = @"抖音界面增强 · 按分类整理，所有开关一目了然";
+    subtitle.text = @"让抖音变得更简单";
     subtitle.font = [UIFont systemFontOfSize:13.0];
     subtitle.textColor = UIColor.secondaryLabelColor;
     subtitle.textAlignment = NSTextAlignmentCenter;
@@ -491,7 +495,7 @@ static AWESettingBaseViewController *DKMakeMainPage(void) {
     AWESettingSectionModel *unplaced = DKBuildUnplacedSection();
     if (unplaced) [sections addObject:unplaced];
 
-    AWESettingBaseViewController *page = DKMakeSettingsPage(@"Dye", sections);
+    AWESettingBaseViewController *page = DKMakeSettingsPage(@"DYveil", sections);
     objc_setAssociatedObject(page, &kDKHeroHeaderKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     DKSearchSetPagePath(page, @[]);
     gSettingsPresenter = page;
@@ -500,7 +504,16 @@ static AWESettingBaseViewController *DKMakeMainPage(void) {
 
 static void DKShowSettings(UIViewController *rootVC) {
     if (!rootVC) return;
-    DKPushPage(rootVC, DKMakeMainPage());
+    UINavigationController *nav = [rootVC isKindOfClass:UINavigationController.class]
+        ? (UINavigationController *)rootVC : rootVC.navigationController;
+    if (!nav) return;
+    UIViewController *page = DKVeilMakeRootPage();
+    if (page) {
+        page.hidesBottomBarWhenPushed = YES;
+        [nav pushViewController:page animated:YES];
+    } else {
+        DKPushPage(rootVC, DKMakeMainPage());
+    }
 }
 
 void DKSettingsOpenMain(UIViewController *presenter) {
@@ -518,7 +531,7 @@ void DKSettingsOpenMain(UIViewController *presenter) {
         if (owner && top.viewIfLoaded.window && navigation.visibleViewController == top
             && !navigation.transitionCoordinator && !navigation.presentedViewController
             && !top.presentedViewController && !DKPageViewModel(top)) {
-            AWESettingBaseViewController *page = DKMakeMainPage();
+            UIViewController *page = DKVeilMakeRootPage();
             page.hidesBottomBarWhenPushed = YES;
             [navigation pushViewController:page animated:YES];
         }
@@ -632,7 +645,7 @@ static AWESettingItemModel *DKOwnItemAtIndexPath(AWESettingBaseViewController *p
 
 %end
 
-// 在抖音设置主页插入 Dye 分区
+// 在抖音设置主页插入 DYveil 分区
 %hook AWESettingsViewModel
 
 - (NSArray *)sectionDataArray {
@@ -650,7 +663,7 @@ static AWESettingItemModel *DKOwnItemAtIndexPath(AWESettingBaseViewController *p
                 colorStyle = sample.colorStyle;
             }
         }
-        if ([s.sectionHeaderTitle isEqualToString:@"Dye"]) exists = YES;
+        if ([s.sectionHeaderTitle isEqualToString:@"DYveil"]) exists = YES;
     }
     if (!isMainPage || exists) return sections;
     if (colorStyle == 0 && [self respondsToSelector:@selector(colorStyle)] && self.colorStyle != 0) {
@@ -660,7 +673,7 @@ static AWESettingItemModel *DKOwnItemAtIndexPath(AWESettingBaseViewController *p
 
     AWESettingItemModel *entry = [[%c(AWESettingItemModel) alloc] init];
     entry.identifier = @"DYKiller";
-    entry.title = @"Dye";
+    entry.title = @"DYveil";
     entry.detail = DKVersionDisplayText();
     entry.type = 0;
     entry.svgIconImageName = @"ic_gearsimplify_outlined_20";
@@ -678,7 +691,7 @@ static AWESettingItemModel *DKOwnItemAtIndexPath(AWESettingBaseViewController *p
     newSection.itemArray = @[ entry ];
     newSection.type = 0;
     newSection.sectionHeaderHeight = 40;
-    newSection.sectionHeaderTitle = @"Dye";
+    newSection.sectionHeaderTitle = @"DYveil";
 
     NSMutableArray *result = [NSMutableArray arrayWithArray:sections];
     [result insertObject:newSection atIndex:0];

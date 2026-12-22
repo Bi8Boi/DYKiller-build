@@ -65,7 +65,7 @@ static void DKSmartCleanShowRulePreview(UIViewController *presenter) {
         [lines addObject:[NSString stringWithFormat:@"总开关当前关闭（上次：%@），不施加任何智能纯净覆盖。",
                           DKSmartCleanModeLabel(DKSmartCleanLastActiveMode())]];
     } else if (mode == DKSmartCleanModeNative) {
-        [lines addObject:@"原生模式：不施加任何智能纯净覆盖，保留 DYe 独立设置与抖音原生行为。"];
+        [lines addObject:@"原生模式：不施加任何智能纯净覆盖，保留 DYveil 独立设置与抖音原生行为。"];
     } else {
         [lines addObject:@"以下仅展示策略规则，不等同于本页实际命中或本次新增隐藏数量："];
         for (NSString *component in DKSmartCleanComponentsForScene(scene)) {
@@ -151,7 +151,7 @@ static void DKSmartCleanOpen(UIViewController *presenter, AWESettingItemModel *e
     }
 
     AWESettingItemModel *enabled = DKMakeSwitch(DKSmartCleanEnabledKey, @"智能纯净模式",
-        @"开启后若当前为原生模式，将自动恢复上次使用的模式（默认轻量）；关闭时立即撤销全部智能纯净效果，保留 DYe 独立设置。");
+        @"开启后若当前为原生模式，将自动恢复上次使用的模式（默认轻量）；关闭时立即撤销全部智能纯净效果，保留 DYveil 独立设置。");
     AWESettingItemModel *mode = DKMakeChoice(DKSmartCleanModeKey, @"当前模式", DKSmartCleanModes());
     DKSettingsWithInfo(mode, @"原生保留播放界面，已开启的独立设置继续生效。轻量收起精选推荐、推荐人数、地点榜单及推广入口，保留顶部导航、视频信息、主要互动、进度条和底栏。沉浸保留这些净化规则，并在视频稳定播放且 2.5 秒无操作后收起导航、互动、全屏入口、进度条和底栏。触屏、暂停或换片会恢复操作界面。自定义沿用下方各页面的设置。");
     AWESettingItemModel *automatic = DKMakeChoice(DKSmartCleanSelectionKey, @"场景识别", selection);
@@ -225,7 +225,7 @@ static void DKSmartCleanOpen(UIViewController *presenter, AWESettingItemModel *e
     AWESettingItemModel *reset = DKSettingsMarkDestructive(DKMakeAction(
         @"DYKillerSmartCleanResetAll", @"恢复全部纯净设置", nil,
         ^(__unused AWESettingItemModel *item, UIViewController *current) {
-            DKSmartCleanConfirm(current, @"恢复全部纯净设置？", @"将关闭智能纯净模式，清除各场景的自定义。保留 DYe 的独立设置。", ^{
+            DKSmartCleanConfirm(current, @"恢复全部纯净设置？", @"将关闭智能纯净模式，清除各场景的自定义。保留 DYveil 的独立设置。", ^{
                 DKSmartCleanPolicyResetAll();
                 DKSmartCleanConfigurationDidChange();
                 automatic.detail = selection.firstObject;

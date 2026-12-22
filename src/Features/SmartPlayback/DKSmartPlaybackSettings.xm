@@ -124,7 +124,7 @@ static void DKPBOpenMain(UIViewController *presenter, AWESettingItemModel *entry
     AWESettingItemModel *speedMem = DKSettingsOnChange(
         DKMakeChoice(DKSmartPlaybackSpeedMemoryModeKey, @"倍速记忆模式", @[@"仅使用默认倍速", @"记忆上次倍速", @"按作品记忆倍速"]),
         ^{ DKPBSpeedSettingsChanged(); });
-    DKSettingsWithInfo(speedMem, @"开启自动应用后生效。仅 DYe 快捷倍速中的主动选择会写入记忆。");
+    DKSettingsWithInfo(speedMem, @"开启自动应用后生效。仅 DYveil 快捷倍速中的主动选择会写入记忆。");
     AWESettingItemModel *quickSpeed = DKSettingsOnChange(
         DKMakeSwitch(DKSmartPlaybackQuickSpeedMenuKey, @"长按菜单快捷倍速",
                      @"在作品长按面板添加快捷倍速入口，不修改现有动态 Dock。"),

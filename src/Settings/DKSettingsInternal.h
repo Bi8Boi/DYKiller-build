@@ -31,6 +31,12 @@ void DKSettingsEnumerateItems(UIViewController *page, void (^block)(AWESettingIt
 /// 当前显示的 DYKiller 设置页，弹窗与刷新都以它为宿主。
 UIViewController *DKSettingsCurrentPage(void);
 
+/// 设置当前显示的设置页（DYveil 自定义一级页使用）。
+void DKSettingsSetCurrentPage(UIViewController *page);
+
+/// 创建 DYveil 自定义一级设置页。
+UIViewController *DKVeilMakeRootPage(void);
+
 /// 页面的分区数据（DYKiller 页面才有值）；不是本插件的页返回 nil。
 NSArray *DKSettingsPageSections(UIViewController *page);
 
