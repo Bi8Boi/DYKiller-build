@@ -109,7 +109,6 @@ static BOOL DKProfileTabIsGridPostsOrStory(id tab) {
 
 static NSArray *DKProfileTabFilter(AWEUserProfileTabHelper *helper, NSArray *tabs) {
     BOOL isMine = DKProfileTabHelperMine(helper);
-    BOOL insProfile = DKInstagramProfileUIActive();
     NSMutableArray *kept = [NSMutableArray arrayWithCapacity:tabs.count];
     for (id tab in tabs) {
         if (isMine && DKProfileTabRemoved(tab)) continue;
@@ -120,7 +119,7 @@ static NSArray *DKProfileTabFilter(AWEUserProfileTabHelper *helper, NSArray *tab
     }
 
     BOOL reordered = NO;
-    if (insProfile && kept.count >= 2) {
+    if (kept.count >= 2) {
         NSUInteger worksIdx = NSNotFound;
         NSUInteger gridIdx = NSNotFound;
         for (NSUInteger i = 0; i < kept.count; i++) {
@@ -131,13 +130,12 @@ static NSArray *DKProfileTabFilter(AWEUserProfileTabHelper *helper, NSArray *tab
                 gridIdx = i;
             }
         }
-        // 图五/图六及所有他人个人主页统一修正：
-        // 当「作品(视频)」排在「日常/动态/图文/推荐」前面时，将九宫格页 [▦] 置于第 1 栏、作品视频页 [▶] 置于第 2 栏，
-        // 使图六的视频精确落在图五的 Reels [▶] 栏下（自己主页与他人主页一致生效）。
-        if (worksIdx != NSNotFound && gridIdx != NSNotFound && worksIdx < gridIdx) {
-            id gridTab = kept[gridIdx];
-            [kept removeObjectAtIndex:gridIdx];
-            [kept insertObject:gridTab atIndex:worksIdx];
+        // 正常情况下「日常」分页应排在「作品」后面：若服务端/其他逻辑把日常（或动态/图文/推荐）排在作品前面，
+        // 将「作品」页移回第 1 栏，保证分页顺序为 作品 → 日常 → 喜欢 等。
+        if (worksIdx != NSNotFound && gridIdx != NSNotFound && gridIdx < worksIdx) {
+            id worksTab = kept[worksIdx];
+            [kept removeObjectAtIndex:worksIdx];
+            [kept insertObject:worksTab atIndex:gridIdx];
             reordered = YES;
         }
     }

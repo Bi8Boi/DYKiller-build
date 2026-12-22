@@ -471,20 +471,3 @@ static void DKSFOpenMain(UIViewController *presenter, AWESettingItemModel *entry
             DKSettingsMakeSection(@"恢复", nil, @[resetRow]),
         ]);
 }
-
-%ctor {
-    DKSettingsRegister(DKSmartFeedSettingsKey, ^AWESettingItemModel *{
-        DKSmartFeedFilterEngine *engine = [DKSmartFeedFilterEngine shared];
-        NSString *detail = engine.isEnabled
-            ? (engine.executionMode == DKSmartFeedExecutionModeAutoSkip ? @"自动跳过" : @"隐藏模式")
-            : @"关闭";
-        AWESettingItemModel *item = DKMakeAction(DKSmartFeedSettingsKey, @"智能内容过滤", detail,
-            ^(AWESettingItemModel *row, UIViewController *presenter) { DKSFOpenMain(presenter, row); });
-        DKSettingsWithValues(item, DKSmartFeedBackupValues(), ^NSString *(NSArray *values, __unused BOOL brief) {
-            BOOL on = values.count > 1 && [values[1] isKindOfClass:NSNumber.class] && [values[1] boolValue];
-            NSInteger mode = (values.count > 2 && [values[2] isKindOfClass:NSNumber.class]) ? [values[2] integerValue] : 0;
-            return on ? (mode == DKSmartFeedExecutionModeAutoSkip ? @"自动跳过" : @"隐藏模式") : @"关闭";
-        });
-        return DKSettingsOnChange(item, ^{ DKSFNotifyChanged(); });
-    });
-}

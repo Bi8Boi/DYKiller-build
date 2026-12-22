@@ -196,27 +196,3 @@ static void DKPBOpenMain(UIViewController *presenter, AWESettingItemModel *entry
             DKSettingsMakeSection(@"状态与恢复", nil, @[statusRow, resetRow]),
         ]);
 }
-
-%ctor {
-    DKSettingsRegister(DKSmartPlaybackSettingsKey, ^AWESettingItemModel *{
-        DKSmartPlaybackEngine *engine = [DKSmartPlaybackEngine shared];
-        NSString *detail = engine.isEnabled
-            ? [NSString stringWithFormat:@"%@ · %@", engine.automaticallyAppliesSavedSpeed ? [NSString stringWithFormat:@"首选 %.2gx", engine.defaultSpeed] : @"跟随抖音倍速", DKSmartPlaybackEndBehaviorTitle(engine.endBehavior)]
-            : @"关闭";
-        AWESettingItemModel *item = DKMakeAction(DKSmartPlaybackSettingsKey, @"智能播放控制", detail,
-            ^(AWESettingItemModel *row, UIViewController *presenter) { DKPBOpenMain(presenter, row); });
-        DKSettingsWithValues(item, DKSmartPlaybackBackupValues(), ^NSString *(NSArray *values, __unused BOOL brief) {
-            BOOL on = values.count > 1 && [values[1] isKindOfClass:NSNumber.class] && [values[1] boolValue];
-            if (!on) return @"关闭";
-            long long sp = (values.count > 2 && [values[2] isKindOfClass:NSNumber.class]) ? [values[2] longLongValue] : 100;
-            NSInteger endB = (values.count > 6 && [values[6] isKindOfClass:NSNumber.class]) ? [values[6] integerValue] : 0;
-            BOOL automatic = values.count >= DKSmartPlaybackBackupValues().count && [values.lastObject isKindOfClass:NSNumber.class] && [values.lastObject boolValue];
-            NSString *speed = automatic ? [NSString stringWithFormat:@"首选 %.2gx", (double)sp / 100.0] : @"跟随抖音倍速";
-            return [NSString stringWithFormat:@"%@ · %@", speed, DKSmartPlaybackEndBehaviorTitle((DKSmartPlaybackEndBehavior)endB)];
-        });
-        return DKSettingsOnChange(item, ^{
-            DKPBSpeedSettingsChanged();
-            DKNativeAutoPlayPreferencesDidChange();
-        });
-    });
-}

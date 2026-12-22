@@ -532,7 +532,8 @@ static BOOL DKSliderUsesOpacitySheet(NSString *key, NSString *title, DKAdjustBou
 static AWESettingItemModel *DKMakeBoundedSlider(NSString *key, NSString *title, DKSliderMessageBlock message,
                                                 DKAdjustBounds declared, DKSliderBoundsBlock bounds,
                                                 NSInteger defaultValue, DKSliderDetailBlock detailBlock,
-                                                DKSliderDetailBlock note, void (^onChange)(NSInteger value)) {
+                                                DKSliderDetailBlock note, BOOL useRulerSheet,
+                                                void (^onChange)(NSInteger value)) {
     defaultValue = DKClampSliderValue(defaultValue, declared);
     NSInteger (^currentValue)(void) = ^NSInteger {
         id stored = [NSUserDefaults.standardUserDefaults objectForKey:key];
@@ -561,7 +562,7 @@ static AWESettingItemModel *DKMakeBoundedSlider(NSString *key, NSString *title, 
 
         DKAdjustBounds range = bounds();
         NSInteger value = currentValue();
-        if (DKSliderUsesOpacitySheet(key, title, range)) {
+        if (useRulerSheet || DKSliderUsesOpacitySheet(key, title, range)) {
             __block NSInteger lastValue = value;
             void (^commit)(NSInteger, BOOL) = ^(NSInteger raw, BOOL finish) {
                 NSInteger next = DKClampSliderValue(raw, range);
@@ -653,11 +654,12 @@ static AWESettingItemModel *DKMakeBoundedSlider(NSString *key, NSString *title, 
 // 范围固定的滑条。
 static AWESettingItemModel *DKMakeFixedSlider(NSString *key, NSString *title, NSString *message,
                                               NSInteger minimum, NSInteger maximum, NSInteger defaultValue,
-                                              DKSliderDetailBlock detailBlock, void (^onChange)(NSInteger value)) {
+                                              DKSliderDetailBlock detailBlock, BOOL useRulerSheet,
+                                              void (^onChange)(NSInteger value)) {
     DKAdjustBounds fixed = { minimum, MAX(minimum, maximum) };
     NSString *messageCopy = [message copy];
     return DKMakeBoundedSlider(key, title, ^NSString *{ return messageCopy; }, fixed,
-                               ^DKAdjustBounds { return fixed; }, defaultValue, detailBlock, nil, onChange);
+                               ^DKAdjustBounds { return fixed; }, defaultValue, detailBlock, nil, useRulerSheet, onChange);
 }
 
 static NSString *DKPercentSliderDetail(NSInteger percent) {
@@ -667,17 +669,18 @@ static NSString *DKPercentSliderDetail(NSInteger percent) {
 AWESettingItemModel *DKMakePercentSlider(NSString *key, NSString *title, NSString *message,
                                          NSInteger defaultPercent, void (^onChange)(NSInteger percent)) {
     return DKMakeFixedSlider(key, title, message, 0, 100, defaultPercent,
-                             ^NSString *(NSInteger value) { return DKPercentSliderDetail(value); }, onChange);
+                             ^NSString *(NSInteger value) { return DKPercentSliderDetail(value); }, YES, onChange);
 }
 
 AWESettingItemModel *DKMakeUnitSlider(NSString *key, NSString *title, NSString *message,
                                       NSInteger minimum, NSInteger maximum, NSInteger defaultValue,
                                       NSString *unit, void (^onChange)(NSInteger value)) {
     NSString *suffix = [unit copy] ?: @"";
+    BOOL isPercent = [suffix isEqualToString:@"%"];
     return DKMakeFixedSlider(key, title, message, minimum, maximum, defaultValue,
                              ^NSString *(NSInteger value) {
         return [NSString stringWithFormat:@"%ld%@", (long)value, suffix];
-    }, onChange);
+    }, isPercent, onChange);
 }
 
 AWESettingItemModel *DKMakeRangeSlider(NSString *key, NSString *title, NSString *message,
@@ -707,7 +710,8 @@ AWESettingItemModel *DKMakeAdjustSliderWithNote(NSString *key, NSString *title, 
     return DKMakeBoundedSlider(key, title, fullMessage,
                                DKAdjustExtendedBounds(key), ^DKAdjustBounds { return DKAdjustEffectiveBounds(key); },
                                DKAdjustDefaultValue(key),
-                               ^NSString *(NSInteger value) { return DKAdjustValueText(kind, value); }, note, onChange);
+                               ^NSString *(NSInteger value) { return DKAdjustValueText(kind, value); }, note,
+                               kind != DKAdjustKindOffset, onChange);
 }
 
 #pragma mark - 动作

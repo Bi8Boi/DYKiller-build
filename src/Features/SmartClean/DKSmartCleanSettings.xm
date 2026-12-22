@@ -241,20 +241,3 @@ static void DKSmartCleanOpen(UIViewController *presenter, AWESettingItemModel *e
         DKSettingsMakeSection(@"恢复", nil, @[native, reset]),
     ]);
 }
-
-%ctor {
-    DKSettingsRegister(DKSmartCleanSettingsKey, ^{
-        AWESettingItemModel *item = DKMakeAction(DKSmartCleanSettingsKey, @"智能纯净模式",
-            DKSmartCleanEntryDetailText(),
-            ^(AWESettingItemModel *row, UIViewController *presenter) { DKSmartCleanOpen(presenter, row); });
-        DKSettingsWithValues(item, DKSmartCleanBackupValues(), ^NSString *(NSArray *values, __unused BOOL brief) {
-            BOOL on = values.count > 0 && [values[0] isKindOfClass:NSNumber.class] && [values[0] boolValue];
-            NSInteger mode = values.count > 1 && [values[1] isKindOfClass:NSNumber.class] ? [values[1] integerValue] : DKSmartCleanModeNative;
-            return on ? DKSmartCleanModeLabel((DKSmartCleanMode)mode) : @"关闭";
-        });
-        return DKSettingsOnChange(item, ^{
-            DKSmartCleanPolicyEnsureSchema();
-            DKSmartCleanConfigurationDidChange();
-        });
-    });
-}

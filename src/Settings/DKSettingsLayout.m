@@ -113,7 +113,6 @@ static DKSettingsPage *DKDrawerPage(BOOL profile) {
 
 static NSArray<DKSettingsSection *> *DKBuildMain(void) {
     DKSettingsPage *interface = DKPage(@"界面精简", @"ic_eyeslash_outlined_20", @[
-        DKSection(@"智能纯净", @[ DKRow(DKSmartCleanSettingsKey, @"ic_eyeslash_outlined_20") ]),
         DKSection(@"侧栏精简", @[ DKDrawerPage(NO), DKDrawerPage(YES) ]),
         DKSectionWithFooter(@"分享防误建群", @"多选个人私信分享时隐藏「建群并发送」，保留原生「分别发送」并铺满整行。", @[
             DKRow(DKKeyShareHideCreateGroup, @"ic_share_outlined"),
@@ -612,7 +611,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyCustomVideoSwitchSpeedCentiseconds, @"ic_clock_outlined_20"),
         ]),
         DKSection(@"智能播放与信息", @[
-            DKRow(DKSmartPlaybackSettingsKey, @"ic_playertime_outlined_20"),
             DKRow(DKKeyAutoPlay, @"ic_playerarrow_outlined"),
             DKRow(DKKeyAutoPlayLiveIdle, @"ic_clock_outlined_20"),
             DKRow(DKKeyPlaybackClearButton, @"ic_fullscreen_outlined_16"),
@@ -720,9 +718,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
     ]);
 
     DKSettingsPage *filter = DKPage(@"内容过滤", @"ic_funnel_outlined_20", @[
-        DKSection(@"智能过滤", @[
-            DKRow(DKSmartFeedSettingsKey, @"ic_funnel_outlined_20"),
-        ]),
         DKSection(@"首页推荐", @[
             DKRow(DKKeyFilterLowLikes, @"ic_thumbsdown_outlined_20"),
             DKRow(DKKeyMinimumLikes, @"ic_thumbsup_outlined_20"),
