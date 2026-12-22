@@ -34,6 +34,7 @@
 }
 - (DKPromptContent *)contentForState:(DKMediaHUDState)state title:(NSString *)title subtitle:(NSString *)subtitle {
     DKPromptContent *content = [DKPromptContent new];
+    content.capsule = YES;
     content.icon = [self glyphForState:state];
     content.title = title;
     content.subtitle = subtitle;

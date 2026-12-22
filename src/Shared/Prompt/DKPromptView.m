@@ -27,20 +27,24 @@ static UILabel *DKPromptLabel(CGFloat size, UIFontWeight weight, NSInteger lines
     return label;
 }
 
-static void DKPromptSetText(UILabel *label, NSString *text, CGFloat lineHeight) {
+static void DKPromptSetTextAligned(UILabel *label, NSString *text, CGFloat lineHeight, NSTextAlignment alignment) {
     if (!text.length) {
         label.attributedText = nil;
         label.text = nil;
         return;
     }
     NSMutableParagraphStyle *paragraph = [NSMutableParagraphStyle new];
-    paragraph.alignment = NSTextAlignmentCenter;
+    paragraph.alignment = alignment;
     paragraph.minimumLineHeight = lineHeight;
     paragraph.maximumLineHeight = lineHeight;
     paragraph.lineBreakMode = NSLineBreakByTruncatingTail;
     label.attributedText = [[NSAttributedString alloc] initWithString:text attributes:@{
         NSFontAttributeName:label.font, NSParagraphStyleAttributeName:paragraph
     }];
+}
+
+static void DKPromptSetText(UILabel *label, NSString *text, CGFloat lineHeight) {
+    DKPromptSetTextAligned(label, text, lineHeight, NSTextAlignmentCenter);
 }
 
 static CGFloat DKPromptTextWidth(NSString *text, UIFont *font) {
@@ -95,6 +99,10 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 @property (nonatomic, strong) UILabel *progressLabel;
 @property (nonatomic, strong) UIView *track;
 @property (nonatomic, strong) UIView *fill;
+@property (nonatomic, strong) UIView *capsuleLine;
+@property (nonatomic, strong) CAGradientLayer *capsuleGradient;
+@property (nonatomic, strong) CAGradientLayer *ringGradient;
+@property (nonatomic, strong) CAShapeLayer *ringMask;
 @property (nonatomic, strong) NSArray<UIButton *> *buttons;
 @property (nonatomic, strong) NSMutableDictionary<NSNumber *, NSArray<NSString *> *> *armedActions;
 @property (nonatomic, strong) DKPromptContent *displayContent;
@@ -152,6 +160,29 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     _fill.backgroundColor = DKPromptColor(0x0A84FF, 1.0);
     [_track addSubview:_fill];
     [_contentView addSubview:_track];
+
+    _capsuleLine = [UIView new];
+    _capsuleLine.userInteractionEnabled = NO;
+    _capsuleLine.layer.cornerRadius = 1.0;
+    _capsuleLine.clipsToBounds = YES;
+    _capsuleGradient = [CAGradientLayer layer];
+    _capsuleGradient.startPoint = CGPointMake(0.0, 0.5);
+    _capsuleGradient.endPoint = CGPointMake(1.0, 0.5);
+    [_capsuleLine.layer addSublayer:_capsuleGradient];
+    _capsuleLine.hidden = YES;
+    [_contentView addSubview:_capsuleLine];
+
+    _ringGradient = [CAGradientLayer layer];
+    _ringGradient.startPoint = CGPointMake(0.15, 0.0);
+    _ringGradient.endPoint = CGPointMake(0.85, 1.0);
+    _ringMask = [CAShapeLayer layer];
+    _ringMask.fillColor = UIColor.clearColor.CGColor;
+    _ringMask.strokeColor = UIColor.whiteColor.CGColor;
+    _ringMask.lineWidth = 2.2;
+    _ringMask.lineCap = kCALineCapRound;
+    _ringGradient.mask = _ringMask;
+    _ringGradient.hidden = YES;
+    [_iconWell.layer addSublayer:_ringGradient];
 
     NSMutableArray *buttons = [NSMutableArray array];
     for (NSUInteger index = 0; index < 2; index++) {
@@ -285,18 +316,21 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 }
 
 - (void)dk_configureMaterial {
-    BOOL blur = self.materialKind == DKPromptMaterialBlur;
+    BOOL capsule = self.displayContent.capsule;
+    CGFloat radius = capsule ? 25.0 : 21.0;
+    BOOL blur = self.materialKind == DKPromptMaterialBlur && !capsule;
     self.material.overrideUserInterfaceStyle = self.materialKind == DKPromptMaterialClear ? UIUserInterfaceStyleUnspecified : self.style;
-    self.material.layer.cornerRadius = blur ? 21.0 : 0.0;
+    self.material.layer.cornerRadius = blur ? radius : 0.0;
     self.material.layer.cornerCurve = kCACornerCurveContinuous;
     self.material.clipsToBounds = blur;
     if (@available(iOS 26.0, *)) {
         self.material.cornerConfiguration =
-            [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:21.0]];
+            [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:radius]];
     }
 }
 
 - (UIVisualEffect *)dk_targetEffect {
+    if (self.displayContent.capsule) return nil;
     if (self.materialKind != DKPromptMaterialBlur && DKGlassOSAvailable()) {
         if (@available(iOS 26.0, *)) {
             BOOL clear = self.materialKind == DKPromptMaterialClear;
@@ -328,6 +362,59 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     }
     self.iconWell.backgroundColor = DKPromptColor(well, wellAlpha);
     self.glyph.tintColor = DKPromptColor(glyph, 1.0);
+    if (self.displayContent.capsule) {
+        BOOL dark = self.style != UIUserInterfaceStyleLight;
+        self.contentView.backgroundColor = dark ? [UIColor colorWithWhite:0.12 alpha:0.86] : [UIColor colorWithWhite:1.0 alpha:0.90];
+        self.contentView.layer.cornerCurve = kCACornerCurveContinuous;
+        self.contentView.layer.borderWidth = 0.75;
+        self.contentView.layer.borderColor = (dark ? [UIColor colorWithWhite:1.0 alpha:0.20]
+                                                  : [UIColor colorWithWhite:0.0 alpha:0.08]).CGColor;
+        self.titleLabel.textColor = dark ? [UIColor colorWithWhite:1.0 alpha:0.96] : DKPromptColor(0x17181D, 1.0);
+        self.subtitleLabel.textColor = dark ? [UIColor colorWithWhite:1.0 alpha:0.62] : DKPromptColor(0x161823, 0.58);
+        self.progressLabel.textColor = self.subtitleLabel.textColor;
+        self.iconWell.backgroundColor = DKPromptColor(well, dark ? 0.16 : 0.12);
+        self.glyph.tintColor = DKPromptColor(glyph, 1.0);
+        self.track.hidden = YES;
+        self.capsuleLine.hidden = NO;
+        self.ringGradient.hidden = NO;
+        self.shadowView.hidden = YES;
+        NSArray *lineColors = nil;
+        NSArray *ringColors = nil;
+        switch (self.displayContent.tone) {
+            case DKPromptToneSuccess:
+                lineColors = @[ DKPromptColor(0x5BE584, 1.0), DKPromptColor(0x42D4E8, 1.0), DKPromptColor(0x4D9BFF, 1.0), DKPromptColor(0x9B7BFF, 1.0) ];
+                ringColors = @[ DKPromptColor(0x4D9BFF, 1.0), DKPromptColor(0x42D4E8, 1.0), DKPromptColor(0x5BE584, 1.0) ];
+                break;
+            case DKPromptToneFailure:
+                lineColors = @[ DKPromptColor(0xFF7A6B, 1.0), DKPromptColor(0xFF453A, 1.0) ];
+                ringColors = @[ DKPromptColor(0xFF8A7D, 1.0), DKPromptColor(0xFF453A, 1.0) ];
+                break;
+            case DKPromptToneWarning:
+                lineColors = @[ DKPromptColor(0xFFD060, 1.0), DKPromptColor(0xFF9F0A, 1.0) ];
+                ringColors = @[ DKPromptColor(0xFFD060, 1.0), DKPromptColor(0xFF9F0A, 1.0) ];
+                break;
+            case DKPromptToneCancelled:
+                lineColors = @[ DKPromptColor(0xA0A2AA, 1.0), DKPromptColor(0x6C6E78, 1.0) ];
+                ringColors = @[ DKPromptColor(0xB0B2BA, 1.0), DKPromptColor(0x787A84, 1.0) ];
+                break;
+            default:
+                lineColors = @[ DKPromptColor(0x5AC8FA, 1.0), DKPromptColor(0x4D9BFF, 1.0), DKPromptColor(0x9B7BFF, 1.0) ];
+                ringColors = @[ DKPromptColor(0x4D9BFF, 1.0), DKPromptColor(0x42D4E8, 1.0) ];
+                break;
+        }
+        NSMutableArray *lineCG = [NSMutableArray array];
+        for (UIColor *color in lineColors) [lineCG addObject:(id)color.CGColor];
+        self.capsuleGradient.colors = lineCG;
+        NSMutableArray *ringCG = [NSMutableArray array];
+        for (UIColor *color in ringColors) [ringCG addObject:(id)color.CGColor];
+        self.ringGradient.colors = ringCG;
+        return;
+    }
+    self.contentView.backgroundColor = UIColor.clearColor;
+    self.contentView.layer.borderWidth = 0.0;
+    self.contentView.layer.cornerRadius = 21.0;
+    self.capsuleLine.hidden = YES;
+    self.ringGradient.hidden = YES;
     self.titleLabel.textColor = lightInk ? [UIColor colorWithWhite:1.0 alpha:0.94] : DKPromptColor(0x17181D, 1.0);
     UIColor *secondary = lightInk ? [UIColor colorWithWhite:1.0 alpha:0.56] : DKPromptColor(0x161823, 0.58);
     self.subtitleLabel.textColor = secondary;
@@ -345,6 +432,13 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 }
 
 - (CGFloat)dk_widthWithin:(CGFloat)maximum {
+    if (self.displayContent.capsule) {
+        CGFloat titleWidth = DKPromptTextWidth(self.titleLabel.text ?: @"", self.titleLabel.font);
+        CGFloat subtitleWidth = DKPromptTextWidth(self.subtitleLabel.text ?: @"", self.subtitleLabel.font);
+        CGFloat textWidth = MIN(230.0, MAX(titleWidth, subtitleWidth));
+        CGFloat width = 14.0 + 30.0 + 10.0 + textWidth + 18.0;
+        return MIN(maximum, MAX(150.0, width));
+    }
     CGFloat desired = 208.0;
     for (UILabel *label in @[self.titleLabel, self.subtitleLabel, self.progressLabel]) {
         desired = MAX(desired, DKPromptTextWidth(label.text, label.font) + 32.0);
@@ -357,6 +451,41 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 
 // 内容按槽位布局；窄小窗口先压缩说明行数，必要时省略装饰槽位并保留按钮。
 - (CGFloat)dk_layoutContentWithWidth:(CGFloat)width maximumHeight:(CGFloat)maximumHeight {
+    if (self.displayContent.capsule) {
+        BOOL hasSubtitle = self.subtitleLabel.text.length > 0;
+        CGFloat height = MIN(maximumHeight, hasSubtitle ? 58.0 : 50.0);
+        CGFloat iconSize = 30.0;
+        self.iconWell.hidden = self.glyph.image == nil;
+        self.iconWell.layer.cornerRadius = iconSize / 2.0;
+        self.iconWell.frame = CGRectMake(14.0, round((height - iconSize) / 2.0), iconSize, iconSize);
+        self.glyph.contentMode = UIViewContentModeCenter;
+        self.glyph.frame = self.iconWell.bounds;
+        CGFloat textX = 14.0 + iconSize + 10.0;
+        CGFloat textWidth = MAX(1.0, width - textX - 16.0);
+        self.titleLabel.hidden = NO;
+        self.subtitleLabel.hidden = !hasSubtitle;
+        self.progressLabel.hidden = YES;
+        self.track.hidden = YES;
+        self.capsuleLine.hidden = NO;
+        self.ringGradient.hidden = self.glyph.image == nil;
+        for (UIButton *button in self.buttons) button.hidden = YES;
+        if (hasSubtitle) {
+            CGFloat total = 21.0 + 14.0;
+            CGFloat top = round((height - total) / 2.0);
+            self.titleLabel.frame = CGRectMake(textX, top, textWidth, 21.0);
+            self.subtitleLabel.frame = CGRectMake(textX, top + 21.0, textWidth, 14.0);
+        } else {
+            self.titleLabel.frame = CGRectMake(textX, round((height - 21.0) / 2.0), textWidth, 21.0);
+            self.subtitleLabel.frame = CGRectZero;
+        }
+        self.capsuleLine.frame = CGRectMake(20.0, height - 5.0, MAX(1.0, width - 40.0), 2.0);
+        self.capsuleGradient.frame = self.capsuleLine.bounds;
+        self.ringGradient.frame = self.iconWell.bounds;
+        self.ringMask.frame = self.ringGradient.bounds;
+        self.ringMask.path = [UIBezierPath bezierPathWithOvalInRect:CGRectInset(self.iconWell.bounds, 1.2, 1.2)].CGPath;
+        self.contentView.layer.cornerRadius = height / 2.0;
+        return height;
+    }
     CGFloat textWidth = MAX(1.0, width - 32.0);
     __block CGFloat titleHeight = DKPromptTextHeight(self.titleLabel, textWidth, 18.0);
     __block CGFloat subtitleHeight = DKPromptTextHeight(self.subtitleLabel, textWidth, 15.0);
@@ -440,9 +569,17 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.shadowView.frame = self.bounds;
-    self.shadowView.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:21.0].CGPath;
+    CGFloat radius = self.displayContent.capsule ? CGRectGetHeight(self.bounds) / 2.0 : 21.0;
+    self.shadowView.layer.shadowPath = [UIBezierPath bezierPathWithRoundedRect:self.bounds cornerRadius:radius].CGPath;
     self.material.frame = self.bounds;
     self.contentView.frame = self.bounds;
+    if (self.displayContent.capsule) {
+        self.contentView.layer.cornerRadius = radius;
+        self.capsuleGradient.frame = self.capsuleLine.bounds;
+        self.ringGradient.frame = self.iconWell.bounds;
+        self.ringMask.frame = self.ringGradient.bounds;
+        self.ringMask.path = [UIBezierPath bezierPathWithOvalInRect:CGRectInset(self.iconWell.bounds, 1.2, 1.2)].CGPath;
+    }
     self.transitionSnapshot.frame = self.bounds;
 }
 
@@ -488,6 +625,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
         && ![self.appliedIdentifier isEqual:self.sessionIdentifier];
     BOOL iconChanged = self.displayContent.icon != content.icon && ![self.displayContent.icon isEqual:content.icon];
     self.appliedIdentifier = self.sessionIdentifier;
+    BOOL wasCapsule = self.displayContent.capsule;
     id previousShadow = (__bridge id)self.shadowView.layer.shadowPath;
     [self.transitionSnapshot removeFromSuperview];
     self.transitionSnapshot = nil;
@@ -505,6 +643,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     display.tone = content.tone;
     display.progressMode = content.progressMode;
     display.progress = content.progress;
+    display.capsule = content.capsule;
     NSMutableArray<DKPromptAction *> *actions = [NSMutableArray array];
     for (DKPromptAction *source in content.actions) {
         if (actions.count == 2) break;
@@ -517,8 +656,15 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     display.actions = actions;
     self.displayContent = display;
     self.hasCardAction = content.cardAction != nil || content.cardActionDismisses;
-    DKPromptSetText(self.titleLabel, content.title, 18.0);
-    DKPromptSetText(self.subtitleLabel, content.subtitle, 15.0);
+    BOOL capsule = content.capsule;
+    self.titleLabel.font = [UIFont systemFontOfSize:capsule ? 16.5 : 13.0 weight:UIFontWeightSemibold];
+    self.subtitleLabel.font = [UIFont systemFontOfSize:capsule ? 10.5 : 11.0 weight:UIFontWeightRegular];
+    self.titleLabel.textAlignment = capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter;
+    self.subtitleLabel.textAlignment = capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter;
+    DKPromptSetTextAligned(self.titleLabel, content.title, capsule ? 21.0 : 18.0,
+                           capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter);
+    DKPromptSetTextAligned(self.subtitleLabel, content.subtitle, capsule ? 14.0 : 15.0,
+                           capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter);
     DKPromptSetText(self.progressLabel, content.progressText, 15.0);
     if (!entering && animate && iconChanged && !contentTransition) {
         [UIView transitionWithView:self.glyph duration:0.2
@@ -531,7 +677,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     if (DKGlassOSAvailable() && DKPrefBool(DKKeyMediaSaveGlass)) {
         kind = DKPrefBool(DKKeyMediaSaveGlassClear) ? DKPromptMaterialClear : DKPromptMaterialRegular;
     }
-    BOOL materialChanged = kind != self.materialKind || style != self.style;
+    BOOL materialChanged = kind != self.materialKind || style != self.style || capsule != wasCapsule;
     self.materialKind = kind;
     self.style = style;
     [self dk_configureMaterial];
@@ -548,7 +694,8 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     CGFloat width = [self dk_widthWithin:availableWidth];
     void (^geometry)(void) = ^{
         CGFloat height = [self dk_layoutContentWithWidth:width maximumHeight:maximumHeight];
-        CGFloat top = CGRectGetMinY(window.bounds) + round(CGRectGetHeight(window.bounds) * 0.165);
+        CGFloat top = self.displayContent.capsule ? CGRectGetMinY(safe) + 44.0
+            : CGRectGetMinY(window.bounds) + round(CGRectGetHeight(window.bounds) * 0.165);
         top = MAX(CGRectGetMinY(safe), MIN(top, CGRectGetMaxY(safe) - height));
         self.bounds = CGRectMake(0.0, 0.0, width, height);
         self.center = CGPointMake(round(CGRectGetMidX(safe)), top + height / 2.0);

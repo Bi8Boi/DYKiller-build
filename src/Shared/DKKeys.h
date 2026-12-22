@@ -209,6 +209,8 @@ static NSString *const DKKeyInteractionShareIcon = @"DYKillerInteractionShareIco
 // 缩放与上移的范围登记在 DKAdjustRange.m，开启「扩展所有缩放与位移」后放宽。
 static NSString *const DKKeyInteractionIconAlpha  = @"DYKillerInteractionIconAlpha";
 static NSString *const DKKeyInteractionLabelAlpha = @"DYKillerInteractionLabelAlpha";
+static NSString *const DKKeyConfirmLike = @"DYKillerConfirmLike";
+static NSString *const DKKeyConfirmFavorite = @"DYKillerConfirmFavorite";
 static NSString *const DKKeyAvatarAlpha           = @"DYKillerAvatarAlpha";
 static NSString *const DKKeyMusicAlpha            = @"DYKillerMusicAlpha";
 static NSString *const DKKeyInteractionScale      = @"DYKillerInteractionScale";

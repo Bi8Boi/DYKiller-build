@@ -49,6 +49,7 @@ typedef NS_ENUM(NSInteger, DKPromptDismissReason) {
 @property (nonatomic, copy) NSArray<DKPromptAction *> *actions; // 最多两个，标识在会话中稳定且互不重复。
 @property (nonatomic, copy, nullable) dispatch_block_t cardAction;
 @property (nonatomic) BOOL cardActionDismisses;
+@property (nonatomic) BOOL capsule; // 紧凑胶囊样式：深色半透明药丸、左侧渐变圆环图标、底部渐变线。
 @end
 
 @interface DKPromptSession : NSObject

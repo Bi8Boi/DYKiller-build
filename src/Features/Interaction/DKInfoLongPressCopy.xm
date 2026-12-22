@@ -64,10 +64,11 @@ static NSString *DKInfoCopyText(UIView *row, DKInfoCopyKind kind) {
 
 static void DKInfoCopyShowPrompt(UIView *row, DKInfoCopyKind kind, NSString *text) {
     DKPromptContent *content = [DKPromptContent new];
-    content.icon = [UIImage systemImageNamed:@"doc.on.doc" withConfiguration:
-        [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightSemibold]];
-    content.title = kind == DKInfoCopyNickname ? @"已复制用户名" : @"已复制文案";
-    content.subtitle = text;
+    content.icon = [UIImage systemImageNamed:@"checkmark" withConfiguration:
+        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightSemibold]];
+    content.title = kind == DKInfoCopyNickname ? @"已复制用户名" : @"复制成功";
+    content.subtitle = nil;
+    content.capsule = YES;
     content.tone = DKPromptToneSuccess;
     UIWindowScene *scene = DKPromptSceneForResponder(row);
     // 连续复制时只留最新一条。

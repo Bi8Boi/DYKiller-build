@@ -9,6 +9,7 @@
 //
 
 #import "DKInteractionIcons.h"
+#import "DKInteractionConfirm.h"
 #import "DKInstagramHDR.h"
 #import "DKInstagramIconView.h"
 #import "DKInstagramLikeAnimation.h"
@@ -766,6 +767,10 @@ static void DKIconTriggerInstantToggle(AWEFeedVideoButton *button) {
     if (!naloiaView && !insView) return;
     DKNaloiaIconKind kind = naloiaView ? naloiaView.kind : DKLogicalKindFromInstagramKind(insView.kind);
     if (kind != DKNaloiaIconKindLike && kind != DKNaloiaIconKindFavorite) return;
+    if (!DKInteractionConfirmBypassActive()) {
+        if (kind == DKNaloiaIconKindLike && DKPrefBool(DKKeyConfirmLike)) return;
+        if (kind == DKNaloiaIconKindFavorite && DKPrefBool(DKKeyConfirmFavorite)) return;
+    }
 
     CFTimeInterval now = CACurrentMediaTime();
     // 同一点击内 TouchUpInside、被动 Tap 手势与原生同步回调（addSubview/setSelected/setImageNameString）可能先后到达，防重反转。

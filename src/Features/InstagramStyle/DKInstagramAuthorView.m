@@ -1248,10 +1248,11 @@ static NSArray<NSValue *> *DKInsAdaptTagRangesToText(NSString *rawText, NSString
     UIPasteboard.generalPasteboard.string = _captionText;
     [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
     DKPromptContent *content = [DKPromptContent new];
-    content.icon = [UIImage systemImageNamed:@"doc.on.doc" withConfiguration:
-        [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightSemibold]];
-    content.title = @"已复制文案";
-    content.subtitle = _captionText;
+    content.icon = [UIImage systemImageNamed:@"checkmark" withConfiguration:
+        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightSemibold]];
+    content.title = @"复制成功";
+    content.subtitle = nil;
+    content.capsule = YES;
     content.tone = DKPromptToneSuccess;
     UIWindowScene *scene = DKPromptSceneForResponder(self);
     DKPromptDismissOwner(@"info_long_press_copy", scene);

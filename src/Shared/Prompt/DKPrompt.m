@@ -49,6 +49,7 @@
     content.actions = actions;
     content.cardAction = self.cardAction;
     content.cardActionDismisses = self.cardActionDismisses;
+    content.capsule = self.capsule;
     return content;
 }
 @end
