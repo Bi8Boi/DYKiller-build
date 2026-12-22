@@ -261,6 +261,69 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
     return YES;
 }
 
+// 右侧栏（个人主页）功能列表使用自定义布局，sizeForItem 归零不会收拢已生成的 section 卡片。
+// 在原生布局后按被隐藏 cell 的原高度收拢后续 cell / 分区背景，消除中间空白。
+static void DKDrawerCompactList(UICollectionView *list) {
+    if (!list) return;
+    NSArray<UIView *> *subviews = list.subviews.copy;
+    NSMutableArray<UICollectionViewCell *> *hiddenCells = [NSMutableArray array];
+    NSMutableArray<NSValue *> *hiddenFrames = [NSMutableArray array];
+    for (UIView *sub in subviews) {
+        if (![sub isKindOfClass:UICollectionViewCell.class]) continue;
+        if (![objc_getAssociatedObject(sub, &kDrawerCellRemoved) boolValue]) continue;
+        [hiddenCells addObject:(UICollectionViewCell *)sub];
+        [hiddenFrames addObject:[NSValue valueWithCGRect:sub.frame]];
+    }
+    if (!hiddenCells.count) return;
+
+    NSMutableDictionary<NSValue *, NSNumber *> *shifts = [NSMutableDictionary dictionary];
+    CGFloat totalHidden = 0;
+    for (NSUInteger i = 0; i < hiddenCells.count; ++i) {
+        CGRect hf = hiddenFrames[i].CGRectValue;
+        totalHidden += CGRectGetHeight(hf);
+        for (UIView *sub in subviews) {
+            if (![sub isKindOfClass:UICollectionViewCell.class]
+                && ![sub isKindOfClass:UICollectionReusableView.class]) continue;
+            if (CGRectGetMinY(sub.frame) > CGRectGetMinY(hf) + 0.5) {
+                NSValue *key = [NSValue valueWithNonretainedObject:sub];
+                shifts[key] = @([shifts[key] doubleValue] + CGRectGetHeight(hf));
+            }
+        }
+    }
+
+    for (NSUInteger i = 0; i < hiddenCells.count; ++i) {
+        UIView *cell = hiddenCells[i];
+        CGRect hf = hiddenFrames[i].CGRectValue;
+        CGFloat above = 0;
+        for (NSUInteger j = 0; j < hiddenCells.count; ++j) {
+            CGRect other = hiddenFrames[j].CGRectValue;
+            if (CGRectGetMinY(other) < CGRectGetMinY(hf) - 0.5) above += CGRectGetHeight(other);
+        }
+        cell.frame = CGRectMake(CGRectGetMinX(hf), CGRectGetMinY(hf) - above, CGRectGetWidth(hf), 0.0);
+    }
+
+    for (UIView *sub in subviews) {
+        if (![sub isKindOfClass:UICollectionViewCell.class]
+            && ![sub isKindOfClass:UICollectionReusableView.class]) continue;
+        if ([hiddenCells containsObject:(UICollectionViewCell *)sub]) continue;
+        CGRect original = sub.frame;
+        CGFloat shift = [shifts[[NSValue valueWithNonretainedObject:sub]] doubleValue];
+        CGFloat shrink = 0;
+        if ([sub isKindOfClass:UICollectionReusableView.class]) {
+            CGFloat top = CGRectGetMinY(original), bottom = CGRectGetMaxY(original);
+            for (NSUInteger i = 0; i < hiddenCells.count; ++i) {
+                CGRect hf = hiddenFrames[i].CGRectValue;
+                CGFloat hy = CGRectGetMidY(hf);
+                if (hy >= top - 0.5 && hy <= bottom + 0.5) shrink += CGRectGetHeight(hf);
+            }
+        }
+        if (shift > 0 || shrink > 0) {
+            sub.frame = CGRectMake(CGRectGetMinX(original), CGRectGetMinY(original) - shift,
+                                   CGRectGetWidth(original), MAX(0.0, CGRectGetHeight(original) - shrink));
+        }
+    }
+}
+
 %hook AWELeftSideBarViewController
 - (void)viewWillAppear:(BOOL)animated {
     %orig;
@@ -344,6 +407,7 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
         DKDrawerBind(vc, list, cell, [list indexPathForCell:cell]);
     }
     DKDrawerSettleNow(list);
+    DKDrawerCompactList(list);
 }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
     UICollectionViewCell *cell = %orig;
