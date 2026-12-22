@@ -21,8 +21,9 @@ static BOOL DKProfilePublishWanted(void) {
     return DKPrefBool(DKKeyProfilePublishTime) || DKPrefBool(DKKeyProfilePublishLocation);
 }
 
-static BOOL DKProfilePublishOwnEnabled(void) {
-    return DKPrefBool(DKKeyProfilePublishOwnProfile);
+static BOOL DKProfilePublishEnabledForMine(BOOL mine) {
+    if (!DKProfilePublishWanted()) return NO;
+    return mine ? DKPrefBool(DKKeyProfilePublishOwnProfile) : DKPrefBool(DKKeyProfilePublishOtherProfile);
 }
 
 static id DKProfileSafeValue(id obj, NSString *key) {
@@ -70,8 +71,7 @@ static BOOL DKProfileModelIsMine(AWEAwemeModel *model, UIView *view, id componen
 }
 
 static BOOL DKProfilePublishAllowedForModel(AWEAwemeModel *model, UIView *view, id component) {
-    return DKProfilePublishWanted() && DKProfilePublishOwnEnabled()
-        && DKProfileModelIsMine(model, view, component);
+    return DKProfilePublishEnabledForMine(DKProfileModelIsMine(model, view, component));
 }
 
 static NSString *DKProfileTime(AWEAwemeModel *model) {
@@ -325,10 +325,10 @@ static void DKProfileCoverApply(AWEUserWorkCollectionViewComponentCell *cell) {
 static void DKProfileBottomApply(AWEUserWorkWaterFallBottomView *view) {
     DKProfileBottomState *state = objc_getAssociatedObject(view, &kDKProfileBottomState);
     if (!state) return;
-    BOOL own = state.component.context.componentConfig.profileTabType == 0
+    BOOL allowed = state.component.context.componentConfig.profileTabType == 0
         && DKProfilePublishAllowedForModel(state.component.data, view, state.component);
-    NSString *time = own && DKPrefBool(DKKeyProfilePublishTime) ? DKProfileTime(state.component.data) : nil;
-    NSString *location = own ? DKProfileLocation(state.component.data) : nil;
+    NSString *time = allowed && DKPrefBool(DKKeyProfilePublishTime) ? DKProfileTime(state.component.data) : nil;
+    NSString *location = allowed ? DKProfileLocation(state.component.data) : nil;
     UIFont *font = DKProfileFont();
     CGFloat rowHeight = DKProfileRowHeight();
     CGFloat gap = DKProfileRowGap();
@@ -427,7 +427,7 @@ void DKProfilePublishInfoRefresh(void) {
        forceHiddenInteraction:(BOOL)hidden profileTabType:(NSInteger)tabType {
     if (model) objc_setAssociatedObject(model, &kDKProfileModelMine, @(mine), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     CGFloat height = %orig;
-    if (tabType != 0 || hidden || !mine || !DKProfilePublishOwnEnabled()) return height;
+    if (tabType != 0 || hidden || !DKProfilePublishEnabledForMine(mine)) return height;
     return height + DKProfileBottomExtra();
 }
 %end
@@ -1022,11 +1022,19 @@ void DKProfileEnsureVisibleWorkCoversInView(UIView *profileView) {
 %end
 
 %ctor {
-    [NSUserDefaults.standardUserDefaults registerDefaults:@{ DKKeyProfilePublishOwnProfile: @YES }];
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{
+        DKKeyProfilePublishOwnProfile: @YES,
+        DKKeyProfilePublishOtherProfile: @YES,
+    }];
     DKInvalidatePreferences();
     DKSettingsRegister(DKKeyProfilePublishOwnProfile, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyProfilePublishOwnProfile, @"在自己主页显示",
-            @"开启后仅在自己的个人主页作品上显示发布时间与地区；关闭后自己的主页也不显示。他人主页始终保持原生样式，不受影响。"),
+            @"开启后在自己的个人主页作品上显示发布时间与地区；关闭后自己的主页保持原生样式。"),
+            ^{ DKProfilePublishInfoRefresh(); });
+    });
+    DKSettingsRegister(DKKeyProfilePublishOtherProfile, ^AWESettingItemModel *{
+        return DKSettingsOnChange(DKMakeSwitch(DKKeyProfilePublishOtherProfile, @"在他人主页显示",
+            @"开启后在他人的个人主页作品上同样显示发布时间与地区；关闭后他人主页保持原生样式。"),
             ^{ DKProfilePublishInfoRefresh(); });
     });
     DKSettingsRegister(DKKeyProfilePublishTime, ^AWESettingItemModel *{
