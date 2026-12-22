@@ -34,8 +34,20 @@ UIViewController *DKSettingsCurrentPage(void);
 /// 设置当前显示的设置页（DYveil 自定义一级页使用）。
 void DKSettingsSetCurrentPage(UIViewController *page);
 
+/// 创建 DYveil 自定义设置页（root=YES 时带 Hero 与搜索）。
+UIViewController *DKVeilMakePage(NSString *title, NSArray *sections, NSString *note, BOOL root);
+
 /// 创建 DYveil 自定义一级设置页。
 UIViewController *DKVeilMakeRootPage(void);
+
+/// 把分区数组挂到页面的 viewModel（自定义设置页用）。
+void DKSettingsAttachPageViewModel(UIViewController *page, NSArray *sections);
+
+/// 一级页当前分区（含未归类）。
+NSArray<AWESettingSectionModel *> *DKSettingsMainSections(void);
+
+/// 页面顶部说明文案。
+NSString *DKSettingsPageNote(UIViewController *page);
 
 /// 页面的分区数据（DYKiller 页面才有值）；不是本插件的页返回 nil。
 NSArray *DKSettingsPageSections(UIViewController *page);
@@ -44,7 +56,7 @@ NSArray *DKSettingsPageSections(UIViewController *page);
 UITableView *DKSettingsPageTableView(UIViewController *page);
 
 /// 按布局表的子页定义建页（不推入导航栈）。子页入口与搜索跳转共用同一个建页口径。
-AWESettingBaseViewController *DKSettingsBuildPage(DKSettingsPage *spec);
+UIViewController *DKSettingsBuildPage(DKSettingsPage *spec);
 
 /// 设置值改变后调用：重算当前页的联动锁，只刷新可用态或显示值变化的行，被点的开关保留切换动画。
 void DKSettingsValuesChanged(void);
@@ -56,6 +68,12 @@ NSString *DKSettingsItemInfo(AWESettingItemModel *item);
 
 /// 是否单选项（联动原因写「需先设置」而非「需先开启」）。
 BOOL DKSettingsItemIsChoice(AWESettingItemModel *item);
+
+/// 单选项的可选项与内联切换（自定义设置页用）。
+NSArray<NSString *> *DKSettingsItemChoiceOptions(AWESettingItemModel *item);
+BOOL DKSettingsItemChoiceHasConfirm(AWESettingItemModel *item);
+NSInteger DKSettingsItemChoiceIndex(AWESettingItemModel *item);
+void DKSettingsItemApplyChoice(AWESettingItemModel *item, NSInteger index);
 
 /// 项上的值声明；未声明返回 nil。
 NSArray<DKSettingsValue *> *DKSettingsItemValues(AWESettingItemModel *item);

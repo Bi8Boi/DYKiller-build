@@ -178,6 +178,20 @@ NSArray *DKSettingsPageSections(UIViewController *page) {
     return DKPageViewModel(page).sectionDataArray;
 }
 
+void DKSettingsAttachPageViewModel(UIViewController *page, NSArray *sections) {
+    if (!page) return;
+    AWESettingsViewModel *viewModel = [[%c(AWESettingsViewModel) alloc] init];
+    if ([viewModel respondsToSelector:@selector(setColorStyle:)]) viewModel.colorStyle = 2;
+    viewModel.sectionDataArray = sections;
+    objc_setAssociatedObject(page, &kDKViewModelKey, viewModel, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    DKSettingsApplyLocks(sections);
+}
+
+NSString *DKSettingsPageNote(UIViewController *page) {
+    id note = page ? objc_getAssociatedObject(page, &kDKPageNoteKey) : nil;
+    return [note isKindOfClass:NSString.class] ? note : nil;
+}
+
 void DKSettingsValuesChanged(void) {
     UIViewController *page = gSettingsPresenter;
     NSArray<AWESettingItemModel *> *changed = DKSettingsApplyLocks(DKPageViewModel(page).sectionDataArray);
@@ -392,7 +406,7 @@ static void DKLayoutHeroHeader(UIViewController *page) {
     table.tableHeaderView = header;
 }
 
-static void DKPushPage(UIViewController *presenter, AWESettingBaseViewController *page) {
+static void DKPushPage(UIViewController *presenter, UIViewController *page) {
     UINavigationController *nav = presenter.navigationController;
     if (nav && page) [nav pushViewController:page animated:YES];
 }
@@ -417,7 +431,7 @@ static AWESettingItemModel *DKMakePageEntry(DKSettingsPage *spec) {
     item.cellTappedBlock = ^{
         UIViewController *presenter = DKSettingsCurrentPage();
         if (!presenter || !weakItem.isEnable) return;
-        AWESettingBaseViewController *page = DKSettingsBuildPage(spec);
+        UIViewController *page = DKSettingsBuildPage(spec);
         NSArray<NSString *> *parentPath = DKSearchPagePath(presenter);
         if (parentPath) DKSearchSetPagePath(page, [parentPath arrayByAddingObject:spec.identifier]);
         DKPushPage(presenter, page);
@@ -468,12 +482,11 @@ static NSArray<AWESettingSectionModel *> *DKBuildSections(NSArray<DKSettingsSect
     return sections;
 }
 
-AWESettingBaseViewController *DKSettingsBuildPage(DKSettingsPage *spec) {
+UIViewController *DKSettingsBuildPage(DKSettingsPage *spec) {
     if (!spec) return nil;
-    AWESettingBaseViewController *page = DKMakeSettingsPage(spec.title, DKBuildSections(spec.sections));
-    if (spec.note.length) objc_setAssociatedObject(page, &kDKPageNoteKey, spec.note, OBJC_ASSOCIATION_COPY_NONATOMIC);
-    return page;
+    return DKVeilMakePage(spec.title, DKBuildSections(spec.sections), spec.note, NO);
 }
+
 
 // 已登记却没写进布局表的键，放进一级页末尾，提醒补布局表。
 static AWESettingSectionModel *DKBuildUnplacedSection(void) {
@@ -488,6 +501,13 @@ static AWESettingSectionModel *DKBuildUnplacedSection(void) {
         [items addObject:item];
     }
     return items.count ? DKSettingsMakeSection(kDKUnplacedHeader, nil, items) : nil;
+}
+
+NSArray<AWESettingSectionModel *> *DKSettingsMainSections(void) {
+    NSMutableArray *sections = [DKBuildSections(DKSettingsLayoutMain()) mutableCopy];
+    AWESettingSectionModel *unplaced = DKBuildUnplacedSection();
+    if (unplaced) [sections addObject:unplaced];
+    return [sections copy];
 }
 
 static AWESettingBaseViewController *DKMakeMainPage(void) {
@@ -558,8 +578,7 @@ void DKSettingsPushNotedSections(UIViewController *presenter, NSString *title, N
     for (AWESettingSectionModel *section in sections) {
         for (AWESettingItemModel *item in section.itemArray) DKSettingsPrepareItem(item, nil);
     }
-    AWESettingBaseViewController *page = DKMakeSettingsPage(title, sections);
-    if (note.length) objc_setAssociatedObject(page, &kDKPageNoteKey, [note copy], OBJC_ASSOCIATION_COPY_NONATOMIC);
+    UIViewController *page = DKVeilMakePage(title, sections, note, NO);
     DKPushPage(presenter, page);
 }
 

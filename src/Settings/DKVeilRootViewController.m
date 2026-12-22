@@ -1,6 +1,6 @@
 //
 //  DKVeilRootViewController.m
-//  DYveil 设置一级页：浅色/深色极简卡片风格，按功能分区展示子页入口。
+//  DYveil 设置界面：一级页 Hero + 内联搜索，子页大标题，统一卡片行样式。
 //
 
 #import "DKSettingsInternal.h"
@@ -10,13 +10,10 @@
 #import "DKSearchIndex.h"
 #import "DKSearchReveal.h"
 #import <QuartzCore/QuartzCore.h>
+#import <objc/message.h>
 #import <objc/runtime.h>
 
-static char kDKVeilPageKey;
-static char kDKVeilItemKey;
-static char kDKVeilLinkKey;
-
-#pragma mark - 配色与图标
+#pragma mark - 配色与尺寸
 
 static UIColor *DKVeilDynamicColor(uint32_t lightHex, uint32_t darkHex, CGFloat alpha) {
     return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *trait) {
@@ -27,19 +24,39 @@ static UIColor *DKVeilDynamicColor(uint32_t lightHex, uint32_t darkHex, CGFloat 
     }];
 }
 
-static UIColor *DKVeilCanvasColor(void)    { return DKVeilDynamicColor(0xF4F4F6, 0x000000, 1.0); }
-static UIColor *DKVeilCardColor(void)      { return DKVeilDynamicColor(0xFFFFFF, 0x141416, 1.0); }
-static UIColor *DKVeilTextColor(void)      { return DKVeilDynamicColor(0x111113, 0xF5F5F7, 1.0); }
-static UIColor *DKVeilSecondaryColor(void) { return DKVeilDynamicColor(0x6E6E73, 0x8E8E93, 1.0); }
-static UIColor *DKVeilBorderColor(void)    { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.08); }
-static UIColor *DKVeilPillColor(void)      { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.06); }
+static UIColor *DKVeilCanvasColor(void)      { return DKVeilDynamicColor(0xF4F4F6, 0x000000, 1.0); }
+static UIColor *DKVeilCardColor(void)        { return DKVeilDynamicColor(0xFFFFFF, 0x141416, 1.0); }
+static UIColor *DKVeilHighlightColor(void)   { return DKVeilDynamicColor(0xECECEF, 0x1F1F23, 1.0); }
+static UIColor *DKVeilTextColor(void)        { return DKVeilDynamicColor(0x111113, 0xF5F5F7, 1.0); }
+static UIColor *DKVeilSecondaryColor(void)   { return DKVeilDynamicColor(0x6E6E73, 0x8E8E93, 1.0); }
+static UIColor *DKVeilTertiaryColor(void)    { return DKVeilDynamicColor(0xA1A1A6, 0x5A5A5E, 1.0); }
+static UIColor *DKVeilBorderColor(void)      { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
+static UIColor *DKVeilSeparatorColor(void)   { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
+static UIColor *DKVeilPillColor(void)        { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
+static UIColor *DKVeilButtonColor(void)      { return DKVeilDynamicColor(0xFFFFFF, 0x1C1C1E, 1.0); }
+static UIColor *DKVeilSegmentBgColor(void)   { return DKVeilDynamicColor(0xEEEFF0, 0x222226, 1.0); }
+static UIColor *DKVeilSegmentSelColor(void)  { return DKVeilDynamicColor(0xFFFFFF, 0x3A3A40, 1.0); }
+static UIColor *DKVeilSearchColor(void)      { return DKVeilDynamicColor(0xFFFFFF, 0x1A1A1C, 1.0); }
+static UIColor *DKVeilSwitchOnColor(void)    { return DKVeilDynamicColor(0x111113, 0x48484A, 1.0); }
 
-static NSString *DKVeilSymbolForTitle(NSString *title, NSString *iconName) {
+static void DKVeilHapticLight(void) {
+    UIImpactFeedbackGenerator *gen = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    [gen prepare];
+    [gen impactOccurred];
+}
+
+static void DKVeilHapticSelection(void) {
+    UISelectionFeedbackGenerator *gen = [[UISelectionFeedbackGenerator alloc] init];
+    [gen prepare];
+    [gen selectionChanged];
+}
+
+static NSString *DKVeilMappedSymbol(NSString *title, NSString *iconName) {
     static NSDictionary<NSString *, NSString *> *map;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
         map = @{
-            @"Instagram 风格": @"camera",
+            @"Instagram 风格": @"sparkles",
             @"液态玻璃": @"drop",
             @"播放页外观": @"slider.horizontal.3",
             @"底栏与 Dock": @"dock.rectangle",
@@ -47,44 +64,111 @@ static NSString *DKVeilSymbolForTitle(NSString *title, NSString *iconName) {
             @"消息页美化": @"message",
             @"聊天时间标签": @"clock",
             @"播放与画质": @"play.rectangle",
-            @"内容过滤": @"line.3.horizontal.decrease.circle",
+            @"内容过滤": @"funnel",
             @"手势与交互": @"hand.tap",
             @"直播信息": @"dot.radiowaves.left.and.right",
             @"媒体保存": @"arrow.down.to.line",
             @"数据与工具": @"archivebox",
             @"版本信息": @"info.circle",
             @"作者信息": @"person.crop.circle",
+            @"总开关": @"power",
+            @"外观明暗模式": @"circle.lefthalf.filled",
+            @"背景壁纸模糊度": @"drop.triangle",
+            @"顶部星光粒子": @"sparkles",
+            @"渐隐效果": @"circle.hexagongrid",
+            @"设置全局共享壁纸": @"photo",
+            @"清除全局共享壁纸": @"photo.badge.minus",
+            @"分页面独立壁纸": @"square.grid.2x2",
+            @"开启消息页装扮": @"message",
+            @"隐藏快捷入口图标": @"line.3.horizontal.decrease",
+            @"消息列表顶部卡片与预览": @"rectangle.topthird.inset.filled",
+            @"消息列表样式": @"text.alignleft",
+            @"液态玻璃材质": @"drop",
+            @"外观跟随": @"circle.lefthalf.filled",
+            @"动态壁纸": @"photo",
+            @"壁纸压暗": @"sun.max",
+            @"筛选胶囊": @"capsule",
+            @"卡片玻璃": @"square.stack.3d.up",
+            @"自定义格式": @"textformat",
+            @"显示消息时间": @"clock",
+            @"隐藏原生时间提示": @"eye.slash",
+            @"标签位置": @"arrow.up.and.down",
+            @"时间样式": @"clock.arrow.circlepath",
+            @"智能日期": @"calendar",
+            @"文字大小": @"textformat.size",
+            @"文字颜色": @"paintpalette",
+            @"胶囊背景": @"capsule",
+            @"标签不透明度": @"circle.lefthalf.filled",
+            @"显示在线人数": @"person.2",
+            @"人数格式": @"number",
+            @"人数刷新间隔": @"arrow.clockwise",
+            @"显示开播时长": @"timer",
+            @"胶囊不透明度": @"circle.lefthalf.filled",
+            @"恢复默认位置": @"arrow.counterclockwise",
         };
     });
     NSString *symbol = map[title];
     if (symbol.length) return symbol;
-    if ([iconName containsString:@"clock"]) return @"clock";
-    if ([iconName containsString:@"magic"]) return @"sparkles";
-    if ([iconName containsString:@"eye"]) return @"eye.slash";
-    if ([iconName containsString:@"msg"]) return @"message";
-    if ([iconName containsString:@"video"]) return @"play.rectangle";
-    if ([iconName containsString:@"user"] || [iconName containsString:@"person"]) return @"person.crop.circle";
-    return @"circle";
+    NSString *lower = iconName.lowercaseString ?: @"";
+    if ([lower containsString:@"clock"] || [lower containsString:@"timer"]) return @"clock";
+    if ([lower containsString:@"magic"]) return @"sparkles";
+    if ([lower containsString:@"eye"]) return @"eye.slash";
+    if ([lower containsString:@"msg"] || [lower containsString:@"message"] || [lower containsString:@"comment"]) return @"message";
+    if ([lower containsString:@"video"] || [lower containsString:@"play"]) return @"play.rectangle";
+    if ([lower containsString:@"user"] || [lower containsString:@"person"]) return @"person.crop.circle";
+    if ([lower containsString:@"tv"]) return @"tv";
+    if ([lower containsString:@"star"]) return @"star";
+    if ([lower containsString:@"heart"]) return @"heart";
+    if ([lower containsString:@"share"]) return @"square.and.arrow.up";
+    if ([lower containsString:@"image"] || [lower containsString:@"photo"]) return @"photo";
+    if ([lower containsString:@"text"]) return @"text.alignleft";
+    if ([lower containsString:@"tag"]) return @"tag";
+    if ([lower containsString:@"location"]) return @"location";
+    if ([lower containsString:@"bell"]) return @"bell.slash";
+    if ([lower containsString:@"search"]) return @"magnifyingglass";
+    if ([lower containsString:@"funnel"] || [lower containsString:@"filter"]) return @"funnel";
+    if ([lower containsString:@"gear"]) return @"gearshape";
+    if ([lower containsString:@"box"] || [lower containsString:@"archive"] || [lower containsString:@"backup"]) return @"archivebox";
+    if ([lower containsString:@"switch"]) return @"switch.2";
+    if ([lower containsString:@"zoom"]) return @"arrow.up.left.and.arrow.down.right";
+    if ([lower containsString:@"fullscreen"]) return @"arrow.up.left.and.arrow.down.right";
+    if ([lower containsString:@"trash"]) return @"trash";
+    if ([lower containsString:@"plus"]) return @"plus.circle";
+    if ([lower containsString:@"xmark"] || [lower containsString:@"close"]) return @"xmark";
+    if ([lower containsString:@"quaver"] || [lower containsString:@"music"]) return @"music.note";
+    if ([lower containsString:@"arrow"]) return @"arrow.right";
+    return nil;
 }
 
-static UIImage *DKVeilSymbolImage(NSString *symbol) {
+static UIImage *DKVeilSymbolImageForTitle(NSString *title, NSString *iconName) {
+    NSString *symbol = DKVeilMappedSymbol(title, iconName);
     UIImageSymbolConfiguration *config =
-        [UIImageSymbolConfiguration configurationWithPointSize:18.0 weight:UIImageSymbolWeightRegular];
-    UIImage *image = [UIImage systemImageNamed:symbol withConfiguration:config];
-    if (!image) {
-        image = [UIImage systemImageNamed:@"circle" withConfiguration:config];
-    }
+        [UIImageSymbolConfiguration configurationWithPointSize:19.0 weight:UIImageSymbolWeightRegular];
+    UIImage *image = symbol.length ? [UIImage systemImageNamed:symbol withConfiguration:config] : nil;
+    if (!image) image = [UIImage systemImageNamed:@"circle" withConfiguration:config];
     return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
 }
 
-#pragma mark - 行视图
+static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
+    NSString *symbol = DKVeilMappedSymbol(item.title, item.svgIconImageName);
+    if (symbol.length) {
+        UIImage *image = [UIImage systemImageNamed:symbol
+                               withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19.0 weight:UIImageSymbolWeightRegular]];
+        if (image) return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    }
+    if (item.svgIconImageName.length) {
+        UIImage *asset = [UIImage imageNamed:item.svgIconImageName];
+        if (asset) return [asset imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+    }
+    return DKVeilSymbolImageForTitle(item.title, item.svgIconImageName);
+}
 
-// 圆头圆角箭头，颜色与标题文字一致。
+#pragma mark - 圆润箭头
+
 @interface DKVeilChevronView : UIView
 @end
 
 @implementation DKVeilChevronView
-
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.backgroundColor = UIColor.clearColor;
@@ -92,12 +176,10 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
     self.contentMode = UIViewContentModeRedraw;
     return self;
 }
-
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
     [self setNeedsDisplay];
 }
-
 - (void)drawRect:(CGRect)rect {
     UIColor *ink = [DKVeilTextColor() resolvedColorWithTraitCollection:self.traitCollection];
     UIBezierPath *path = [UIBezierPath bezierPath];
@@ -110,341 +192,481 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
     [ink setStroke];
     [path stroke];
 }
-
 @end
 
-static void DKVeilHaptic(void) {
-    UIImpactFeedbackGenerator *gen = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
-    [gen prepare];
-    [gen impactOccurred];
+#pragma mark - 分段胶囊
+
+@interface DKVeilSegmentedControl : UIControl
+@property (nonatomic, copy) NSArray<NSString *> *options;
+@property (nonatomic, assign) NSInteger selectedIndex;
+@property (nonatomic, copy) void (^onChange)(NSInteger index);
+@end
+
+@implementation DKVeilSegmentedControl {
+    NSMutableArray<UIButton *> *_buttons;
+    UIView *_selectionView;
 }
 
-@interface DKVeilRootRowView : UIControl
-@property (nonatomic, copy) NSString *title;
-@property (nonatomic, copy) NSString *symbol;
-@property (nonatomic, copy) NSString *detail;
-@property (nonatomic, assign) BOOL activeDetail;
-@property (nonatomic, strong) UIImageView *iconView;
-@property (nonatomic, strong) UILabel *titleLabel;
-@property (nonatomic, strong) UILabel *detailLabel;
-@property (nonatomic, strong) DKVeilChevronView *chevronView;
-@property (nonatomic, strong) UIView *separator;
-@end
-
-@implementation DKVeilRootRowView
-
-- (instancetype)initWithTitle:(NSString *)title symbol:(NSString *)symbol
-                       detail:(NSString *)detail activeDetail:(BOOL)activeDetail {
+- (instancetype)initWithOptions:(NSArray<NSString *> *)options {
     if (!(self = [super initWithFrame:CGRectZero])) return nil;
-    _title = [title copy];
-    _symbol = [symbol copy];
-    _detail = [detail copy];
-    _activeDetail = activeDetail;
-    self.backgroundColor = UIColor.clearColor;
+    _options = [options copy];
+    _buttons = [NSMutableArray array];
+    self.backgroundColor = DKVeilSegmentBgColor();
+    self.layer.cornerRadius = 9.0;
+    if (@available(iOS 13.0, *)) self.layer.cornerCurve = kCACornerCurveContinuous;
+    self.clipsToBounds = YES;
 
-    _iconView = [[UIImageView alloc] initWithImage:DKVeilSymbolImage(symbol)];
-    _iconView.contentMode = UIViewContentModeCenter;
-    _iconView.tintColor = DKVeilTextColor();
-    [self addSubview:_iconView];
+    _selectionView = [[UIView alloc] init];
+    _selectionView.backgroundColor = DKVeilSegmentSelColor();
+    _selectionView.layer.cornerRadius = 7.0;
+    if (@available(iOS 13.0, *)) _selectionView.layer.cornerCurve = kCACornerCurveContinuous;
+    _selectionView.userInteractionEnabled = NO;
+    [self addSubview:_selectionView];
 
-    _titleLabel = [[UILabel alloc] init];
-    _titleLabel.text = title;
-    _titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightMedium];
-    _titleLabel.textColor = DKVeilTextColor();
-    _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
-    [self addSubview:_titleLabel];
-
-    if (detail.length) {
-        _detailLabel = [[UILabel alloc] init];
-        _detailLabel.text = detail;
-        _detailLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightSemibold];
-        _detailLabel.textAlignment = NSTextAlignmentCenter;
-        _detailLabel.textColor = activeDetail ? DKVeilCanvasColor() : DKVeilSecondaryColor();
-        _detailLabel.backgroundColor = activeDetail ? DKVeilTextColor() : DKVeilPillColor();
-        _detailLabel.layer.cornerRadius = 11.0;
-        if (@available(iOS 13.0, *)) _detailLabel.layer.cornerCurve = kCACornerCurveContinuous;
-        _detailLabel.clipsToBounds = YES;
-        [self addSubview:_detailLabel];
-    }
-
-    _chevronView = [[DKVeilChevronView alloc] init];
-    [self addSubview:_chevronView];
-
-    _separator = [[UIView alloc] init];
-    _separator.backgroundColor = DKVeilBorderColor();
-    [self addSubview:_separator];
+    [_options enumerateObjectsUsingBlock:^(NSString *title, NSUInteger idx, __unused BOOL *stop) {
+        UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+        button.tag = (NSInteger)idx;
+        [button setTitle:title forState:UIControlStateNormal];
+        button.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+        [button addTarget:self action:@selector(dk_tapped:) forControlEvents:UIControlEventTouchUpInside];
+        [self addSubview:button];
+        [self->_buttons addObject:button];
+    }];
+    [self dk_updateColors];
     return self;
 }
 
-- (void)setLastRow:(BOOL)lastRow {
-    _separator.hidden = lastRow;
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    [self dk_updateColors];
+}
+
+- (void)dk_updateColors {
+    for (NSUInteger idx = 0; idx < _buttons.count; idx++) {
+        UIColor *color = idx == (NSUInteger)self.selectedIndex ? DKVeilTextColor() : DKVeilSecondaryColor();
+        [_buttons[idx] setTitleColor:color forState:UIControlStateNormal];
+    }
+}
+
+- (void)setSelectedIndex:(NSInteger)selectedIndex {
+    if (selectedIndex < 0 || selectedIndex >= (NSInteger)_options.count) selectedIndex = 0;
+    _selectedIndex = selectedIndex;
+    [self dk_updateColors];
+    [self setNeedsLayout];
+}
+
+- (void)dk_tapped:(UIButton *)sender {
+    NSInteger index = sender.tag;
+    if (index == self.selectedIndex) return;
+    self.selectedIndex = index;
+    DKVeilHapticSelection();
+    if (self.onChange) self.onChange(index);
+}
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    UIFont *font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+    CGFloat width = 8.0;
+    for (NSString *option in _options) {
+        CGSize fit = [option sizeWithAttributes:@{ NSFontAttributeName: font }];
+        width += MAX(42.0, ceil(fit.width) + 16.0);
+    }
+    return CGSizeMake(MIN(210.0, width), 30.0);
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = CGRectGetWidth(self.bounds), h = CGRectGetHeight(self.bounds);
-    _iconView.frame = CGRectMake(14.0, (h - 30.0) * 0.5, 30.0, 30.0);
-    CGFloat right = w - 14.0;
-    _chevronView.frame = CGRectMake(right - 10.0, (h - 17.0) * 0.5, 10.0, 17.0);
-    CGFloat titleMaxX = right - 10.0 - 6.0;
-    if (_detailLabel) {
-        CGSize fit = [_detailLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 22.0)];
-        CGFloat pillW = MAX(30.0, ceil(fit.width) + 18.0);
-        _detailLabel.frame = CGRectMake(CGRectGetMinX(_chevronView.frame) - 8.0 - pillW, (h - 22.0) * 0.5, pillW, 22.0);
-        titleMaxX = CGRectGetMinX(_detailLabel.frame) - 8.0;
-    }
-    CGFloat titleX = 54.0;
-    _titleLabel.frame = CGRectMake(titleX, 0.0, MAX(0.0, titleMaxX - titleX), h);
-    _separator.frame = CGRectMake(58.0, 0.0, MAX(0.0, w - 58.0), 1.0 / UIScreen.mainScreen.scale);
-}
-
-- (void)setHighlighted:(BOOL)highlighted {
-    [super setHighlighted:highlighted];
-    self.alpha = highlighted ? 0.55 : 1.0;
-}
-
-@end
-
-#pragma mark - 卡片视图
-
-@interface DKVeilCardView : UIView
-@property (nonatomic, copy) NSArray<DKVeilRootRowView *> *rows;
-@end
-
-@implementation DKVeilCardView
-
-- (instancetype)initWithRows:(NSArray<DKVeilRootRowView *> *)rows {
-    if (!(self = [super initWithFrame:CGRectZero])) return nil;
-    _rows = rows;
-    self.backgroundColor = DKVeilCardColor();
-    self.layer.cornerRadius = 18.0;
-    if (@available(iOS 13.0, *)) self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderWidth = 0.5;
-    self.layer.borderColor = DKVeilBorderColor().CGColor;
-    self.clipsToBounds = YES;
-    [rows enumerateObjectsUsingBlock:^(DKVeilRootRowView *row, NSUInteger idx, __unused BOOL *stop) {
-        [row setLastRow:idx == rows.count - 1];
-        [self addSubview:row];
+    if (_buttons.count == 0) return;
+    CGFloat buttonW = w / (CGFloat)_buttons.count;
+    [_buttons enumerateObjectsUsingBlock:^(UIButton *button, NSUInteger idx, __unused BOOL *stop) {
+        button.frame = CGRectMake(buttonW * idx, 0.0, buttonW, h);
     }];
+    _selectionView.frame = CGRectMake(buttonW * self.selectedIndex + 2.0, 2.0,
+                                      MAX(0.0, buttonW - 4.0), MAX(0.0, h - 4.0));
+}
+@end
+
+#pragma mark - 当前用户信息（Hero）
+
+#pragma mark - Hero
+
+@interface DKVeilHeroView : UIView
+@property (nonatomic, strong) UILabel *bioLabel;
+@end
+
+@implementation DKVeilHeroView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.backgroundColor = UIColor.clearColor;
+    _bioLabel = [[UILabel alloc] init];
+    _bioLabel.text = @"让抖音变得更简单";
+    _bioLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
+    _bioLabel.textColor = DKVeilSecondaryColor();
+    _bioLabel.textAlignment = NSTextAlignmentLeft;
+    _bioLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    [self addSubview:_bioLabel];
     return self;
+}
+
+- (CGFloat)heightForWidth:(CGFloat)width {
+    return 30.0;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = CGRectGetWidth(self.bounds);
-    CGFloat y = 0.0;
-    for (DKVeilRootRowView *row in self.rows) {
-        row.frame = CGRectMake(0.0, y, w, 39.2);
-        y += 39.2;
-    }
+    _bioLabel.frame = CGRectMake(16.0, 6.0, MAX(0.0, w - 32.0), 18.0);
+}
+@end
+
+#pragma mark - 设置行
+
+@interface DKVeilRowCell : UITableViewCell
+@property (nonatomic, strong) AWESettingItemModel *item;
+@property (nonatomic, strong) UIView *cardView;
+@property (nonatomic, strong) UIImageView *iconView;
+@property (nonatomic, strong) UILabel *titleLabel;
+@property (nonatomic, strong) UIButton *infoButton;
+@property (nonatomic, strong) UILabel *detailLabel;
+@property (nonatomic, strong) DKVeilChevronView *chevronView;
+@property (nonatomic, strong) UISwitch *switchView;
+@property (nonatomic, strong) DKVeilSegmentedControl *segmentedControl;
+@property (nonatomic, strong) UIView *separator;
+@property (nonatomic, assign) BOOL firstRow;
+@property (nonatomic, assign) BOOL lastRow;
+@end
+
+@implementation DKVeilRowCell
+
+- (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(NSString *)reuseIdentifier {
+    if (!(self = [super initWithStyle:style reuseIdentifier:reuseIdentifier])) return nil;
+    self.selectionStyle = UITableViewCellSelectionStyleNone;
+    self.backgroundColor = UIColor.clearColor;
+    self.contentView.backgroundColor = UIColor.clearColor;
+    self.clipsToBounds = NO;
+
+    _cardView = [[UIView alloc] init];
+    _cardView.backgroundColor = DKVeilCardColor();
+    _cardView.layer.borderWidth = 0.5;
+    _cardView.layer.borderColor = DKVeilBorderColor().CGColor;
+    _cardView.clipsToBounds = YES;
+    [self.contentView addSubview:_cardView];
+
+    _iconView = [[UIImageView alloc] init];
+    _iconView.contentMode = UIViewContentModeCenter;
+    _iconView.tintColor = DKVeilTextColor();
+    [_cardView addSubview:_iconView];
+
+    _titleLabel = [[UILabel alloc] init];
+    _titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightMedium];
+    _titleLabel.textColor = DKVeilTextColor();
+    _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    [_cardView addSubview:_titleLabel];
+
+    _infoButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    UIImageSymbolConfiguration *infoConfig =
+        [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightRegular];
+    [_infoButton setImage:[UIImage systemImageNamed:@"info.circle" withConfiguration:infoConfig]
+                 forState:UIControlStateNormal];
+    _infoButton.tintColor = [DKVeilSecondaryColor() colorWithAlphaComponent:0.65];
+    _infoButton.hidden = YES;
+    [_infoButton addTarget:self action:@selector(dk_infoTapped) forControlEvents:UIControlEventTouchUpInside];
+    [_cardView addSubview:_infoButton];
+
+    _detailLabel = [[UILabel alloc] init];
+    _detailLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+    _detailLabel.textColor = DKVeilSecondaryColor();
+    _detailLabel.textAlignment = NSTextAlignmentCenter;
+    _detailLabel.backgroundColor = DKVeilPillColor();
+    _detailLabel.layer.cornerRadius = 11.0;
+    if (@available(iOS 13.0, *)) _detailLabel.layer.cornerCurve = kCACornerCurveContinuous;
+    _detailLabel.clipsToBounds = YES;
+    _detailLabel.hidden = YES;
+    [_cardView addSubview:_detailLabel];
+
+    _chevronView = [[DKVeilChevronView alloc] init];
+    [_cardView addSubview:_chevronView];
+
+    _separator = [[UIView alloc] init];
+    _separator.backgroundColor = DKVeilSeparatorColor();
+    [_cardView addSubview:_separator];
+
+    _switchView = [[UISwitch alloc] init];
+    _switchView.onTintColor = DKVeilSwitchOnColor();
+    _switchView.hidden = YES;
+    [_switchView addTarget:self action:@selector(dk_switchChanged) forControlEvents:UIControlEventValueChanged];
+    [_cardView addSubview:_switchView];
+    return self;
+}
+
+- (void)prepareForReuse {
+    [super prepareForReuse];
+    [self.segmentedControl removeFromSuperview];
+    self.segmentedControl = nil;
+    self.item = nil;
+    self.chevronView.hidden = NO;
+    self.detailLabel.hidden = YES;
+    self.switchView.hidden = YES;
 }
 
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
-    self.layer.borderColor = DKVeilBorderColor().CGColor;
+    self.cardView.layer.borderColor = DKVeilBorderColor().CGColor;
+    self.iconView.tintColor = DKSettingsItemIsDestructive(self.item) ? UIColor.systemRedColor : DKVeilTextColor();
+    self.titleLabel.textColor = DKSettingsItemIsDestructive(self.item) ? UIColor.systemRedColor : DKVeilTextColor();
 }
 
-@end
+- (void)configureWithItem:(AWESettingItemModel *)item first:(BOOL)first last:(BOOL)last {
+    self.item = item;
+    self.firstRow = first;
+    self.lastRow = last;
 
-#pragma mark - 搜索胶囊
+    self.cardView.backgroundColor = DKVeilCardColor();
+    self.iconView.image = DKVeilIconImageForItem(item);
+    BOOL destructive = DKSettingsItemIsDestructive(item);
+    UIColor *ink = destructive ? UIColor.systemRedColor : DKVeilTextColor();
+    self.iconView.tintColor = ink;
+    self.titleLabel.textColor = ink;
+    self.titleLabel.text = item.title ?: @"";
+    self.infoButton.hidden = (DKSettingsItemInfo(item).length == 0);
 
-@interface DKVeilSearchControl : UIControl
-@property (nonatomic, strong) UIImageView *iconView;
-@property (nonatomic, strong) UILabel *label;
-@end
+    BOOL isSwitch = item.cellType == 6;
+    self.switchView.hidden = !isSwitch;
+    if (isSwitch) {
+        self.switchView.on = item.isSwitchOn;
+        self.switchView.enabled = item.isEnable;
+    }
 
-@implementation DKVeilSearchControl
+    NSArray<NSString *> *options = DKSettingsItemIsChoice(item) ? DKSettingsItemChoiceOptions(item) : nil;
+    NSUInteger optionChars = 0;
+    for (NSString *option in options) optionChars += option.length;
+    BOOL inlineChoice = !isSwitch && options.count >= 2 && options.count <= 3
+        && !DKSettingsItemChoiceHasConfirm(item) && optionChars <= 16;
+    if (inlineChoice) {
+        DKVeilSegmentedControl *segmented = [[DKVeilSegmentedControl alloc] initWithOptions:options];
+        segmented.selectedIndex = DKSettingsItemChoiceIndex(item);
+        segmented.userInteractionEnabled = item.isEnable;
+        segmented.alpha = item.isEnable ? 1.0 : 0.42;
+        __weak AWESettingItemModel *weakItem = item;
+        segmented.onChange = ^(NSInteger index) {
+            AWESettingItemModel *strongItem = weakItem;
+            if (strongItem && strongItem.isEnable) DKSettingsItemApplyChoice(strongItem, index);
+        };
+        [self.cardView addSubview:segmented];
+        self.segmentedControl = segmented;
+    }
 
-- (instancetype)initWithFrame:(CGRect)frame {
-    if (!(self = [super initWithFrame:frame])) return nil;
-    self.backgroundColor = DKVeilCardColor();
-    self.layer.cornerRadius = 21.0;
-    if (@available(iOS 13.0, *)) self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderWidth = 0.5;
-    self.layer.borderColor = DKVeilBorderColor().CGColor;
-    self.layer.shadowColor = UIColor.blackColor.CGColor;
-    self.layer.shadowOpacity = 0.06;
-    self.layer.shadowRadius = 6.0;
-    self.layer.shadowOffset = CGSizeMake(0.0, 2.0);
+    BOOL showChevron = !isSwitch && !inlineChoice && item.cellType == 26;
+    self.chevronView.hidden = !showChevron;
+    self.detailLabel.hidden = !(showChevron && item.detail.length > 0);
+    self.detailLabel.text = item.detail;
 
-    UIImageSymbolConfiguration *config =
-        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightMedium];
-    UIImage *icon = [UIImage systemImageNamed:@"magnifyingglass" withConfiguration:config];
-    _iconView = [[UIImageView alloc] initWithImage:[icon imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
-    _iconView.tintColor = DKVeilSecondaryColor();
-    _iconView.contentMode = UIViewContentModeCenter;
-    [self addSubview:_iconView];
-
-    _label = [[UILabel alloc] init];
-    _label.text = @"搜索";
-    _label.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular];
-    _label.textColor = DKVeilDynamicColor(0xA1A1A6, 0x5A5A5E, 1.0);
-    [self addSubview:_label];
-    return self;
+    CGFloat alpha = item.isEnable ? 1.0 : 0.34;
+    self.iconView.alpha = alpha;
+    self.titleLabel.alpha = alpha;
+    self.chevronView.alpha = alpha;
+    self.detailLabel.alpha = alpha;
+    self.infoButton.enabled = item.isEnable;
+    [self setNeedsLayout];
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    CGFloat h = CGRectGetHeight(self.bounds);
-    _iconView.frame = CGRectMake(14.0, (h - 18.0) * 0.5, 18.0, 18.0);
-    _label.frame = CGRectMake(40.0, 0.0, CGRectGetWidth(self.bounds) - 54.0, h);
+    CGFloat w = CGRectGetWidth(self.bounds), h = CGRectGetHeight(self.bounds);
+    CGFloat cardX = 16.0, cardW = MAX(0.0, w - 32.0);
+    self.cardView.frame = CGRectMake(cardX, 0.0, cardW, h);
+
+    BOOL roundTop = self.firstRow;
+    BOOL roundBottom = self.lastRow;
+    if (roundTop || roundBottom) {
+        self.cardView.layer.cornerRadius = 18.0;
+        if (@available(iOS 13.0, *)) self.cardView.layer.cornerCurve = kCACornerCurveContinuous;
+        CACornerMask mask = 0;
+        if (roundTop) mask |= kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
+        if (roundBottom) mask |= kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+        self.cardView.layer.maskedCorners = mask;
+    } else {
+        self.cardView.layer.cornerRadius = 0.0;
+        self.cardView.layer.maskedCorners = 0;
+    }
+
+    self.iconView.frame = CGRectMake(18.0, (h - 24.0) * 0.5, 24.0, 24.0);
+    CGFloat titleX = 53.0;
+    CGFloat rightLimit = cardW - 14.0;
+
+    if (!self.switchView.hidden) {
+        self.switchView.frame = CGRectMake(cardW - 14.0 - 51.0, (h - 31.0) * 0.5, 51.0, 31.0);
+        rightLimit = CGRectGetMinX(self.switchView.frame);
+    }
+    if (self.segmentedControl) {
+        CGSize fit = [self.segmentedControl sizeThatFits:CGSizeZero];
+        CGFloat segW = MIN(210.0, fit.width);
+        self.segmentedControl.frame = CGRectMake(cardW - 14.0 - segW, (h - 30.0) * 0.5, segW, 30.0);
+        rightLimit = CGRectGetMinX(self.segmentedControl.frame);
+    } else if (!self.chevronView.hidden) {
+        self.chevronView.frame = CGRectMake(cardW - 14.0 - 10.0, (h - 17.0) * 0.5, 10.0, 17.0);
+        rightLimit = CGRectGetMinX(self.chevronView.frame);
+    }
+
+    if (!self.detailLabel.hidden) {
+        CGFloat maxDetailW = MAX(40.0, rightLimit - 8.0 - titleX - 70.0);
+        CGSize fit = [self.detailLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 22.0)];
+        CGFloat pillW = MIN(maxDetailW, MAX(30.0, ceil(fit.width) + 18.0));
+        CGFloat pillX = rightLimit - 8.0 - pillW;
+        self.detailLabel.frame = CGRectMake(pillX, (h - 22.0) * 0.5, pillW, 22.0);
+        rightLimit = pillX;
+    }
+
+    CGFloat titleMaxX = rightLimit - 8.0;
+    CGFloat titleW = MAX(0.0, titleMaxX - titleX);
+    self.titleLabel.frame = CGRectMake(titleX, 0.0, titleW, h);
+
+    if (!self.infoButton.hidden) {
+        CGSize fit = [self.titleLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, h)];
+        CGFloat textW = MIN(ceil(fit.width), titleW);
+        self.infoButton.frame = CGRectMake(titleX + textW + 1.0, (h - 22.0) * 0.5, 22.0, 22.0);
+    } else {
+        self.infoButton.frame = CGRectZero;
+    }
+
+    CGFloat lineH = 1.0 / UIScreen.mainScreen.scale;
+    self.separator.frame = CGRectMake(52.0, h - lineH, MAX(0.0, cardW - 52.0 - 14.0), lineH);
+    self.separator.hidden = self.lastRow;
 }
 
-- (void)traitCollectionDidChange:(UITraitCollection *)previous {
-    [super traitCollectionDidChange:previous];
-    self.layer.borderColor = DKVeilBorderColor().CGColor;
+- (void)setHighlighted:(BOOL)highlighted animated:(BOOL)animated {
+    [super setHighlighted:highlighted animated:animated];
+    UIColor *color = highlighted ? DKVeilHighlightColor() : DKVeilCardColor();
+    if (animated) {
+        [UIView animateWithDuration:0.12 animations:^{ self.cardView.backgroundColor = color; }];
+    } else {
+        self.cardView.backgroundColor = color;
+    }
 }
 
-- (void)setHighlighted:(BOOL)highlighted {
-    [super setHighlighted:highlighted];
-    self.alpha = highlighted ? 0.6 : 1.0;
+- (void)setSelected:(BOOL)selected animated:(BOOL)animated {
+    [super setSelected:selected animated:animated];
+    if (!selected) self.cardView.backgroundColor = DKVeilCardColor();
 }
 
-@end
+- (void)dk_infoTapped {
+    NSString *info = DKSettingsItemInfo(self.item);
+    if (!info.length) return;
+    DKVeilHapticLight();
+    NSString *reason = self.item.isEnable ? nil : DKSettingsLockReason(self.item);
+    DKSettingsShowTip(self.infoButton, reason.length ? [NSString stringWithFormat:@"%@\n%@", info, reason] : info);
+}
 
-#pragma mark - 搜索页
-
-@interface DKVeilSearchViewController : UIViewController <UITextFieldDelegate, UITableViewDataSource, UITableViewDelegate>
-@property (nonatomic, weak) UIViewController *rootPage;
-@property (nonatomic, strong) UITextField *field;
-@property (nonatomic, strong) UITableView *table;
-@property (nonatomic, strong) DKSearchIndex *index;
-@property (nonatomic, copy) NSArray<DKSearchEntry *> *results;
-@property (nonatomic, assign) BOOL previousNavBarHidden;
-@end
-
-@implementation DKVeilSearchViewController
-
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.view.backgroundColor = DKVeilCanvasColor();
-    self.title = @"搜索";
-    self.index = [DKSearchIndex indexForPage:nil pagePath:@[]];
-
-    self.field = [[UITextField alloc] init];
-    self.field.placeholder = @"搜索设置";
-    self.field.font = [UIFont systemFontOfSize:15.0];
-    self.field.textColor = DKVeilTextColor();
-    self.field.tintColor = DKVeilTextColor();
-    self.field.backgroundColor = DKVeilCardColor();
-    self.field.layer.cornerRadius = 21.0;
-    self.field.layer.borderWidth = 0.5;
-    self.field.layer.borderColor = DKVeilBorderColor().CGColor;
-    self.field.leftView = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 14, 42)];
-    self.field.leftViewMode = UITextFieldViewModeAlways;
-    self.field.clearButtonMode = UITextFieldViewModeWhileEditing;
-    self.field.returnKeyType = UIReturnKeySearch;
-    self.field.delegate = self;
-    self.field.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.field addTarget:self action:@selector(dk_queryChanged) forControlEvents:UIControlEventEditingChanged];
-    [self.view addSubview:self.field];
-
-    self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
-    self.table.backgroundColor = UIColor.clearColor;
-    self.table.separatorStyle = UITableViewCellSeparatorStyleNone;
-    self.table.rowHeight = 52.0;
-    self.table.dataSource = self;
-    self.table.delegate = self;
-    self.table.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:self.table];
-
-    [NSLayoutConstraint activateConstraints:@[
-        [self.field.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor constant:10.0],
-        [self.field.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16.0],
-        [self.field.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16.0],
-        [self.field.heightAnchor constraintEqualToConstant:42.0],
-        [self.table.topAnchor constraintEqualToAnchor:self.field.bottomAnchor constant:8.0],
-        [self.table.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [self.table.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [self.table.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-    ]];
+- (void)dk_switchChanged {
+    AWESettingItemModel *item = self.item;
+    if (!item || !item.isEnable) return;
+    DKVeilHapticLight();
+    void (^block)(void) = item.switchChangedBlock;
+    if (block) block();
+    __weak DKVeilRowCell *weakSelf = self;
     dispatch_async(dispatch_get_main_queue(), ^{
-        [self.field becomeFirstResponder];
+        DKVeilRowCell *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        if (strongSelf.item.isSwitchOn != strongSelf.switchView.isOn) {
+            [strongSelf.switchView setOn:strongSelf.item.isSwitchOn animated:YES];
+        }
+        DKSettingsReloadCurrentPage();
     });
 }
 
-- (void)dk_queryChanged {
-    self.results = [self.index resultsForQuery:self.field.text ?: @""];
-    [self.table reloadData];
-}
-
-- (BOOL)textFieldShouldReturn:(UITextField *)textField {
-    [textField resignFirstResponder];
-    return YES;
-}
-
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
-    return (NSInteger)self.results.count;
-}
-
-- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    static NSString *const cellID = @"dkveil_search_cell";
-    UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
-    if (!cell) {
-        cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:cellID];
-        cell.backgroundColor = UIColor.clearColor;
-        cell.selectionStyle = UITableViewCellSelectionStyleDefault;
-        cell.textLabel.textColor = DKVeilTextColor();
-        cell.detailTextLabel.textColor = DKVeilSecondaryColor();
-        cell.textLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightMedium];
-        cell.detailTextLabel.font = [UIFont systemFontOfSize:12.0];
-        cell.tintColor = DKVeilTextColor();
-    }
-    DKSearchEntry *entry = self.results[indexPath.row];
-    cell.textLabel.text = entry.title;
-    cell.detailTextLabel.text = entry.lockReason.length ? entry.lockReason : (entry.pageTitle ?: entry.sectionHeader ?: @"");
-    cell.textLabel.alpha = entry.lockReason.length ? 0.45 : 1.0;
-    return cell;
-}
-
-- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
-    [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    DKSearchEntry *entry = self.results[indexPath.row];
-    if (entry.lockReason.length) return;
-    UIViewController *root = self.rootPage ?: self.navigationController.viewControllers.firstObject;
-    [self.view endEditing:YES];
-    if (root) DKSearchRevealTarget(root, entry);
-}
-
 @end
 
-#pragma mark - 一级页
+#pragma mark - 分区头尾
 
-@interface DKVeilRootViewController : UIViewController
-@property (nonatomic, strong) UIScrollView *scrollView;
-@property (nonatomic, strong) UIView *headerView;
+@interface DKVeilSectionHeaderView : UITableViewHeaderFooterView
+@property (nonatomic, strong) UILabel *label;
+@end
+@implementation DKVeilSectionHeaderView
+- (instancetype)initWithReuseIdentifier:(NSString *)reuseIdentifier {
+    if (!(self = [super initWithReuseIdentifier:reuseIdentifier])) return nil;
+    self.contentView.backgroundColor = UIColor.clearColor;
+    self.backgroundColor = UIColor.clearColor;
+    _label = [[UILabel alloc] init];
+    _label.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
+    _label.textColor = DKVeilSecondaryColor();
+    [self.contentView addSubview:_label];
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat h = CGRectGetHeight(self.contentView.bounds);
+    _label.frame = CGRectMake(16.0, h - 6.0 - 18.0, MAX(0.0, CGRectGetWidth(self.contentView.bounds) - 32.0), 18.0);
+}
+@end
+
+@interface DKVeilSectionFooterView : UITableViewHeaderFooterView
+@property (nonatomic, strong) UILabel *label;
+@end
+@implementation DKVeilSectionFooterView
+- (instancetype)initWithReuseIdentifier:(NSString *)reuseIdentifier {
+    if (!(self = [super initWithReuseIdentifier:reuseIdentifier])) return nil;
+    self.contentView.backgroundColor = UIColor.clearColor;
+    self.backgroundColor = UIColor.clearColor;
+    _label = [[UILabel alloc] init];
+    _label.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
+    _label.textColor = DKVeilSecondaryColor();
+    _label.numberOfLines = 0;
+    [self.contentView addSubview:_label];
+    return self;
+}
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    CGFloat w = CGRectGetWidth(self.contentView.bounds);
+    _label.frame = CGRectMake(16.0, 4.0, MAX(0.0, w - 32.0), MAX(0.0, CGRectGetHeight(self.contentView.bounds) - 8.0));
+}
+@end
+
+#pragma mark - 设置页
+
+@interface DKVeilSettingsPageViewController : UIViewController <UITableViewDataSource, UITableViewDelegate, UITextFieldDelegate>
+@property (nonatomic, copy) NSString *pageTitle;
+@property (nonatomic, copy) NSString *pageNote;
+@property (nonatomic, assign) BOOL isRoot;
+@property (nonatomic, strong) UITableView *table;
+@property (nonatomic, strong) UIVisualEffectView *topBarBlur;
+@property (nonatomic, strong) UIView *topBar;
 @property (nonatomic, strong) UIButton *backButton;
-@property (nonatomic, strong) UILabel *brandLabel;
-@property (nonatomic, strong) UILabel *subtitleLabel;
-@property (nonatomic, strong) DKVeilSearchControl *searchControl;
-@property (nonatomic, strong) UIStackView *contentStack;
-@property (nonatomic, strong) id appearanceObserver;
+@property (nonatomic, strong) UIButton *wrenchButton;
+@property (nonatomic, strong) UILabel *navTitleLabel;
+@property (nonatomic, strong) UIView *headerView;
+@property (nonatomic, strong) DKVeilHeroView *heroView;
+@property (nonatomic, strong) UITextField *searchField;
+@property (nonatomic, strong) DKSearchIndex *searchIndex;
+@property (nonatomic, strong) NSArray<DKSearchEntry *> *searchResults;
+@property (nonatomic, assign) BOOL searching;
+@property (nonatomic, assign) CGFloat heroHeight;
+@property (nonatomic, assign) CGFloat lastHeaderWidth;
 @property (nonatomic, assign) BOOL previousNavBarHidden;
 @property (nonatomic, assign) BOOL savedNavBarHidden;
+@property (nonatomic, strong) id appearanceObserver;
 @end
 
-@implementation DKVeilRootViewController
+@implementation DKVeilSettingsPageViewController
 
-- (void)viewDidLoad {
-    [super viewDidLoad];
-    self.navigationItem.hidesBackButton = YES;
-    [self dk_applyAppearance];
-    [self dk_buildHeader];
-    [self dk_buildContent];
-
-    __weak DKVeilRootViewController *weakSelf = self;
-    self.appearanceObserver = [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
-                                                                               object:nil
-                                                                                queue:NSOperationQueue.mainQueue
-                                                                           usingBlock:^(__unused NSNotification *note) {
-        [weakSelf dk_applyAppearance];
-    }];
+- (instancetype)initWithTitle:(NSString *)title sections:(NSArray *)sections note:(NSString *)note root:(BOOL)root {
+    if (!(self = [super initWithNibName:nil bundle:nil])) return nil;
+    _pageTitle = [title copy] ?: @"";
+    _pageNote = [note copy] ?: @"";
+    _isRoot = root;
+    DKSettingsAttachPageViewModel(self, sections);
+    return self;
 }
 
 - (void)dealloc {
     if (self.appearanceObserver) {
         [NSNotificationCenter.defaultCenter removeObserver:self.appearanceObserver];
     }
+    [NSNotificationCenter.defaultCenter removeObserver:self];
+}
+
+- (UITableView *)tableView {
+    return self.table;
 }
 
 - (UIStatusBarStyle)preferredStatusBarStyle {
@@ -453,14 +675,145 @@ static void DKVeilHaptic(void) {
     return style == UIUserInterfaceStyleDark ? UIStatusBarStyleLightContent : UIStatusBarStyleDarkContent;
 }
 
-- (void)dk_applyAppearance {
-    if (!self.isViewLoaded) return;
-    UIUserInterfaceStyle style = DKPluginInterfaceStyle(self.view);
-    if (style != UIUserInterfaceStyleUnspecified && self.overrideUserInterfaceStyle != style) {
-        self.overrideUserInterfaceStyle = style;
-    }
+- (void)viewDidLoad {
+    [super viewDidLoad];
+    self.navigationItem.hidesBackButton = YES;
     self.view.backgroundColor = DKVeilCanvasColor();
-    [self setNeedsStatusBarAppearanceUpdate];
+
+    self.topBarBlur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial]];
+    self.topBarBlur.userInteractionEnabled = NO;
+    [self.view addSubview:self.topBarBlur];
+
+    self.topBar = [[UIView alloc] init];
+    self.topBar.backgroundColor = UIColor.clearColor;
+    [self.view addSubview:self.topBar];
+
+    self.backButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.backButton.backgroundColor = DKVeilButtonColor();
+    self.backButton.layer.cornerRadius = 18.0;
+    self.backButton.layer.borderWidth = 0.5;
+    self.backButton.layer.borderColor = DKVeilBorderColor().CGColor;
+    UIImageSymbolConfiguration *backConfig =
+        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightSemibold];
+    UIImage *backImage = [UIImage systemImageNamed:@"arrow.uturn.backward" withConfiguration:backConfig]
+        ?: [UIImage systemImageNamed:@"arrow.left" withConfiguration:backConfig];
+    [self.backButton setImage:[backImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
+    self.backButton.tintColor = DKVeilTextColor();
+    [self.backButton addTarget:self action:@selector(dk_backTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.topBar addSubview:self.backButton];
+
+    self.wrenchButton = [UIButton buttonWithType:UIButtonTypeCustom];
+    self.wrenchButton.backgroundColor = DKVeilButtonColor();
+    self.wrenchButton.layer.cornerRadius = 18.0;
+    self.wrenchButton.layer.borderWidth = 0.5;
+    self.wrenchButton.layer.borderColor = DKVeilBorderColor().CGColor;
+    UIImageSymbolConfiguration *wrenchConfig =
+        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightMedium];
+    UIImage *wrenchImage = [UIImage systemImageNamed:@"wrench.adjustable" withConfiguration:wrenchConfig]
+        ?: [UIImage systemImageNamed:@"wrench" withConfiguration:wrenchConfig];
+    [self.wrenchButton setImage:[wrenchImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
+    self.wrenchButton.tintColor = DKVeilTextColor();
+    [self.wrenchButton addTarget:self action:@selector(dk_wrenchTapped) forControlEvents:UIControlEventTouchUpInside];
+    [self.topBar addSubview:self.wrenchButton];
+
+    self.navTitleLabel = [[UILabel alloc] init];
+    self.navTitleLabel.text = @"DYveil";
+    self.navTitleLabel.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
+    self.navTitleLabel.textColor = DKVeilTextColor();
+    self.navTitleLabel.textAlignment = NSTextAlignmentCenter;
+    self.navTitleLabel.alpha = 1.0;
+    [self.topBar addSubview:self.navTitleLabel];
+
+    self.table = [[UITableView alloc] initWithFrame:CGRectZero style:UITableViewStylePlain];
+    self.table.backgroundColor = UIColor.clearColor;
+    self.table.separatorStyle = UITableViewCellSeparatorStyleNone;
+    self.table.dataSource = self;
+    self.table.delegate = self;
+    self.table.rowHeight = 52.0;
+    self.table.estimatedRowHeight = 0.0;
+    self.table.estimatedSectionHeaderHeight = 0.0;
+    self.table.estimatedSectionFooterHeight = 0.0;
+    self.table.showsVerticalScrollIndicator = NO;
+    self.table.keyboardDismissMode = UIScrollViewKeyboardDismissModeOnDrag;
+    if (@available(iOS 13.0, *)) self.table.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+    if (@available(iOS 15.0, *)) self.table.sectionHeaderTopPadding = 0.0;
+    [self.view addSubview:self.table];
+
+    self.headerView = [[UIView alloc] initWithFrame:CGRectZero];
+    self.headerView.backgroundColor = UIColor.clearColor;
+    if (self.isRoot) {
+        self.heroView = [[DKVeilHeroView alloc] init];
+        [self.headerView addSubview:self.heroView];
+        self.searchField = [self dk_makeSearchField];
+        [self.headerView addSubview:self.searchField];
+    } else {
+        UILabel *largeTitle = [[UILabel alloc] init];
+        largeTitle.tag = 8801;
+        largeTitle.text = self.pageTitle;
+        largeTitle.font = [UIFont systemFontOfSize:28.0 weight:UIFontWeightBold];
+        largeTitle.textColor = DKVeilTextColor();
+        largeTitle.lineBreakMode = NSLineBreakByTruncatingTail;
+        [self.headerView addSubview:largeTitle];
+        if (self.pageNote.length) {
+            UILabel *noteLabel = [[UILabel alloc] init];
+            noteLabel.tag = 8802;
+            noteLabel.text = self.pageNote;
+            noteLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
+            noteLabel.textColor = DKVeilSecondaryColor();
+            noteLabel.numberOfLines = 0;
+            [self.headerView addSubview:noteLabel];
+        }
+    }
+    self.table.tableHeaderView = self.headerView;
+
+    [self dk_applyAppearance];
+
+    __weak DKVeilSettingsPageViewController *weakSelf = self;
+    self.appearanceObserver = [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
+                                                                               object:nil
+                                                                                queue:NSOperationQueue.mainQueue
+                                                                           usingBlock:^(__unused NSNotification *note) {
+        DKVeilSettingsPageViewController *strongSelf = weakSelf;
+        if (!strongSelf) return;
+        [strongSelf dk_applyAppearance];
+        [strongSelf.tableView reloadData];
+        [strongSelf.view setNeedsLayout];
+    }];
+
+    [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(dk_keyboardWillChange:)
+                                               name:UIKeyboardWillChangeFrameNotification object:nil];
+}
+
+- (UITextField *)dk_makeSearchField {
+    UITextField *field = [[UITextField alloc] init];
+    field.backgroundColor = DKVeilSearchColor();
+    field.layer.cornerRadius = 21.0;
+    field.layer.borderWidth = 0.5;
+    field.layer.borderColor = DKVeilBorderColor().CGColor;
+    field.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular];
+    field.textColor = DKVeilTextColor();
+    field.tintColor = DKVeilTextColor();
+    field.attributedPlaceholder = [[NSAttributedString alloc] initWithString:@"搜索"
+        attributes:@{ NSForegroundColorAttributeName: DKVeilTertiaryColor(),
+                      NSFontAttributeName: [UIFont systemFontOfSize:15.0 weight:UIFontWeightRegular] }];
+    field.returnKeyType = UIReturnKeySearch;
+    field.clearButtonMode = UITextFieldViewModeWhileEditing;
+    field.delegate = self;
+    field.autocorrectionType = UITextAutocorrectionTypeNo;
+    field.autocapitalizationType = UITextAutocapitalizationTypeNone;
+
+    UIView *left = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 42.0, 42.0)];
+    UIImageView *magnifier = [[UIImageView alloc] initWithImage:
+        [UIImage systemImageNamed:@"magnifyingglass"
+                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium]]];
+    magnifier.tintColor = DKVeilSecondaryColor();
+    magnifier.contentMode = UIViewContentModeCenter;
+    magnifier.frame = CGRectMake(14.0, 11.0, 22.0, 20.0);
+    [left addSubview:magnifier];
+    field.leftView = left;
+    field.leftViewMode = UITextFieldViewModeAlways;
+    [field addTarget:self action:@selector(dk_searchChanged) forControlEvents:UIControlEventEditingChanged];
+    return field;
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -470,9 +823,11 @@ static void DKVeilHaptic(void) {
         self.previousNavBarHidden = self.navigationController.navigationBarHidden;
         [self.navigationController setNavigationBarHidden:YES animated:animated];
     }
-    [self dk_applyAppearance];
-    DKSearchSetPagePath(self, @[]);
+    if (self.isRoot) DKSearchSetPagePath(self, @[]);
     DKSettingsSetCurrentPage(self);
+    [self dk_applyAppearance];
+    DKSettingsReloadCurrentPage();
+    [self.view setNeedsLayout];
 }
 
 - (void)viewWillDisappear:(BOOL)animated {
@@ -483,247 +838,251 @@ static void DKVeilHaptic(void) {
     self.savedNavBarHidden = NO;
 }
 
+- (void)viewDidAppear:(BOOL)animated {
+    [super viewDidAppear:animated];
+    DKSearchConsumePendingReveal(self);
+}
+
+- (void)dk_applyAppearance {
+    if (!self.isViewLoaded) return;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(self.view);
+    if (style != UIUserInterfaceStyleUnspecified && self.overrideUserInterfaceStyle != style) {
+        self.overrideUserInterfaceStyle = style;
+    }
+    self.view.backgroundColor = DKVeilCanvasColor();
+    self.backButton.layer.borderColor = DKVeilBorderColor().CGColor;
+    self.wrenchButton.layer.borderColor = DKVeilBorderColor().CGColor;
+    self.searchField.layer.borderColor = DKVeilBorderColor().CGColor;
+    [self setNeedsStatusBarAppearanceUpdate];
+}
+
 - (void)traitCollectionDidChange:(UITraitCollection *)previous {
     [super traitCollectionDidChange:previous];
     [self dk_applyAppearance];
-    self.backButton.layer.borderColor = DKVeilBorderColor().CGColor;
-    self.searchControl.layer.borderColor = DKVeilBorderColor().CGColor;
+    [self.table reloadData];
+    [self.view setNeedsLayout];
 }
 
-- (void)dk_buildHeader {
-    self.headerView = [[UIView alloc] init];
-    self.headerView.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.view addSubview:self.headerView];
-
-    self.backButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    self.backButton.translatesAutoresizingMaskIntoConstraints = NO;
-    self.backButton.backgroundColor = DKVeilCardColor();
-    self.backButton.layer.cornerRadius = 18.0;
-    self.backButton.layer.borderWidth = 0.5;
-    self.backButton.layer.borderColor = DKVeilBorderColor().CGColor;
-    self.backButton.tintColor = DKVeilTextColor();
-    UIImageSymbolConfiguration *config =
-        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightSemibold];
-    UIImage *chevron = [UIImage systemImageNamed:@"chevron.left" withConfiguration:config];
-    [self.backButton setImage:[chevron imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
-    [self.backButton addTarget:self action:@selector(dk_backTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.headerView addSubview:self.backButton];
-
-    self.brandLabel = [[UILabel alloc] init];
-    self.brandLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.brandLabel.text = @"DYveil";
-    self.brandLabel.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightSemibold];
-    self.brandLabel.textColor = DKVeilTextColor();
-    self.brandLabel.textAlignment = NSTextAlignmentCenter;
-    [self.headerView addSubview:self.brandLabel];
-
-    self.subtitleLabel = [[UILabel alloc] init];
-    self.subtitleLabel.translatesAutoresizingMaskIntoConstraints = NO;
-    self.subtitleLabel.text = @"让抖音变得更简单";
-    self.subtitleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
-    self.subtitleLabel.textColor = DKVeilSecondaryColor();
-    self.subtitleLabel.textAlignment = NSTextAlignmentCenter;
-    [self.headerView addSubview:self.subtitleLabel];
-
-    self.searchControl = [[DKVeilSearchControl alloc] initWithFrame:CGRectZero];
-    self.searchControl.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.searchControl addTarget:self action:@selector(dk_searchTapped) forControlEvents:UIControlEventTouchUpInside];
-    [self.view addSubview:self.searchControl];
-
-    self.scrollView = [[UIScrollView alloc] init];
-    self.scrollView.translatesAutoresizingMaskIntoConstraints = NO;
-    self.scrollView.showsVerticalScrollIndicator = NO;
-    self.scrollView.alwaysBounceVertical = YES;
-    [self.view addSubview:self.scrollView];
-
-    UILayoutGuide *safe = self.view.safeAreaLayoutGuide;
-    [NSLayoutConstraint activateConstraints:@[
-        [self.headerView.topAnchor constraintEqualToAnchor:safe.topAnchor],
-        [self.headerView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [self.headerView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [self.headerView.heightAnchor constraintEqualToConstant:46.0],
-
-        [self.backButton.leadingAnchor constraintEqualToAnchor:self.headerView.leadingAnchor constant:16.0],
-        [self.backButton.centerYAnchor constraintEqualToAnchor:self.headerView.centerYAnchor],
-        [self.backButton.widthAnchor constraintEqualToConstant:36.0],
-        [self.backButton.heightAnchor constraintEqualToConstant:36.0],
-
-        [self.brandLabel.topAnchor constraintEqualToAnchor:self.headerView.topAnchor constant:1.0],
-        [self.brandLabel.centerXAnchor constraintEqualToAnchor:self.headerView.centerXAnchor],
-        [self.subtitleLabel.topAnchor constraintEqualToAnchor:self.brandLabel.bottomAnchor constant:1.0],
-        [self.subtitleLabel.centerXAnchor constraintEqualToAnchor:self.headerView.centerXAnchor],
-
-        [self.searchControl.topAnchor constraintEqualToAnchor:self.headerView.bottomAnchor constant:2.0],
-        [self.searchControl.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor constant:16.0],
-        [self.searchControl.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor constant:-16.0],
-        [self.searchControl.heightAnchor constraintEqualToConstant:42.0],
-
-        [self.scrollView.topAnchor constraintEqualToAnchor:self.searchControl.bottomAnchor constant:6.0],
-        [self.scrollView.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
-        [self.scrollView.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [self.scrollView.bottomAnchor constraintEqualToAnchor:self.view.bottomAnchor],
-    ]];
+- (void)viewDidLayoutSubviews {
+    [super viewDidLayoutSubviews];
+    CGFloat w = CGRectGetWidth(self.view.bounds), h = CGRectGetHeight(self.view.bounds);
+    CGFloat safeTop = self.view.safeAreaInsets.top;
+    CGFloat barH = 44.0;
+    self.topBarBlur.frame = CGRectMake(0.0, 0.0, w, safeTop + barH);
+    self.topBar.frame = CGRectMake(0.0, safeTop, w, barH);
+    self.backButton.frame = CGRectMake(16.0, (barH - 36.0) * 0.5, 36.0, 36.0);
+    self.wrenchButton.frame = CGRectMake(w - 16.0 - 36.0, (barH - 36.0) * 0.5, 36.0, 36.0);
+    self.navTitleLabel.frame = CGRectMake(70.0, 0.0, MAX(0.0, w - 140.0), barH);
+    self.table.frame = CGRectMake(0.0, safeTop + barH, w, MAX(0.0, h - safeTop - barH));
+    [self dk_layoutHeaderForWidth:w];
 }
 
-- (NSString *)dk_detailForPageTitle:(NSString *)title {
-    if ([title isEqualToString:@"Instagram 风格"]) {
-        return DKPrefInteger(DKKeyFeedStyleMode) == 1 ? @"已开启" : @"原生";
-    }
-    if ([title isEqualToString:@"消息页美化"]) {
-        return DKPrefBool(DKKeyMessageSkinEnabled) ? @"已开启" : @"未开启";
-    }
-    if ([title isEqualToString:@"内容过滤"]) {
-        BOOL on = DKPrefBool(DKKeyFilterLowLikes) || DKPrefBool(DKKeyFilterAds)
-            || DKPrefBool(DKKeyFilterRecommendedSpecialCard) || DKPrefBool(DKKeyRemoveRecommendedLive)
-            || DKPrefBool(DKKeyFilterRecommendedMusic) || DKPrefBool(DKKeyFilterRecommendedArticle)
-            || DKPrefBool(DKKeyFilterRecommendedMerchantNote);
-        return on ? @"已启用" : nil;
-    }
-    return nil;
-}
-
-- (BOOL)dk_detailIsActiveForTitle:(NSString *)title {
-    if ([title isEqualToString:@"Instagram 风格"]) return DKPrefInteger(DKKeyFeedStyleMode) == 1;
-    if ([title isEqualToString:@"消息页美化"]) return DKPrefBool(DKKeyMessageSkinEnabled);
-    if ([title isEqualToString:@"内容过滤"]) return YES;
-    return NO;
-}
-
-- (void)dk_buildContent {
-    self.contentStack = [[UIStackView alloc] init];
-    self.contentStack.axis = UILayoutConstraintAxisVertical;
-    self.contentStack.spacing = 0.0;
-    self.contentStack.alignment = UIStackViewAlignmentFill;
-    self.contentStack.translatesAutoresizingMaskIntoConstraints = NO;
-    [self.scrollView addSubview:self.contentStack];
-
-    UILayoutGuide *content = self.scrollView.contentLayoutGuide;
-    [NSLayoutConstraint activateConstraints:@[
-        [self.contentStack.topAnchor constraintEqualToAnchor:content.topAnchor],
-        [self.contentStack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16.0],
-        [self.contentStack.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16.0],
-        [self.contentStack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-18.0],
-        [self.contentStack.widthAnchor constraintEqualToAnchor:self.scrollView.frameLayoutGuide.widthAnchor constant:-32.0],
-    ]];
-
-    BOOL firstSection = YES;
-    for (DKSettingsSection *section in DKSettingsLayoutMain()) {
-        NSMutableArray<DKVeilRootRowView *> *rows = [NSMutableArray array];
-        for (id row in section.rows) {
-            DKVeilRootRowView *view = [self dk_rowViewForLayoutRow:row];
-            if (view) [rows addObject:view];
+- (void)dk_layoutHeaderForWidth:(CGFloat)width {
+    if (width <= 0.0) return;
+    CGFloat height = 0.0;
+    if (self.isRoot) {
+        self.heroHeight = [self.heroView heightForWidth:width];
+        self.heroView.frame = CGRectMake(0.0, 0.0, width, self.heroHeight);
+        self.searchField.frame = CGRectMake(16.0, self.heroHeight + 4.0, MAX(0.0, width - 32.0), 42.0);
+        height = self.heroHeight + 4.0 + 42.0 + 12.0;
+    } else {
+        UILabel *title = [self.headerView viewWithTag:8801];
+        title.frame = CGRectMake(16.0, 8.0, MAX(0.0, width - 32.0), 38.0);
+        height = 8.0 + 38.0 + 4.0;
+        UILabel *note = [self.headerView viewWithTag:8802];
+        if (note) {
+            CGFloat noteH = ceil([note sizeThatFits:CGSizeMake(MAX(0.0, width - 32.0), CGFLOAT_MAX)].height);
+            note.frame = CGRectMake(16.0, height, MAX(0.0, width - 32.0), noteH);
+            height += noteH + 4.0;
         }
-        if (rows.count == 0) continue;
-
-        if (!firstSection) {
-            UIView *gap = [[UIView alloc] init];
-            gap.translatesAutoresizingMaskIntoConstraints = NO;
-            [gap.heightAnchor constraintEqualToConstant:6.0].active = YES;
-            [self.contentStack addArrangedSubview:gap];
-        }
-        firstSection = NO;
-
-        UIView *header = [[UIView alloc] init];
-        header.translatesAutoresizingMaskIntoConstraints = NO;
-        UILabel *label = [[UILabel alloc] init];
-        label.text = section.header;
-        label.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightSemibold];
-        label.textColor = DKVeilSecondaryColor();
-        label.translatesAutoresizingMaskIntoConstraints = NO;
-        [header addSubview:label];
-        [NSLayoutConstraint activateConstraints:@[
-            [header.heightAnchor constraintEqualToConstant:34.0],
-            [label.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:4.0],
-            [label.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-4.0],
-            [label.bottomAnchor constraintEqualToAnchor:header.bottomAnchor constant:-7.0],
-        ]];
-        [self.contentStack addArrangedSubview:header];
-
-        DKVeilCardView *card = [[DKVeilCardView alloc] initWithRows:rows];
-        card.translatesAutoresizingMaskIntoConstraints = NO;
-        [card.heightAnchor constraintEqualToConstant:39.2 * rows.count].active = YES;
-        [self.contentStack addArrangedSubview:card];
+        height += 6.0;
     }
-
-    UILabel *footer = [[UILabel alloc] init];
-    footer.text = [NSString stringWithFormat:@"DYveil · v%@ · @bi8boa", DK_VERSION];
-    footer.font = [UIFont monospacedDigitSystemFontOfSize:12.0 weight:UIFontWeightRegular];
-    footer.textColor = DKVeilSecondaryColor();
-    footer.textAlignment = NSTextAlignmentCenter;
-    footer.translatesAutoresizingMaskIntoConstraints = NO;
-    [footer.heightAnchor constraintEqualToConstant:30.0].active = YES;
-    [self.contentStack addArrangedSubview:footer];
+    CGRect frame = CGRectMake(0.0, 0.0, width, height);
+    if (CGRectEqualToRect(self.headerView.frame, frame) && self.table.tableHeaderView == self.headerView) return;
+    self.headerView.frame = frame;
+    self.table.tableHeaderView = self.headerView;
 }
 
-- (DKVeilRootRowView *)dk_rowViewForLayoutRow:(id)row {
-    if ([row isKindOfClass:DKSettingsPage.class]) {
-        DKSettingsPage *page = row;
-        NSString *detail = [self dk_detailForPageTitle:page.title];
-        DKVeilRootRowView *view = [[DKVeilRootRowView alloc] initWithTitle:page.title
-                                                                   symbol:DKVeilSymbolForTitle(page.title, page.icon)
-                                                                   detail:detail
-                                                             activeDetail:[self dk_detailIsActiveForTitle:page.title]];
-        [view addTarget:self action:@selector(dk_pageRowTapped:) forControlEvents:UIControlEventTouchUpInside];
-        objc_setAssociatedObject(view, &kDKVeilPageKey, page, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        return view;
-    }
-    if ([row isKindOfClass:DKSettingsRow.class]) {
-        DKSettingsRow *spec = row;
-        AWESettingItemModel *item = DKSettingsBuildItem(spec.key);
-        if (!item) return nil;
-        NSString *title = item.title.length ? item.title : spec.key;
-        if ([spec.key isEqualToString:DKKeyMessageTimePage]) title = @"聊天时间标签";
-        NSString *detail = nil;
-        DKVeilRootRowView *view = [[DKVeilRootRowView alloc] initWithTitle:title
-                                                                   symbol:DKVeilSymbolForTitle(title, spec.icon)
-                                                                   detail:detail activeDetail:NO];
-        [view addTarget:self action:@selector(dk_actionRowTapped:) forControlEvents:UIControlEventTouchUpInside];
-        objc_setAssociatedObject(view, &kDKVeilItemKey, item, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        return view;
-    }
-    if ([row isKindOfClass:DKSettingsLink.class]) {
-        DKSettingsLink *link = row;
-        NSString *detail = link.action == DKSettingsLinkVersion ? DKVersionDisplayText() : @"@bi8boa";
-        DKVeilRootRowView *view = [[DKVeilRootRowView alloc] initWithTitle:link.title
-                                                                   symbol:DKVeilSymbolForTitle(link.title, link.icon)
-                                                                   detail:detail activeDetail:NO];
-        [view addTarget:self action:@selector(dk_linkRowTapped:) forControlEvents:UIControlEventTouchUpInside];
-        objc_setAssociatedObject(view, &kDKVeilLinkKey, @(link.action), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        return view;
-    }
-    return nil;
+#pragma mark - 数据源
+
+- (NSArray<AWESettingSectionModel *> *)dk_sections {
+    NSArray *sections = DKSettingsPageSections(self);
+    return [sections isKindOfClass:NSArray.class] ? sections : @[];
 }
 
-- (void)dk_pageRowTapped:(UIControl *)sender {
-    DKVeilHaptic();
-    DKSettingsPage *page = objc_getAssociatedObject(sender, &kDKVeilPageKey);
-    if (!page || !self.navigationController) return;
-    DKSettingsSetCurrentPage(self);
-    AWESettingBaseViewController *vc = DKSettingsBuildPage(page);
-    if (!vc) return;
-    if (page.identifier.length) DKSearchSetPagePath(vc, @[ page.identifier ]);
-    vc.hidesBottomBarWhenPushed = YES;
-    [self.navigationController pushViewController:vc animated:YES];
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView {
+    if (self.searching) return 1;
+    return (NSInteger)self.dk_sections.count;
 }
 
-- (void)dk_actionRowTapped:(UIControl *)sender {
-    DKVeilHaptic();
-    AWESettingItemModel *item = objc_getAssociatedObject(sender, &kDKVeilItemKey);
-    if (!item || !item.cellTappedBlock) return;
-    DKSettingsSetCurrentPage(self);
-    item.cellTappedBlock();
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section {
+    if (self.searching) return (NSInteger)self.searchResults.count;
+    NSArray *sections = self.dk_sections;
+    if (section < 0 || section >= (NSInteger)sections.count) return 0;
+    AWESettingSectionModel *model = sections[(NSUInteger)section];
+    return (NSInteger)model.itemArray.count;
 }
 
-- (void)dk_linkRowTapped:(UIControl *)sender {
-    DKVeilHaptic();
-    NSNumber *action = objc_getAssociatedObject(sender, &kDKVeilLinkKey);
-    if (!action) return;
-    if (action.integerValue == DKSettingsLinkAuthor) DKSettingsShowAuthorCard(self.view);
-    else DKSettingsShowVersionCard(self.view);
+- (CGFloat)tableView:(UITableView *)tableView heightForRowAtIndexPath:(NSIndexPath *)indexPath {
+    return 52.0;
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForHeaderInSection:(NSInteger)section {
+    if (self.searching) return 8.0;
+    NSArray *sections = self.dk_sections;
+    if (section < 0 || section >= (NSInteger)sections.count) return 0.1;
+    AWESettingSectionModel *model = sections[(NSUInteger)section];
+    return model.sectionHeaderTitle.length ? 34.0 : 8.0;
+}
+
+- (UIView *)tableView:(UITableView *)tableView viewForHeaderInSection:(NSInteger)section {
+    if (self.searching) return nil;
+    NSArray *sections = self.dk_sections;
+    if (section < 0 || section >= (NSInteger)sections.count) return nil;
+    AWESettingSectionModel *model = sections[(NSUInteger)section];
+    if (!model.sectionHeaderTitle.length) return nil;
+    DKVeilSectionHeaderView *header = [tableView dequeueReusableHeaderFooterViewWithIdentifier:@"DKVeilSectionHeader"];
+    if (!header) header = [[DKVeilSectionHeaderView alloc] initWithReuseIdentifier:@"DKVeilSectionHeader"];
+    header.label.text = model.sectionHeaderTitle;
+    return header;
+}
+
+- (CGFloat)tableView:(UITableView *)tableView heightForFooterInSection:(NSInteger)section {
+    if (self.searching) return 0.1;
+    NSArray *sections = self.dk_sections;
+    if (section < 0 || section >= (NSInteger)sections.count) return 0.1;
+    AWESettingSectionModel *model = sections[(NSUInteger)section];
+    NSString *footer = model.sectionFooterTitle;
+    if (!footer.length) return 0.1;
+    CGFloat width = MAX(0.0, CGRectGetWidth(tableView.bounds) - 32.0);
+    UIFont *font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightRegular];
+    CGRect rect = [footer boundingRectWithSize:CGSizeMake(width, CGFLOAT_MAX)
+                                       options:NSStringDrawingUsesLineFragmentOrigin
+                                    attributes:@{ NSFontAttributeName: font } context:nil];
+    return ceil(rect.size.height) + 12.0;
+}
+
+- (UIView *)tableView:(UITableView *)tableView viewForFooterInSection:(NSInteger)section {
+    if (self.searching) return nil;
+    NSArray *sections = self.dk_sections;
+    if (section < 0 || section >= (NSInteger)sections.count) return nil;
+    AWESettingSectionModel *model = sections[(NSUInteger)section];
+    if (!model.sectionFooterTitle.length) return nil;
+    DKVeilSectionFooterView *footer = [tableView dequeueReusableHeaderFooterViewWithIdentifier:@"DKVeilSectionFooter"];
+    if (!footer) footer = [[DKVeilSectionFooterView alloc] initWithReuseIdentifier:@"DKVeilSectionFooter"];
+    footer.label.text = model.sectionFooterTitle;
+    return footer;
+}
+
+- (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
+    static NSString *const cellID = @"DKVeilRowCell";
+    DKVeilRowCell *cell = [tableView dequeueReusableCellWithIdentifier:cellID];
+    if (!cell) cell = [[DKVeilRowCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:cellID];
+    if (self.searching) {
+        DKSearchEntry *entry = self.searchResults[(NSUInteger)indexPath.row];
+        Class itemClass = NSClassFromString(@"AWESettingItemModel");
+        AWESettingItemModel *item = itemClass ? (AWESettingItemModel *)[[itemClass alloc] init] : nil;
+        item.identifier = entry.identifier;
+        item.title = entry.title;
+        item.svgIconImageName = entry.icon;
+        item.detail = entry.lockReason.length ? @"不可用" : (entry.pageTitle.length ? entry.pageTitle : (entry.sectionHeader ?: @""));
+        item.cellType = 26;
+        item.isEnable = entry.lockReason.length == 0;
+        [cell configureWithItem:item
+                          first:indexPath.row == 0
+                           last:indexPath.row == (NSInteger)self.searchResults.count - 1];
+        return cell;
+    }
+    NSArray *sections = self.dk_sections;
+    if (indexPath.section >= (NSInteger)sections.count) return cell;
+    AWESettingSectionModel *model = sections[(NSUInteger)indexPath.section];
+    if (indexPath.row >= (NSInteger)model.itemArray.count) return cell;
+    AWESettingItemModel *item = model.itemArray[(NSUInteger)indexPath.row];
+    [cell configureWithItem:item first:indexPath.row == 0 last:indexPath.row == (NSInteger)model.itemArray.count - 1];
+    return cell;
+}
+
+- (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
+    [tableView deselectRowAtIndexPath:indexPath animated:NO];
+    if (self.searching) {
+        if (indexPath.row >= (NSInteger)self.searchResults.count) return;
+        DKSearchEntry *entry = self.searchResults[(NSUInteger)indexPath.row];
+        if (entry.lockReason.length) return;
+        DKVeilHapticLight();
+        [self dk_clearSearch];
+        DKSearchRevealTarget(self, entry);
+        return;
+    }
+    NSArray *sections = self.dk_sections;
+    if (indexPath.section >= (NSInteger)sections.count) return;
+    AWESettingSectionModel *model = sections[(NSUInteger)indexPath.section];
+    if (indexPath.row >= (NSInteger)model.itemArray.count) return;
+    AWESettingItemModel *item = model.itemArray[(NSUInteger)indexPath.row];
+    if (!item.isEnable) return;
+    DKVeilHapticLight();
+    if (item.cellTappedBlock) {
+        DKSettingsSetCurrentPage(self);
+        item.cellTappedBlock();
+    }
+}
+
+#pragma mark - 搜索
+
+- (void)dk_searchChanged {
+    NSString *query = self.searchField.text ?: @"";
+    if (query.length == 0) {
+        self.searching = NO;
+        self.searchResults = nil;
+        [self.table reloadData];
+        return;
+    }
+    if (!self.searchIndex) {
+        self.searchIndex = [DKSearchIndex indexForPage:self pagePath:@[]];
+    }
+    self.searching = YES;
+    self.searchResults = [self.searchIndex resultsForQuery:query] ?: @[];
+    [self.table reloadData];
+}
+
+- (void)dk_clearSearch {
+    self.searchField.text = @"";
+    self.searching = NO;
+    self.searchResults = nil;
+    [self.table reloadData];
+}
+
+- (BOOL)textFieldShouldReturn:(UITextField *)textField {
+    [textField resignFirstResponder];
+    return YES;
+}
+
+- (BOOL)textFieldShouldClear:(UITextField *)textField {
+    self.searching = NO;
+    self.searchResults = nil;
+    [self.table reloadData];
+    return YES;
+}
+
+- (void)textFieldDidBeginEditing:(UITextField *)textField {
+    [self.table setContentOffset:CGPointMake(0.0, -self.table.adjustedContentInset.top) animated:YES];
+}
+
+- (void)dk_keyboardWillChange:(NSNotification *)note {
+    if (!self.searchField.isFirstResponder) return;
+    CGRect frame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
+    CGRect local = [self.view convertRect:frame fromView:nil];
+    CGFloat overlap = MAX(0.0, CGRectGetMaxY(self.table.frame) - CGRectGetMinY(local));
+    self.table.contentInset = UIEdgeInsetsMake(0.0, 0.0, overlap, 0.0);
+    self.table.scrollIndicatorInsets = self.table.contentInset;
+}
+
+#pragma mark - 滚动与按钮
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
 }
 
 - (void)dk_backTapped {
-    DKVeilHaptic();
+    DKVeilHapticLight();
     UINavigationController *nav = self.navigationController;
     if (nav && nav.viewControllers.count > 1) {
         [nav popViewControllerAnimated:YES];
@@ -732,17 +1091,32 @@ static void DKVeilHaptic(void) {
     }
 }
 
-- (void)dk_searchTapped {
-    DKVeilHaptic();
-    if (!self.navigationController) return;
-    DKVeilSearchViewController *search = [[DKVeilSearchViewController alloc] init];
-    search.rootPage = self;
-    search.hidesBottomBarWhenPushed = YES;
-    [self.navigationController pushViewController:search animated:YES];
+- (void)dk_wrenchTapped {
+    DKVeilHapticLight();
+    DKSettingsPage *target = nil;
+    for (DKSettingsSection *section in DKSettingsLayoutMain()) {
+        for (id row in section.rows) {
+            if ([row isKindOfClass:DKSettingsPage.class] && [((DKSettingsPage *)row).title isEqualToString:@"数据与工具"]) {
+                target = row;
+                break;
+            }
+        }
+        if (target) break;
+    }
+    if (!target || !self.navigationController) return;
+    UIViewController *page = DKSettingsBuildPage(target);
+    if (!page) return;
+    if (target.identifier.length) DKSearchSetPagePath(page, @[ target.identifier ]);
+    page.hidesBottomBarWhenPushed = YES;
+    [self.navigationController pushViewController:page animated:YES];
 }
 
 @end
 
+UIViewController *DKVeilMakePage(NSString *title, NSArray *sections, NSString *note, BOOL root) {
+    return [[DKVeilSettingsPageViewController alloc] initWithTitle:title sections:sections ?: @[] note:note root:root];
+}
+
 UIViewController *DKVeilMakeRootPage(void) {
-    return [[DKVeilRootViewController alloc] init];
+    return DKVeilMakePage(@"DYveil", DKSettingsMainSections(), nil, YES);
 }

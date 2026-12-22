@@ -776,10 +776,11 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                                                              action:DKSettingsLinkAuthor];
 
     return @[
-        DKSection(@"风格与外观", @[ insStyle, glass, playbackLook, dock ]),
-        DKSection(@"界面与精简", @[ interface, messageSkin, DKRow(DKKeyMessageTimePage, @"ic_clock_outlined_20") ]),
-        DKSection(@"播放与互动", @[ enhance, filter, gestures ]),
-        DKSection(@"直播与工具", @[ DKRow(DKKeyLiveInfoPage, @"ic_tv_outlined_20"), media, dataTools ]),
+        DKSection(@"视觉与美化", @[ insStyle, glass, playbackLook, dock, messageSkin ]),
+        DKSection(@"界面与精简", @[ interface, DKRow(DKKeyMessageTimePage, @"ic_clock_outlined_20") ]),
+        DKSection(@"播放与增强", @[ enhance, gestures ]),
+        DKSection(@"工具与下载", @[ DKRow(DKKeyLiveInfoPage, @"ic_tv_outlined_20"), media, dataTools ]),
+        DKSection(@"净化与过滤", @[ filter ]),
         [[DKSettingsSection alloc] initWithHeader:@"关于" footer:kDKDisclaimer
                                              rows:@[ version, author ]],
     ];

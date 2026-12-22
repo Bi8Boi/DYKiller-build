@@ -201,7 +201,7 @@ void DKSearchRevealTarget(UIViewController *from, DKSearchEntry *entry) {
 
     NSMutableArray<UIViewController *> *added = [NSMutableArray array];
     for (NSUInteger index = depth; index < pagePath.count; index++) {
-        AWESettingBaseViewController *page = DKSettingsBuildPage(pagePath[index]);
+        UIViewController *page = DKSettingsBuildPage(pagePath[index]);
         if (!page) break;
         NSUInteger length = MIN(index + 1, identifiers.count);
         DKSearchSetPagePath(page, [identifiers subarrayWithRange:NSMakeRange(0, length)]);

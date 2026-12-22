@@ -14,6 +14,9 @@
 
 static char kDKInfoKey;
 static char kDKChoiceKey;
+static char kDKChoiceOptionsKey;
+static char kDKChoiceApplyKey;
+static char kDKChoiceConfirmKey;
 static char kDKInvertedSwitchKey;
 static char kDKSliderRelayKey;
 static char kDKValuesKey;
@@ -267,10 +270,13 @@ static AWESettingItemModel *DKMakeChoiceItem(NSString *key, NSString *title, NSA
     AWESettingItemModel *item = DKMakeItem(key, title, 26);
     item.detail = options[current];
     objc_setAssociatedObject(item, &kDKChoiceKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(item, &kDKChoiceOptionsKey, [options copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
 
     __weak AWESettingItemModel *weakItem = item;
     void (^applyCopy)(NSInteger) = [apply copy];
     void (^confirmCopy)(NSInteger, UIViewController *, dispatch_block_t) = [confirm copy];
+    if (applyCopy) objc_setAssociatedObject(item, &kDKChoiceApplyKey, [applyCopy copy], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    if (confirmCopy) objc_setAssociatedObject(item, &kDKChoiceConfirmKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     item.cellTappedBlock = ^{
         UIViewController *presenter = DKSettingsCurrentPage();
         if (!presenter || !weakItem.isEnable) return;
@@ -296,6 +302,51 @@ static AWESettingItemModel *DKMakeChoiceItem(NSString *key, NSString *title, NSA
         DKPresentFromSettings(presenter, sheet, weakItem);
     };
     return item;
+}
+
+NSArray<NSString *> *DKSettingsItemChoiceOptions(AWESettingItemModel *item) {
+    id options = item ? objc_getAssociatedObject(item, &kDKChoiceOptionsKey) : nil;
+    return [options isKindOfClass:NSArray.class] ? options : nil;
+}
+
+BOOL DKSettingsItemChoiceHasConfirm(AWESettingItemModel *item) {
+    return item && [objc_getAssociatedObject(item, &kDKChoiceConfirmKey) boolValue];
+}
+
+NSInteger DKSettingsItemChoiceIndex(AWESettingItemModel *item) {
+    NSArray<NSString *> *options = DKSettingsItemChoiceOptions(item);
+    if (!options.count) return 0;
+    if (item.detail.length) {
+        NSUInteger index = [options indexOfObject:item.detail];
+        if (index != NSNotFound) return (NSInteger)index;
+    }
+    DKSettingsDescribe describe = DKSettingsItemDescribe(item);
+    NSArray<DKSettingsValue *> *values = DKSettingsItemValues(item);
+    if (describe && values.count) {
+        NSMutableArray *current = [NSMutableArray arrayWithCapacity:values.count];
+        for (DKSettingsValue *value in values) {
+            id raw = [value currentValueInStore:NSUserDefaults.standardUserDefaults];
+            [current addObject:raw ?: NSNull.null];
+        }
+        NSString *text = describe(current, YES);
+        NSUInteger index = [options indexOfObject:text];
+        if (index != NSNotFound) return (NSInteger)index;
+    }
+    return 0;
+}
+
+void DKSettingsItemApplyChoice(AWESettingItemModel *item, NSInteger index) {
+    if (!item || !item.isEnable) return;
+    NSArray<NSString *> *options = DKSettingsItemChoiceOptions(item);
+    if (index < 0 || index >= (NSInteger)options.count) return;
+    void (^apply)(NSInteger) = objc_getAssociatedObject(item, &kDKChoiceApplyKey);
+    if (!apply) return;
+    apply(index);
+    DKInvalidatePreferences();
+    item.detail = options[index];
+    DKSettingsReloadCurrentPage();
+    dispatch_block_t onChange = DKSettingsItemOnChange(item);
+    if (onChange) onChange();
 }
 
 AWESettingItemModel *DKMakeChoiceConfirm(NSString *key, NSString *title, NSArray<NSString *> *options,
