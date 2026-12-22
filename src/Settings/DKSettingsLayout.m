@@ -120,6 +120,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyBlockSideBarSwipe, @"ic_switch_outlined"),
             DKRow(DKKeyTopBarSearchMode, @"ic_videosearch_outlined_20"),
             DKRow(DKKeyTopChannels, @"ic_doublearrowup_outlined_20"),
+            DKRow(DKKeyTopBarHideIndicator, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyTopBarAlpha, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyTopBarHideUntilPaused, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyHideFollowLiveCapsule, @"ic_tv_outlined_20"),

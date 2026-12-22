@@ -430,6 +430,8 @@ static NSString *const DKKeyTopBarSideBarMode = @"DYKillerTopBarSideBarMode";
 static NSString *const DKKeyTopBarSearchMode  = @"DYKillerTopBarSearchMode";
 // 屏蔽在最左侧频道右滑展开左侧栏。
 static NSString *const DKKeyBlockSideBarSwipe = @"DYKillerBlockSideBarSwipe";
+// 隐藏首页顶部频道名称下方的白色横线指示条。
+static NSString *const DKKeyTopBarHideIndicator = @"DYKillerTopBarHideIndicator";
 // 顶栏透明度：0–100，默认 100；作用于左侧栏入口、全部频道与搜索图标。
 static NSString *const DKKeyTopBarAlpha       = @"DYKillerTopBarAlpha";
 // 顶栏液态玻璃的材质单选（DKMakeGlassChoiceWithMatte）：总开关 + 清透档 + 柔性粉雾 + 粉雾玻璃四个 BOOL。
