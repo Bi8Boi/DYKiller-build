@@ -1860,7 +1860,8 @@ static void DKApplyFloatingEditCardAppearance(UIView *container, BOOL activeCard
     BOOL dark = DKCommentEditCardShouldUseDarkStyle(container, owner);
     BOOL useLiquid = DKGlassOSAvailable();
     if (!owner) gDetailEditContainer = container;
-    BOOL clearGlass = !owner || (DKPrefBool(DKKeyCommentGlass) && DKPrefBool(DKKeyCommentGlassClear));
+    BOOL clearGlass = !owner || (DKPrefBool(DKKeyCommentGlass)
+        && (DKPrefBool(DKKeyCommentGlassClear) || DKPrefBool(DKKeyCommentGlassCustom)));
     [cardView applyCardStyleDark:dark useLiquidGlass:useLiquid clearGlass:clearGlass];
 
     // 1. 清透容器背景、满宽底板与分隔细线，并将输入区主体（middleContainer 及上方附件条）上移 kDKEditCardFloatLift 嵌入圆角卡片。

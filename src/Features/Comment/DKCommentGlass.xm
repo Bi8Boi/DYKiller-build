@@ -232,7 +232,7 @@ static BOOL DKCommentGlassUsesCustomMaterial(void) {
 }
 
 static BOOL DKCommentGlassUsesClearMaterial(void) {
-    return DKGlassOSAvailable() && !DKCommentGlassUsesCustomMaterial() && DKPrefBool(DKKeyCommentGlassClear);
+    return DKGlassOSAvailable() && (DKCommentGlassUsesCustomMaterial() || DKPrefBool(DKKeyCommentGlassClear));
 }
 
 static UIUserInterfaceStyle DKGlassOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
@@ -242,10 +242,13 @@ static UIUserInterfaceStyle DKGlassOverrideStyle(BOOL clear, UIUserInterfaceStyl
 // 参考 dyyytest 的四档：
 //  · 标准液态：系统 Regular，不额外染色（跟随场景深浅色）；
 //  · 清透液态：系统 Clear，浅色不染色、深色仅轻压黑 18%，尽量透出背后视频；
-//  · 自定义透明度：Regular + 按 0~100% 合成中性染色（0% 只剩模糊，100% 浓郁玻璃）。
+//  · 自定义透明度：同样基于 Clear 清透玻璃，按 0~100% 调节染色浓淡（0% 近乎全透明，100% 浓郁玻璃）。
 static UIColor *DKCommentGlassTint(BOOL clear, UIUserInterfaceStyle style) {
     if (DKCommentGlassUsesCustomMaterial()) {
-        return DKGlassOpacityTint(nil, NO, style, DKPrefFraction(DKKeyCommentGlassOpacity, 45));
+        CGFloat fraction = DKPrefFraction(DKKeyCommentGlassOpacity, 45);
+        return style == UIUserInterfaceStyleDark
+            ? [UIColor colorWithWhite:0.0 alpha:0.30 * fraction]
+            : [UIColor colorWithWhite:1.0 alpha:0.20 * fraction];
     }
     if (!clear) return nil;
     return style == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.0 alpha:0.18] : nil;
@@ -253,9 +256,8 @@ static UIColor *DKCommentGlassTint(BOOL clear, UIUserInterfaceStyle style) {
 
 static UIGlassEffect *DKMakeCommentGlassEffect(BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
-    BOOL custom = DKCommentGlassUsesCustomMaterial();
     UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
-        (clear && !custom) ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+        clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
     effect.tintColor = DKCommentGlassTint(clear, style);
     effect.interactive = YES;
     return effect;
@@ -2239,7 +2241,7 @@ static void DKCommentGlassSettingsDidChange(void) {
             DKKeyCommentGlassCustom, @"评论区液态玻璃", ^{ DKCommentGlassSettingsDidChange(); });
         return DKSettingsWithInfo(item,
             @"评论面板与输入框的材质：关闭保持抖音原生；标准液态为系统 Regular 磨砂；清透液态为系统 Clear，透出更多视频细节；"
-            @"自定义透明度可单独调节玻璃浓淡，拖动下方滑条会自动切到该模式。");
+            @"自定义透明度同样基于清透玻璃，可单独调节浓淡，拖动下方滑条会自动切到该模式。");
     });
 
     DKSettingsRegister(DKKeyCommentGlassOpacity, ^AWESettingItemModel *{
