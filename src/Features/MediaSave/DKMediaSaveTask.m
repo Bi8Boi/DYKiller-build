@@ -385,7 +385,7 @@ static NSString *DKFileSize(NSURL *file) {
     if (!documents) { done(@"相册不兼容，无法保留原文件；未进行有损压缩", nil); return; }
     NSURL *directory = [documents URLByAppendingPathComponent:@"DYeOriginalExports" isDirectory:YES];
     [NSFileManager.defaultManager createDirectoryAtURL:directory withIntermediateDirectories:YES attributes:nil error:nil];
-    NSString *name = [NSString stringWithFormat:@"DYe-original-%@.%@", NSUUID.UUID.UUIDString, file.pathExtension.length ? file.pathExtension : @"mp4"];
+    NSString *name = [NSString stringWithFormat:@"DYveil-original-%@.%@", NSUUID.UUID.UUIDString, file.pathExtension.length ? file.pathExtension : @"mp4"];
     NSURL *preserved = [directory URLByAppendingPathComponent:name];
     if (![NSFileManager.defaultManager copyItemAtURL:file toURL:preserved error:nil]) {
         done(@"相册不兼容，且原文件保留失败；未进行有损压缩", nil); return;
