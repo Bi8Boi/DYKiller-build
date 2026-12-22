@@ -115,6 +115,12 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
     DKSettingsPage *interface = DKPage(@"界面精简", @"ic_eyeslash_outlined_20", @[
         DKSection(@"智能纯净", @[ DKRow(DKSmartCleanSettingsKey, @"ic_eyeslash_outlined_20") ]),
         DKSection(@"侧栏精简", @[ DKDrawerPage(NO), DKDrawerPage(YES) ]),
+        DKSectionWithFooter(@"分享防误建群", @"多选个人私信分享时隐藏「建群并发送」，保留原生「分别发送」并铺满整行。", @[
+            DKRow(DKKeyShareHideCreateGroup, @"ic_share_outlined"),
+        ]),
+        DKSection(@"缓存管理", @[
+            DKRow(DKKeyCacheCleaner, @"ic_trash_outlined_20"),
+        ]),
         DKSection(@"首页顶栏", @[
             DKRow(DKKeyTopBarSideBarMode, @"ic_hamburgernut_outlined_20"),
             DKRow(DKKeyBlockSideBarSwipe, @"ic_switch_outlined"),

@@ -96,6 +96,15 @@ static NSString *const DKKeyCommentGlassCustom   = @"DYKillerCommentGlassCustom"
 #pragma mark - 功能组：分享
 
 // 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
+// 缓存管理：手动清理与启动/后台返回/容量/时间自动清理。
+static NSString *const DKKeyCacheCleaner = @"DYKillerCacheCleaner";
+static NSString *const DKKeyCacheEnabled = @"DYKillerCacheEnabled";
+static NSString *const DKKeyCacheOnLaunch = @"DYKillerCacheOnLaunch";
+static NSString *const DKKeyCacheOnReturn = @"DYKillerCacheOnReturn";
+static NSString *const DKKeyCacheMaxMB = @"DYKillerCacheMaxMB";
+static NSString *const DKKeyCacheMaxAgeHours = @"DYKillerCacheMaxAgeHours";
+// 分享防误建群：多选个人私信时隐藏「建群并发送」，保留「分别发送」。
+static NSString *const DKKeyShareHideCreateGroup  = @"DYKillerShareHideCreateGroup";
 static NSString *const DKKeySharePanelGlass      = @"DYKillerSharePanelGlass";
 static NSString *const DKKeySharePanelGlassClear = @"DYKillerSharePanelGlassClear";
 // 分享面板精简：入口、累计功能目录、前缀 + shareType 的独立移除开关。
