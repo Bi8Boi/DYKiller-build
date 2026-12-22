@@ -7,8 +7,14 @@
 #import "DKSettings.h"
 
 /// 以系统 UIColorPickerViewController 选色，关闭时回调；allowsAlpha 为 NO 时不提供不透明度。
+#ifdef __cplusplus
+extern "C" {
+#endif
 void DKSettingsPresentSystemColorPicker(UIViewController *presenter, NSString *title, NSString *storedHex,
                                         BOOL allowsAlpha, void (^completion)(NSString *hex));
+#ifdef __cplusplus
+}
+#endif
 
 @interface DKColorTextController : UIViewController
 - (instancetype)initWithTitle:(NSString *)title value:(NSString *)value sample:(DKColorSample *)sample
