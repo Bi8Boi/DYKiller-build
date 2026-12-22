@@ -23,13 +23,26 @@ static NSHashTable<AWELeftSideBarViewController *> *gDrawers;
 static NSHashTable<AWELeftSideBarFunctionContainerView *> *gFunctionLists;
 static char kDrawerHidden, kDrawerItems, kDrawerReloadPending, kDrawerSettingsOnly;
 static char kDrawerSections, kDrawerSettingsAlignment, kDrawerProfile;
-static char kDrawerCellRemoved, kDrawerCellOrigClips, kDrawerReusableHidden, kDrawerSettling;
+static char kDrawerCellRemoved, kDrawerCellOrigClips, kDrawerReusableHidden, kDrawerSettling, kDrawerKnownPaths;
 
 static void DKDrawerResetList(UICollectionView *list) {
-    if (!list || (!objc_getAssociatedObject(list, &kDrawerItems) && !objc_getAssociatedObject(list, &kDrawerSections))) return;
+    if (!list) return;
+    BOOL hadState = objc_getAssociatedObject(list, &kDrawerItems) || objc_getAssociatedObject(list, &kDrawerSections)
+        || objc_getAssociatedObject(list, &kDrawerKnownPaths);
+    if (!hadState) return;
     objc_setAssociatedObject(list, &kDrawerSections, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     objc_setAssociatedObject(list, &kDrawerItems, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    objc_setAssociatedObject(list, &kDrawerKnownPaths, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     [list.collectionViewLayout invalidateLayout];
+}
+
+static BOOL DKDrawerKnownPath(UICollectionView *list, NSIndexPath *path) {
+    if (!list || !path) return NO;
+    NSDictionary<NSString *, NSIndexPath *> *known = objc_getAssociatedObject(list, &kDrawerKnownPaths);
+    for (NSIndexPath *knownPath in known.allValues) {
+        if ([knownPath isEqual:path]) return YES;
+    }
+    return NO;
 }
 
 // 两个方向复用同一控制器。使用抽屉本身的布局位置，避免开合动画的 transform 改变判断。
@@ -213,6 +226,18 @@ static void DKDrawerBind(AWELeftSideBarViewController *vc, UICollectionView *lis
         DKAdjustTransform(cell, CGAffineTransformIdentity);
     }
 
+    NSMutableDictionary<NSString *, NSIndexPath *> *known = objc_getAssociatedObject(list, &kDrawerKnownPaths);
+    if (!known) {
+        known = [NSMutableDictionary dictionary];
+        objc_setAssociatedObject(list, &kDrawerKnownPaths, known, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+    if (remove && title.length) {
+        known[title] = path;
+    } else if (!remove) {
+        for (NSString *key in known.allKeys) {
+            if ([known[key] isEqual:path]) [known removeObjectForKey:key];
+        }
+    }
     NSMutableSet *items = objc_getAssociatedObject(list, &kDrawerItems);
     if (remove == [items containsObject:path]) return;
     if (!items) {
@@ -256,14 +281,6 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
     }
     DKDrawerSettleNow(list);
 }
-- (void)updateLeftSideBarModel:(id)model {
-    DKDrawerResetList(self.collectionView);
-    %orig;
-}
-- (void)updateLeftSideBarModelForDynamicModule:(id)model withAnimation:(BOOL)animated {
-    DKDrawerResetList(self.collectionView);
-    %orig;
-}
 - (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
     UICollectionViewCell *cell = %orig;
     DKDrawerBind(self, list, cell, path);
@@ -276,6 +293,7 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
 }
 - (CGSize)collectionView:(UICollectionView *)list layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)path {
     if ([objc_getAssociatedObject(list, &kDrawerItems) containsObject:path]
+        || DKDrawerKnownPath(list, path)
         || [objc_getAssociatedObject(list, &kDrawerSections) containsIndex:path.section]) return CGSizeZero;
     return %orig;
 }
@@ -310,10 +328,6 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
 %end
 
 %hook AWELeftSideBarFunctionContainerView
-- (void)updateModules:(id)modules {
-    DKDrawerResetList(self.collectionView);
-    %orig;
-}
 - (void)layoutSubviews {
     %orig;
     [gFunctionLists addObject:self];
@@ -343,6 +357,7 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
 }
 - (CGSize)collectionView:(UICollectionView *)list layout:(UICollectionViewLayout *)layout sizeForItemAtIndexPath:(NSIndexPath *)path {
     if ([objc_getAssociatedObject(list, &kDrawerItems) containsObject:path]
+        || DKDrawerKnownPath(list, path)
         || [objc_getAssociatedObject(list, &kDrawerSections) containsIndex:path.section]) return CGSizeZero;
     return %orig;
 }
