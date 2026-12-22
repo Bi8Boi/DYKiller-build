@@ -120,6 +120,9 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"缓存管理", @[
             DKRow(DKKeyCacheCleaner, @"ic_trash_outlined_20"),
         ]),
+        DKSection(@"直播信息", @[
+            DKRow(DKKeyLiveInfoPage, @"ic_tv_outlined_20"),
+        ]),
         DKSection(@"首页顶栏", @[
             DKRow(DKKeyTopBarSideBarMode, @"ic_hamburgernut_outlined_20"),
             DKRow(DKKeyBlockSideBarSwipe, @"ic_switch_outlined"),
@@ -183,21 +186,6 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                 DKSectionWithFooter(@"直播预览", @"刷到直播间预览画面时，控制「点击进入直播间」引导按钮及旁侧旋转按钮的显示或隐藏。", @[
                     DKRow(DKKeyLiveHideEnterRoomButton, @"ic_tv_outlined_20"),
                     DKRow(DKKeyLiveHideRotateButton, @"ic_fullscreen_outlined_16"),
-                ]),
-                DKNotedPage(@"直播信息", @"ic_tv_outlined_20", DKKeyLiveInfoPage,
-                            @"进入直播间后显示在线人数与开播时长胶囊，可拖动、长按固定；横竖屏分别记住位置。仅对直播间内生效。", @[
-                    DKSection(@"直播信息胶囊", @[
-                        DKRow(DKKeyLiveInfoViewers, @"ic_user_outlined_20"),
-                        DKRow(DKKeyLiveInfoDuration, @"ic_clock_outlined_20"),
-                        DKRow(DKKeyLiveInfoCountFormat, @"ic_text_outlined_20"),
-                        DKRow(DKKeyLiveInfoOpacity, @"ic_eyeslash_outlined_20"),
-                        DKRow(DKKeyLiveInfoFontSize, @"ic_text_outlined_20"),
-                        DKRow(DKKeyLiveInfoTextColor, @"ic_pensketch_outlined_20"),
-                        DKRow(DKKeyLiveInfoBackgroundColor, @"ic_magic_outlined_20"),
-                    ]),
-                    DKSection(@"位置", @[
-                        DKRow(DKKeyLiveInfoReset, @"ic_arrowcircleleft_outlined_16"),
-                    ]),
                 ]),
             ]),
             DKPage(@"评论区精简", @"ic_comment_outlined_20", @[

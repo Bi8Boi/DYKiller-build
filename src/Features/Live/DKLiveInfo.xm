@@ -2,17 +2,14 @@
 //  DKLiveInfo.xm
 //  DYKiller / Dye
 //
-//  功能：直播间信息胶囊 —— 在直播间内显示当前在线人数与开播时长，可拖动、长按固定。
-//  参考 DY778（MIT）的 DY778LiveInfo / DY778LiveClock 与 dyyytest 的直播时长胶囊实现。
+//  功能：直播信息公共能力 —— 房间字段读取、液态玻璃胶囊、直播间浮层。
+//  参考 DY778（MIT）的 DY778LiveInfo / DY778LiveClock 与 dyyytest 的直播信息胶囊实现。
 //
 
+#import "DKLiveInfo.h"
 #import "DKKeys.h"
-#import "DKSettings.h"
 #import "DKUtils.h"
-#import "DKColorScheme.h"
-#import "DKColorHex.h"
 #import "DKPrompt.h"
-#import <UIKit/UIKit.h>
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -28,24 +25,27 @@ static NSString *const kDKLiveInfoPinnedPrefix = @"DYKillerLiveInfoPinned.";
 
 #pragma mark - 偏好读取
 
-static NSInteger DKLiveInfoInteger(NSString *key, NSInteger fallback) {
+BOOL DKLiveInfoViewersEnabled(void) { return DKPrefBool(DKKeyLiveInfoViewers); }
+BOOL DKLiveInfoCardDurationEnabled(void) { return DKPrefBool(DKKeyLiveInfoCardDuration); }
+BOOL DKLiveInfoDurationEnabled(void) { return DKPrefBool(DKKeyLiveInfoDuration); }
+BOOL DKLiveInfoAnyCardEnabled(void) { return DKLiveInfoViewersEnabled() || DKLiveInfoCardDurationEnabled(); }
+BOOL DKLiveInfoAnyInRoomEnabled(void) { return DKLiveInfoDurationEnabled(); }
+
+NSInteger DKLiveInfoInteger(NSString *key, NSInteger fallback) {
     id raw = [[NSUserDefaults standardUserDefaults] objectForKey:key];
     return raw ? DKPrefInteger(key) : fallback;
 }
 
-static BOOL DKLiveInfoAnyEnabled(void) {
-    return DKPrefBool(DKKeyLiveInfoViewers) || DKPrefBool(DKKeyLiveInfoDuration);
+NSInteger DKLiveInfoCountFormat(void) { return DKLiveInfoInteger(DKKeyLiveInfoCountFormat, 1) == 0 ? 0 : 1; }
+NSInteger DKLiveInfoGlassStyle(void) { return DKLiveInfoInteger(DKKeyLiveInfoGlassStyle, 0) == 1 ? 1 : 0; }
+NSInteger DKLiveInfoRefreshInterval(void) {
+    NSInteger value = DKLiveInfoInteger(DKKeyLiveInfoRefresh, 3);
+    return MAX(2, MIN(10, value));
 }
 
-static UIColor *DKLiveInfoColor(NSString *key, NSString *fallback) {
-    NSString *raw = [[NSUserDefaults standardUserDefaults] stringForKey:key];
-    NSString *hex = DKColorHexNormalizeAlpha(raw) ?: fallback;
-    return DKColorSchemeRGB(hex);
-}
+#pragma mark - 房间字段读取
 
-#pragma mark - 房间对象读取
-
-static id DKLiveInfoValue(id object, NSString *key) {
+id DKLiveInfoValue(id object, NSString *key) {
     if (!object || !key.length) return nil;
     if ([object isKindOfClass:NSDictionary.class]) return [(NSDictionary *)object objectForKey:key];
     if ([object isKindOfClass:NSArray.class] || [object isKindOfClass:NSString.class] ||
@@ -84,7 +84,7 @@ static NSString *DKLiveInfoIdentifierString(id value) {
     return text;
 }
 
-static NSString *DKLiveInfoRoomIdentifier(id room) {
+NSString *DKLiveInfoRoomIdentifier(id room) {
     for (NSString *key in @[@"roomID", @"roomId", @"room_id", @"liveRoomID", @"idStr", @"id_str", @"id"]) {
         NSString *identifier = DKLiveInfoIdentifierString(DKLiveInfoValue(room, key));
         if (identifier.length) return identifier;
@@ -92,7 +92,7 @@ static NSString *DKLiveInfoRoomIdentifier(id room) {
     return nil;
 }
 
-static id DKLiveInfoRoomFrom(id object, NSUInteger depth) {
+id DKLiveInfoRoomFrom(id object, NSUInteger depth) {
     if (!object || depth > 5) return nil;
     if ([object isKindOfClass:NSString.class] || [object isKindOfClass:NSData.class]) {
         id parsed = DKLiveInfoParsed(object);
@@ -108,7 +108,9 @@ static id DKLiveInfoRoomFrom(id object, NSUInteger depth) {
     if (DKLiveInfoRoomIdentifier(object).length) return object;
     for (NSString *key in @[@"roomModel", @"room", @"currentRoom", @"rawRoom", @"rawHTSLiveRoomModel",
                             @"roomInfo", @"roomInfoModel", @"roomData", @"rawRoomData", @"liveRoom",
-                            @"liveRoomModel", @"roomService", @"roomConfig", @"previewRoomService", @"pageContext"]) {
+                            @"liveRoomModel", @"roomService", @"roomConfig", @"previewRoomService",
+                            @"pageContext", @"model", @"viewModel", @"prestreamModel", @"cellRoom",
+                            @"roomInfoModel", @"roomConfigModel", @"previewModel"]) {
         id child = DKLiveInfoValue(object, key);
         if (!child || child == object) continue;
         id found = DKLiveInfoRoomFrom(child, depth + 1);
@@ -125,7 +127,7 @@ static double DKLiveInfoTimestamp(double value) {
     return value >= 1e9 && value < 1e11 ? value : 0;
 }
 
-static double DKLiveInfoRoomStart(id room, NSString *roomID, NSUInteger depth) {
+double DKLiveInfoRoomStart(id room, NSString *roomID, NSUInteger depth) {
     if (!room || depth > 5) return 0;
     if ([room isKindOfClass:NSString.class] || [room isKindOfClass:NSData.class]) {
         id parsed = DKLiveInfoParsed(room);
@@ -147,7 +149,8 @@ static double DKLiveInfoRoomStart(id room, NSString *roomID, NSUInteger depth) {
         }
     }
     for (NSString *key in @[@"rawRoom", @"room", @"roomModel", @"rawHTSLiveRoomModel", @"rawDataRoomModel",
-                            @"data", @"room_info", @"roomInfo", @"liveRoom", @"rooms", @"roomData", @"stats"]) {
+                            @"data", @"room_info", @"roomInfo", @"liveRoom", @"rooms", @"roomData", @"stats",
+                            @"roomInfoModel", @"rawData"]) {
         id nested = DKLiveInfoValue(room, key);
         if (!nested || nested == room) continue;
         double time = DKLiveInfoRoomStart(nested, roomID, depth + 1);
@@ -177,7 +180,7 @@ static long long DKLiveInfoParseCount(id value) {
     return result > 0 ? result : -1;
 }
 
-static long long DKLiveInfoViewerCount(id room, NSUInteger depth) {
+long long DKLiveInfoViewerCount(id room, NSUInteger depth) {
     if (!room || depth > 4) return -1;
     if ([room isKindOfClass:NSString.class] || [room isKindOfClass:NSData.class]) {
         id parsed = DKLiveInfoParsed(room);
@@ -198,7 +201,8 @@ static long long DKLiveInfoViewerCount(id room, NSUInteger depth) {
         }
     }
     for (NSString *key in @[@"stats", @"roomStats", @"roomInfo", @"roomData", @"rawData", @"data", @"room",
-                            @"roomModel", @"rawRoom", @"rawHTSLiveRoomModel", @"room_info", @"info"]) {
+                            @"roomModel", @"rawRoom", @"rawHTSLiveRoomModel", @"room_info", @"info",
+                            @"roomInfoModel"]) {
         id nested = DKLiveInfoValue(room, key);
         if (!nested || nested == room) continue;
         long long count = DKLiveInfoViewerCount(nested, depth + 1);
@@ -207,9 +211,15 @@ static long long DKLiveInfoViewerCount(id room, NSUInteger depth) {
     return -1;
 }
 
-static NSString *DKLiveInfoCountLabel(long long count, BOOL compact) {
-    if (count < 0) return nil;
-    if (!compact || count < 10000) return [NSString stringWithFormat:@"%lld", count];
+NSString *DKLiveInfoCountLabel(long long count) {
+    if (count <= 0) return nil;
+    BOOL compact = DKLiveInfoCountFormat() == 0;
+    if (!compact || count < 10000) {
+        NSNumberFormatter *formatter = [[NSNumberFormatter alloc] init];
+        formatter.numberStyle = NSNumberFormatterDecimalStyle;
+        formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
+        return [formatter stringFromNumber:@(count)] ?: [NSString stringWithFormat:@"%lld", count];
+    }
     double value = (double)count / 10000.0;
     const char *units[] = {"万", "亿"};
     unsigned unit = 0;
@@ -219,7 +229,7 @@ static NSString *DKLiveInfoCountLabel(long long count, BOOL compact) {
                                  : [NSString stringWithFormat:@"%.1f%s", value, units[unit]];
 }
 
-static NSString *DKLiveInfoElapsedLabel(double start) {
+NSString *DKLiveInfoElapsedLabel(double start) {
     if (!(start > 0)) return nil;
     double now = NSDate.date.timeIntervalSince1970;
     double elapsed = now - start;
@@ -228,147 +238,7 @@ static NSString *DKLiveInfoElapsedLabel(double start) {
     return [NSString stringWithFormat:@"%02llu:%02llu:%02llu", seconds / 3600, (seconds / 60) % 60, seconds % 60];
 }
 
-#pragma mark - 胶囊视图
-
-@interface DKLiveInfoCapsuleView : UIView
-@property(nonatomic, strong) UIImageView *viewerIcon;
-@property(nonatomic, strong) UIImageView *durationIcon;
-@property(nonatomic, strong) UILabel *viewerLabel;
-@property(nonatomic, strong) UILabel *durationLabel;
-@property(nonatomic, copy) NSString *viewerText;
-@property(nonatomic, copy) NSString *elapsedText;
-@property(nonatomic) BOOL showViewer;
-@property(nonatomic) BOOL showDuration;
-@property(nonatomic) CGFloat fontSize;
-@property(nonatomic, strong) UIColor *textColor;
-@property(nonatomic, strong) UIColor *backgroundTint;
-@property(nonatomic) CGFloat backgroundOpacity;
-- (void)applyStyle;
-- (void)updateTexts;
-@end
-
-@implementation DKLiveInfoCapsuleView
-
-- (instancetype)initWithFrame:(CGRect)frame {
-    if ((self = [super initWithFrame:frame])) {
-        self.userInteractionEnabled = YES;
-        self.clipsToBounds = YES;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
-        _viewerIcon = [[UIImageView alloc] initWithFrame:CGRectZero];
-        _viewerIcon.contentMode = UIViewContentModeScaleAspectFit;
-        _durationIcon = [[UIImageView alloc] initWithFrame:CGRectZero];
-        _durationIcon.contentMode = UIViewContentModeScaleAspectFit;
-        _viewerLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-        _viewerLabel.textAlignment = NSTextAlignmentLeft;
-        _viewerLabel.numberOfLines = 1;
-        _viewerLabel.adjustsFontSizeToFitWidth = YES;
-        _viewerLabel.minimumScaleFactor = 0.75;
-        _durationLabel = [[UILabel alloc] initWithFrame:CGRectZero];
-        _durationLabel.textAlignment = NSTextAlignmentLeft;
-        _durationLabel.numberOfLines = 1;
-        _durationLabel.adjustsFontSizeToFitWidth = YES;
-        _durationLabel.minimumScaleFactor = 0.75;
-        [self addSubview:_viewerIcon];
-        [self addSubview:_viewerLabel];
-        [self addSubview:_durationIcon];
-        [self addSubview:_durationLabel];
-        self.isAccessibilityElement = YES;
-        [self applyStyle];
-    }
-    return self;
-}
-
-- (void)applyStyle {
-    self.fontSize = MAX(8, MIN(22, DKLiveInfoInteger(DKKeyLiveInfoFontSize, 12)));
-    self.backgroundOpacity = MAX(0, MIN(100, DKLiveInfoInteger(DKKeyLiveInfoOpacity, 64))) / 100.0;
-    self.textColor = DKLiveInfoColor(DKKeyLiveInfoTextColor, @"#FFFFFF");
-    self.backgroundTint = DKLiveInfoColor(DKKeyLiveInfoBackgroundColor, @"#000000");
-    UIFont *font = [UIFont monospacedDigitSystemFontOfSize:self.fontSize weight:UIFontWeightSemibold];
-    self.viewerLabel.font = font;
-    self.durationLabel.font = font;
-    self.viewerLabel.textColor = self.textColor;
-    self.durationLabel.textColor = self.textColor;
-    UIImageSymbolConfiguration *configuration = [UIImageSymbolConfiguration configurationWithPointSize:MAX(7, self.fontSize - 1)
-                                                                                               weight:UIImageSymbolWeightSemibold];
-    self.viewerIcon.image = [UIImage systemImageNamed:@"person.2.fill" withConfiguration:configuration];
-    self.durationIcon.image = [UIImage systemImageNamed:@"clock" withConfiguration:configuration];
-    self.viewerIcon.tintColor = self.textColor;
-    self.durationIcon.tintColor = self.textColor;
-    self.backgroundColor = [self.backgroundTint colorWithAlphaComponent:self.backgroundOpacity];
-    [self updateTexts];
-    [self invalidateIntrinsicContentSize];
-    [self setNeedsLayout];
-}
-
-- (void)updateTexts {
-    self.showViewer = self.viewerText.length > 0;
-    self.showDuration = self.elapsedText.length > 0;
-    self.viewerLabel.text = self.showViewer ? self.viewerText : nil;
-    self.durationLabel.text = self.showDuration ? self.elapsedText : nil;
-    self.viewerLabel.hidden = !self.showViewer;
-    self.viewerIcon.hidden = !self.showViewer;
-    self.durationLabel.hidden = !self.showDuration;
-    self.durationIcon.hidden = !self.showDuration;
-    NSMutableArray *parts = [NSMutableArray array];
-    if (self.showViewer) [parts addObject:[@"在线人数 " stringByAppendingString:self.viewerText]];
-    if (self.showDuration) [parts addObject:[@"开播时长 " stringByAppendingString:self.elapsedText]];
-    self.accessibilityLabel = [parts componentsJoinedByString:@"，"];
-    [self invalidateIntrinsicContentSize];
-    [self setNeedsLayout];
-}
-
-- (CGFloat)iconSize { return MAX(10, MIN(18, self.fontSize + 1)); }
-
-- (CGSize)sizeThatFits:(CGSize)size {
-    CGFloat height = MAX(26, ceil(self.fontSize + 12));
-    CGFloat width = 9;
-    CGSize maxLabel = CGSizeMake(260, height);
-    if (self.showViewer) {
-        width += [self iconSize] + 4;
-        CGSize labelSize = [self.viewerLabel sizeThatFits:maxLabel];
-        width += MIN(maxLabel.width, ceil(labelSize.width));
-    }
-    if (self.showViewer && self.showDuration) width += 8;
-    if (self.showDuration) {
-        width += [self iconSize] + 4;
-        CGSize labelSize = [self.durationLabel sizeThatFits:maxLabel];
-        width += MIN(maxLabel.width, ceil(labelSize.width));
-    }
-    width += 9;
-    return CGSizeMake(MAX(36, ceil(width)), height);
-}
-
-- (void)layoutSubviews {
-    [super layoutSubviews];
-    CGFloat height = self.bounds.size.height;
-    CGFloat icon = [self iconSize];
-    CGFloat x = 9;
-    CGFloat iconY = round((height - icon) * 0.5);
-    if (self.showViewer) {
-        self.viewerIcon.frame = CGRectMake(x, iconY, icon, icon);
-        x += icon + 4;
-        CGFloat available = MAX(0, self.bounds.size.width - x - 9 - (self.showDuration ? (8 + icon + 4) : 0));
-        CGSize labelSize = [self.viewerLabel sizeThatFits:CGSizeMake(260, height)];
-        CGFloat labelWidth = MIN(ceil(labelSize.width), MAX(0, available));
-        self.viewerLabel.frame = CGRectMake(x, 0, labelWidth, height);
-        x += labelWidth;
-    }
-    if (self.showViewer && self.showDuration) x += 8;
-    if (self.showDuration) {
-        self.durationIcon.frame = CGRectMake(x, iconY, icon, icon);
-        x += icon + 4;
-        CGFloat available = MAX(0, self.bounds.size.width - x - 9);
-        CGSize labelSize = [self.durationLabel sizeThatFits:CGSizeMake(260, height)];
-        CGFloat labelWidth = MIN(ceil(labelSize.width), available);
-        self.durationLabel.frame = CGRectMake(x, 0, labelWidth, height);
-    }
-    self.layer.cornerRadius = height * 0.5;
-}
-
-@end
-#pragma mark - 直播间状态与浮层
-
-static BOOL DKLiveInfoRoomAPIAvailable(Class cls) {
+BOOL DKLiveInfoRoomAPIAvailable(Class cls) {
     if (!cls) return NO;
     Method initialize = class_getInstanceMethod(cls, NSSelectorFromString(@"initWithRoomID:"));
     Method fetch = class_getInstanceMethod(cls, NSSelectorFromString(@"fetchRoomInfoWithRoomID:completion:"));
@@ -381,6 +251,180 @@ static BOOL DKLiveInfoRoomAPIAvailable(Class cls) {
     if (strcmp([fetchSig getArgumentTypeAtIndex:2], "@") != 0) return NO;
     return [fetchSig getArgumentTypeAtIndex:3][0] == '@';
 }
+
+#pragma mark - 液态玻璃胶囊
+
+@interface DKLiveGlassPillView ()
+@property (nonatomic, strong) UIColor *dotColor;
+@end
+
+@implementation DKLiveGlassPillView
+
+- (instancetype)initWithDotColor:(UIColor *)dotColor {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        self.backgroundColor = UIColor.clearColor;
+        self.clipsToBounds = YES;
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+        self.layer.borderWidth = 0.8;
+        self.userInteractionEnabled = NO;
+        _dotColor = dotColor;
+        _effectView = [[UIVisualEffectView alloc] initWithFrame:CGRectZero];
+        _effectView.userInteractionEnabled = NO;
+        [self addSubview:_effectView];
+        _tintView = [[UIView alloc] initWithFrame:CGRectZero];
+        _tintView.userInteractionEnabled = NO;
+        [self addSubview:_tintView];
+        _dotView = [[UIView alloc] initWithFrame:CGRectZero];
+        _dotView.backgroundColor = dotColor;
+        _dotView.layer.cornerRadius = 4.0;
+        _dotView.userInteractionEnabled = NO;
+        [self addSubview:_dotView];
+        _label = [[UILabel alloc] initWithFrame:CGRectZero];
+        _label.textColor = UIColor.whiteColor;
+        _label.textAlignment = NSTextAlignmentLeft;
+        _label.numberOfLines = 1;
+        _label.adjustsFontSizeToFitWidth = YES;
+        _label.minimumScaleFactor = 0.75;
+        _label.userInteractionEnabled = NO;
+        [self addSubview:_label];
+        [self applyStyle];
+    }
+    return self;
+}
+
+- (void)applyStyle {
+    CGFloat fontSize = MAX(11, MIN(22, DKLiveInfoInteger(DKKeyLiveInfoFontSize, 15)));
+    CGFloat opacity = MAX(0, MIN(100, DKLiveInfoInteger(DKKeyLiveInfoOpacity, 100))) / 100.0;
+    NSInteger style = DKLiveInfoGlassStyle();
+    self.label.font = [UIFont monospacedDigitSystemFontOfSize:fontSize weight:UIFontWeightSemibold];
+    self.label.textColor = UIColor.whiteColor;
+    self.dotView.backgroundColor = self.dotColor;
+    if (@available(iOS 26.0, *)) {
+        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:style == 0 ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+        effect.interactive = NO;
+        self.effectView.effect = effect;
+        self.tintView.backgroundColor = style == 0
+            ? [UIColor colorWithWhite:1.0 alpha:0.10 * opacity]
+            : [UIColor colorWithWhite:1.0 alpha:0.05 * opacity];
+    } else {
+        UIBlurEffect *effect = [UIBlurEffect effectWithStyle:style == 0
+            ? UIBlurEffectStyleSystemUltraThinMaterialLight : UIBlurEffectStyleSystemMaterialDark];
+        self.effectView.effect = effect;
+        self.tintView.backgroundColor = style == 0
+            ? [UIColor colorWithWhite:1.0 alpha:0.14 * opacity]
+            : [UIColor colorWithWhite:1.0 alpha:0.06 * opacity];
+    }
+    self.effectView.alpha = MAX(0.2, opacity);
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout];
+}
+
+- (void)setText:(NSString *)text {
+    _text = [text copy];
+    self.label.text = text;
+    self.hidden = text.length == 0;
+    self.accessibilityLabel = text;
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout];
+}
+
+- (CGFloat)fontSize { return self.label.font.pointSize > 0 ? self.label.font.pointSize : 15.0; }
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    CGFloat fontSize = [self fontSize];
+    CGFloat height = ceil(fontSize + 18.0);
+    CGSize labelSize = [self.label sizeThatFits:CGSizeMake(320, height)];
+    CGFloat width = 12.0 + 8.0 + 7.0 + ceil(labelSize.width) + 14.0;
+    return CGSizeMake(MAX(72.0, width), height);
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    self.effectView.frame = self.bounds;
+    self.tintView.frame = self.bounds;
+    CGFloat height = self.bounds.size.height;
+    self.dotView.frame = CGRectMake(12.0, round((height - 8.0) * 0.5), 8.0, 8.0);
+    self.label.frame = CGRectMake(27.0, 0, MAX(0, self.bounds.size.width - 27.0 - 14.0), height);
+    self.layer.cornerRadius = height * 0.5;
+}
+
+@end
+
+@implementation DKLiveInfoOverlayView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if ((self = [super initWithFrame:frame])) {
+        self.backgroundColor = UIColor.clearColor;
+        self.userInteractionEnabled = NO;
+        UIColor *red = [UIColor colorWithRed:1.0 green:0.27 blue:0.23 alpha:1.0];
+        UIColor *green = [UIColor colorWithRed:0.20 green:0.84 blue:0.29 alpha:1.0];
+        _durationPill = [[DKLiveGlassPillView alloc] initWithDotColor:red];
+        _viewerPill = [[DKLiveGlassPillView alloc] initWithDotColor:green];
+        [self addSubview:_durationPill];
+        [self addSubview:_viewerPill];
+    }
+    return self;
+}
+
+- (void)applyStyle {
+    [self.durationPill applyStyle];
+    [self.viewerPill applyStyle];
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout];
+}
+
+- (void)setDurationText:(NSString *)text {
+    _durationText = [text copy];
+    self.durationPill.text = text;
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout];
+}
+
+- (void)setViewerText:(NSString *)text {
+    _viewerText = [text copy];
+    self.viewerPill.text = text;
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout];
+}
+
+- (void)updateTexts {
+    self.durationPill.text = self.durationText;
+    self.viewerPill.text = self.viewerText;
+    [self invalidateIntrinsicContentSize];
+    [self setNeedsLayout];
+}
+
+- (CGSize)sizeThatFits:(CGSize)size {
+    BOOL hasDuration = self.durationText.length > 0;
+    BOOL hasViewer = self.viewerText.length > 0;
+    if (!hasDuration && !hasViewer) return CGSizeZero;
+    CGSize durationSize = hasDuration ? [self.durationPill sizeThatFits:size] : CGSizeZero;
+    CGSize viewerSize = hasViewer ? [self.viewerPill sizeThatFits:size] : CGSizeZero;
+    CGFloat width = MAX(durationSize.width, viewerSize.width);
+    CGFloat height = durationSize.height + viewerSize.height + (hasDuration && hasViewer ? 8.0 : 0.0);
+    return CGSizeMake(ceil(width), ceil(height));
+}
+
+- (void)layoutSubviews {
+    [super layoutSubviews];
+    BOOL hasDuration = self.durationText.length > 0;
+    BOOL hasViewer = self.viewerText.length > 0;
+    CGFloat y = 0;
+    if (hasDuration) {
+        CGSize size = [self.durationPill sizeThatFits:self.bounds.size];
+        self.durationPill.frame = CGRectMake(round((self.bounds.size.width - size.width) * 0.5), y, size.width, size.height);
+        y += size.height + (hasViewer ? 8.0 : 0.0);
+    }
+    if (hasViewer) {
+        CGSize size = [self.viewerPill sizeThatFits:self.bounds.size];
+        self.viewerPill.frame = CGRectMake(round((self.bounds.size.width - size.width) * 0.5), y, size.width, size.height);
+    }
+}
+
+@end
+
+#pragma mark - 直播间浮层
 
 static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
     UIWindowScene *scene = owner.viewIfLoaded.window.windowScene;
@@ -396,13 +440,14 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
 
 @interface DKLiveInfoState : NSObject <UIGestureRecognizerDelegate>
 @property(nonatomic, weak) UIViewController *owner;
-@property(nonatomic, strong) DKLiveInfoCapsuleView *capsule;
+@property(nonatomic, strong) DKLiveInfoOverlayView *overlay;
 @property(nonatomic, strong) NSTimer *timer;
 @property(nonatomic, strong) id request;
 @property(nonatomic, copy) NSString *roomID;
 @property(nonatomic) double start;
-@property(nonatomic) long long viewerCount;
 @property(nonatomic) double lastRequest;
+@property(nonatomic) CFTimeInterval lastViewerRead;
+@property(nonatomic) long long viewerCount;
 @property(nonatomic) NSUInteger generation;
 @property(nonatomic) NSUInteger attempts;
 @property(nonatomic) BOOL active;
@@ -420,7 +465,7 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
 
 - (void)dealloc {
     [_timer invalidate];
-    [_capsule removeFromSuperview];
+    [_overlay removeFromSuperview];
 }
 
 - (NSString *)positionPrefix {
@@ -447,26 +492,26 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
     BOOL pinned = self.pinned;
     if (pinned) self.dragging = NO;
     self.pan.enabled = !pinned;
-    self.capsule.accessibilityHint = pinned ? @"位置已固定，长按取消固定" : @"拖动调整位置，长按固定";
+    self.overlay.accessibilityHint = pinned ? @"位置已固定，长按取消固定" : @"拖动调整位置，长按固定";
 }
 
 - (void)savePosition {
-    if (!self.capsule) return;
+    if (!self.overlay) return;
     CGRect available = [self available];
-    CGSize size = self.capsule.bounds.size;
+    CGSize size = self.overlay.bounds.size;
     if (available.size.width <= 0 || available.size.height <= 0) return;
-    CGFloat x = (self.capsule.frame.origin.x - available.origin.x) / MAX(1, available.size.width - size.width);
-    CGFloat y = (self.capsule.frame.origin.y - available.origin.y) / MAX(1, available.size.height - size.height);
+    CGFloat x = (self.overlay.frame.origin.x - available.origin.x) / MAX(1, available.size.width - size.width);
+    CGFloat y = (self.overlay.frame.origin.y - available.origin.y) / MAX(1, available.size.height - size.height);
     NSString *prefix = [kDKLiveInfoPosPrefix stringByAppendingString:self.positionPrefix];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     [defaults setDouble:MAX(0, MIN(1, x)) forKey:[prefix stringByAppendingString:@".x"]];
     [defaults setDouble:MAX(0, MIN(1, y)) forKey:[prefix stringByAppendingString:@".y"]];
 }
 
-- (void)removeCapsule {
+- (void)removeOverlay {
     self.dragging = NO;
-    [self.capsule removeFromSuperview];
-    self.capsule = nil;
+    [self.overlay removeFromSuperview];
+    self.overlay = nil;
     self.pan = nil;
     self.hold = nil;
 }
@@ -476,24 +521,23 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
     [self.timer invalidate];
     self.timer = nil;
     self.request = nil;
-    [self removeCapsule];
+    [self removeOverlay];
 }
 
 - (void)place {
     UIView *root = self.owner.viewIfLoaded;
-    if (!root || !self.capsule || self.dragging) return;
+    if (!root || !self.overlay || self.dragging) return;
     CGRect available = [self available];
-    if (CGRectIsNull(available) || available.size.width < 36 || available.size.height < 24) {
-        self.capsule.hidden = YES;
+    if (CGRectIsNull(available) || available.size.width < 72 || available.size.height < 24) {
+        self.overlay.hidden = YES;
         return;
     }
-    CGSize size = [self.capsule sizeThatFits:CGSizeMake(available.size.width, available.size.height)];
-    size.width = MIN(ceil(size.width), available.size.width);
-    if (size.width < 32 || available.size.height < size.height) {
-        self.capsule.hidden = YES;
+    CGSize size = [self.overlay sizeThatFits:CGSizeMake(available.size.width, available.size.height)];
+    if (size.width < 32 || size.height < 24 || size.width > available.size.width || size.height > available.size.height) {
+        self.overlay.hidden = YES;
         return;
     }
-    self.capsule.hidden = NO;
+    self.overlay.hidden = NO;
     NSString *prefix = [kDKLiveInfoPosPrefix stringByAppendingString:self.positionPrefix];
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSNumber *savedX = [defaults objectForKey:[prefix stringByAppendingString:@".x"]];
@@ -506,26 +550,26 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
     }
     py = MAX(CGRectGetMinY(available), MIN(py, CGRectGetMaxY(available) - size.height));
     CGRect frame = CGRectMake(round(px), round(py), size.width, size.height);
-    if (!CGRectEqualToRect(self.capsule.frame, frame)) self.capsule.frame = frame;
-    if (self.capsule.superview != root) [root addSubview:self.capsule];
-    if (root.subviews.lastObject != self.capsule) [root bringSubviewToFront:self.capsule];
+    if (!CGRectEqualToRect(self.overlay.frame, frame)) self.overlay.frame = frame;
+    if (self.overlay.superview != root) [root addSubview:self.overlay];
+    if (root.subviews.lastObject != self.overlay) [root bringSubviewToFront:self.overlay];
 }
 
 - (void)handlePan:(UIPanGestureRecognizer *)pan {
     UIView *root = self.owner.viewIfLoaded;
-    if (self.pinned || !self.active || !self.capsule || !root.window) { self.dragging = NO; return; }
+    if (self.pinned || !self.active || !self.overlay || !root.window) { self.dragging = NO; return; }
     CGRect available = [self available];
     if (pan.state == UIGestureRecognizerStateBegan) {
         self.dragging = YES;
-        self.dragOrigin = self.capsule.frame.origin;
+        self.dragOrigin = self.overlay.frame.origin;
         self.dragBounds = root.bounds.size;
     }
     if (!CGSizeEqualToSize(self.dragBounds, root.bounds.size)) { self.dragging = NO; [self place]; return; }
     CGPoint translation = [pan translationInView:root];
-    CGSize size = self.capsule.bounds.size;
+    CGSize size = self.overlay.bounds.size;
     CGFloat x = MAX(CGRectGetMinX(available), MIN(self.dragOrigin.x + translation.x, CGRectGetMaxX(available) - size.width));
     CGFloat y = MAX(CGRectGetMinY(available), MIN(self.dragOrigin.y + translation.y, CGRectGetMaxY(available) - size.height));
-    self.capsule.frame = CGRectMake(x, y, size.width, size.height);
+    self.overlay.frame = CGRectMake(x, y, size.width, size.height);
     if (pan.state == UIGestureRecognizerStateEnded) {
         [self savePosition];
         self.dragging = NO;
@@ -537,7 +581,7 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
 }
 
 - (void)handleLongPress:(UILongPressGestureRecognizer *)gesture {
-    if (gesture != self.hold || gesture.state != UIGestureRecognizerStateBegan || !self.capsule || self.dragging) return;
+    if (gesture != self.hold || gesture.state != UIGestureRecognizerStateBegan || !self.overlay || self.dragging) return;
     BOOL pinned = !self.pinned;
     if (pinned) [self savePosition];
     self.pinned = pinned;
@@ -547,39 +591,32 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
     DKLiveInfoToast(self.owner, pinned ? @"位置已固定，长按可取消" : @"已取消固定，可拖动调整");
 }
 
-- (void)ensureCapsuleInRoot:(UIView *)root {
-    if (self.capsule) return;
-    DKLiveInfoCapsuleView *capsule = [[DKLiveInfoCapsuleView alloc] initWithFrame:CGRectZero];
-    [capsule applyStyle];
-    self.capsule = capsule;
+- (void)ensureOverlayInRoot:(UIView *)root {
+    if (self.overlay) return;
+    DKLiveInfoOverlayView *overlay = [[DKLiveInfoOverlayView alloc] initWithFrame:CGRectZero];
+    overlay.userInteractionEnabled = YES;
+    [overlay applyStyle];
+    self.overlay = overlay;
     UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
     pan.maximumNumberOfTouches = 1;
     pan.delegate = self;
     self.pan = pan;
-    [capsule addGestureRecognizer:pan];
+    [overlay addGestureRecognizer:pan];
     UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
     hold.minimumPressDuration = 0.4;
     hold.allowableMovement = 12;
     hold.delegate = self;
     hold.cancelsTouchesInView = YES;
     self.hold = hold;
-    [capsule addGestureRecognizer:hold];
+    [overlay addGestureRecognizer:hold];
     [self updateInteraction];
-    [root addSubview:capsule];
+    [root addSubview:overlay];
 }
 
 - (void)applySettings {
-    if (!self.capsule) return;
-    [self.capsule applyStyle];
+    if (!self.overlay) return;
+    [self.overlay applyStyle];
     [self place];
-}
-
-- (BOOL)needsFetch {
-    BOOL viewers = DKPrefBool(DKKeyLiveInfoViewers);
-    BOOL duration = DKPrefBool(DKKeyLiveInfoDuration);
-    if (viewers && self.viewerCount <= 0) return YES;
-    if (duration && self.start <= 0) return YES;
-    return NO;
 }
 
 - (void)fetchStart {
@@ -628,8 +665,8 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
 }
 
 - (void)refresh {
-    if (!self.active || !DKLiveInfoAnyEnabled()) {
-        if (self.timer || self.capsule || self.request) [self stop];
+    if (!self.active || !DKLiveInfoAnyInRoomEnabled()) {
+        if (self.timer || self.overlay || self.request) [self stop];
         return;
     }
     UIView *root = self.owner.viewIfLoaded;
@@ -647,36 +684,27 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
         self.viewerCount = -1;
         self.attempts = 0;
         self.lastRequest = 0;
+        self.lastViewerRead = 0;
     }
     if (identifier.length) {
         double start = DKLiveInfoRoomStart(room, identifier, 0);
         if (start > 0) self.start = start;
-        long long count = DKLiveInfoViewerCount(room, 0);
-        if (count > 0) self.viewerCount = count;
     }
 
-    [self ensureCapsuleInRoot:root];
-    [self.capsule applyStyle];
-    NSString *viewerText = nil;
-    if (DKPrefBool(DKKeyLiveInfoViewers) && self.viewerCount > 0) {
-        viewerText = DKLiveInfoCountLabel(self.viewerCount, DKPrefInteger(DKKeyLiveInfoCountFormat) == 0);
-    }
-    NSString *elapsedText = nil;
-    if (DKPrefBool(DKKeyLiveInfoDuration) && self.start > 0) {
-        elapsedText = DKLiveInfoElapsedLabel(self.start);
-    }
-    self.capsule.viewerText = viewerText;
-    self.capsule.elapsedText = elapsedText;
-    [self.capsule updateTexts];
-    BOOL hasText = viewerText.length > 0 || elapsedText.length > 0;
-    if (hasText) {
+    [self ensureOverlayInRoot:root];
+    [self.overlay applyStyle];
+    NSString *elapsed = DKLiveInfoElapsedLabel(self.start);
+    self.overlay.durationText = elapsed.length ? [@"已开播 " stringByAppendingString:elapsed] : nil;
+    self.overlay.viewerText = nil;
+    [self.overlay updateTexts];
+    if (self.overlay.durationText.length) {
         [self place];
     } else {
-        self.capsule.hidden = YES;
+        self.overlay.hidden = YES;
         [self place];
-        if (self.capsule) self.capsule.hidden = YES;
+        if (self.overlay) self.overlay.hidden = YES;
     }
-    if (identifier.length && [self needsFetch]) [self fetchStart];
+    if (identifier.length && self.start <= 0) [self fetchStart];
 
     if (!self.timer) {
         __weak typeof(self) weakSelf = self;
@@ -698,8 +726,6 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
 
 @end
 
-#pragma mark - 激活与设置刷新
-
 static DKLiveInfoState *DKLiveInfoStateForOwner(UIViewController *owner, BOOL create) {
     DKLiveInfoState *state = objc_getAssociatedObject(owner, kDKLiveInfoStateKey);
     if (!state && create) {
@@ -714,7 +740,7 @@ static DKLiveInfoState *DKLiveInfoStateForOwner(UIViewController *owner, BOOL cr
 
 static void DKLiveInfoActivate(UIViewController *owner) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DKLiveInfoActivate(owner); }); return; }
-    if (!owner || !DKLiveInfoAnyEnabled()) return;
+    if (!owner || !DKLiveInfoAnyInRoomEnabled()) return;
     DKLiveInfoState *state = DKLiveInfoStateForOwner(owner, YES);
     state.active = YES;
     [state refresh];
@@ -728,12 +754,12 @@ static void DKLiveInfoDeactivate(UIViewController *owner) {
     [state stop];
 }
 
-static void DKLiveInfoRefreshAll(void) {
+void DKLiveInfoRefreshAll(void) {
     if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DKLiveInfoRefreshAll(); }); return; }
     for (UIViewController *owner in gDKLiveInfoOwners.allObjects) {
         DKLiveInfoState *state = DKLiveInfoStateForOwner(owner, NO);
         if (!state) continue;
-        if (!DKLiveInfoAnyEnabled()) {
+        if (!DKLiveInfoAnyInRoomEnabled()) {
             state.active = NO;
             [state stop];
         } else if (state.active || (owner.viewIfLoaded.window && [owner isKindOfClass:NSClassFromString(@"IESLiveAudienceViewController")])) {
@@ -742,9 +768,10 @@ static void DKLiveInfoRefreshAll(void) {
             [state refresh];
         }
     }
+    DKLivePreviewRefreshAll();
 }
 
-static void DKLiveInfoResetPosition(void) {
+void DKLiveInfoResetPositions(void) {
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     for (NSString *orientation in @[@"portrait", @"landscape"]) {
         for (NSString *axis in @[@"x", @"y"]) [defaults removeObjectForKey:[[kDKLiveInfoPosPrefix stringByAppendingString:orientation] stringByAppendingFormat:@".%@", axis]];
@@ -757,7 +784,8 @@ static void DKLiveInfoResetPosition(void) {
         [state place];
     }
 }
-#pragma mark - 动态 Hook
+
+#pragma mark - 直播间动态 Hook
 
 static void DKLiveInfoHookMethod(NSString *name, const char *arguments, NSInteger transition) {
     Class cls = NSClassFromString(@"IESLiveAudienceViewController");
@@ -785,7 +813,7 @@ static void DKLiveInfoHookMethod(NSString *name, const char *arguments, NSIntege
         if (transition == 0 && NSThread.isMainThread) {
             DKLiveInfoState *state = DKLiveInfoStateForOwner(owner, NO);
             if (state && state.active) {
-                if (!state.capsule) [state refresh];
+                if (!state.overlay) [state refresh];
                 else [state place];
             }
         } else if (transition > 0 && NSThread.isMainThread) {
@@ -799,11 +827,8 @@ static void DKLiveInfoHookMethod(NSString *name, const char *arguments, NSIntege
     else if (!strcmp(arguments, "@")) replacement = imp_implementationWithBlock(^(UIViewController *owner, id object) { perform(owner, object, NO, 0); });
     else replacement = imp_implementationWithBlock(^(UIViewController *owner) { perform(owner, nil, NO, 0); });
     IMP previous = method_getImplementation(method);
-    if (class_addMethod(cls, selector, replacement, method_getTypeEncoding(method))) {
-        original = previous;
-    } else {
-        original = method_setImplementation(method, replacement);
-    }
+    if (class_addMethod(cls, selector, replacement, method_getTypeEncoding(method))) original = previous;
+    else original = method_setImplementation(method, replacement);
     [gDKLiveInfoHooks addObject:name];
 }
 
@@ -829,86 +854,15 @@ static void DKLiveInfoInstallKnown(void) {
     gDKLiveInfoInstalling = NO;
 }
 
-static void DKLiveInfoDeferredInstall(NSUInteger remaining) {
-    if (!NSThread.isMainThread) { dispatch_async(dispatch_get_main_queue(), ^{ DKLiveInfoDeferredInstall(remaining); }); return; }
-    if (NSClassFromString(@"IESLiveAudienceViewController")) {
-        DKLiveInfoInstallKnown();
-        return;
-    }
-    if (remaining == 0) return;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        DKLiveInfoDeferredInstall(remaining - 1);
-    });
-}
-
-static void DKLiveInfoSettingsChanged(void) {
+void DKLiveInfoInstallHooks(void) {
     DKLiveInfoInstallKnown();
-    DKLiveInfoRefreshAll();
 }
-
-#pragma mark - 设置
 
 %ctor {
     static dispatch_once_t onceToken;
     dispatch_once(&onceToken, ^{
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-            DKLiveInfoDeferredInstall(6);
+            DKLiveInfoInstallKnown();
         });
-    });
-
-    DKSettingsRegister(DKKeyLiveInfoViewers, ^AWESettingItemModel *{
-        return DKSettingsOnChange(DKMakeSwitch(DKKeyLiveInfoViewers, @"显示在线人数",
-            @"在直播间内显示当前在线人数胶囊；人数来自房间对象可读取的在线字段，读取不到时尝试请求房间信息。"), ^{
-            DKLiveInfoSettingsChanged();
-        });
-    });
-    DKSettingsRegister(DKKeyLiveInfoDuration, ^AWESettingItemModel *{
-        return DKSettingsOnChange(DKMakeSwitch(DKKeyLiveInfoDuration, @"显示开播时长",
-            @"在直播间内显示本场开播时长，每秒刷新；依据房间返回的开播时间计算，不影响直播卡片。"), ^{
-            DKLiveInfoSettingsChanged();
-        });
-    });
-    DKSettingsRegister(DKKeyLiveInfoCountFormat, ^AWESettingItemModel *{
-        return DKSettingsOnChange(DKMakeChoice(DKKeyLiveInfoCountFormat, @"人数格式", @[ @"简洁 · 1.2万", @"完整 · 12345" ]), ^{
-            DKLiveInfoSettingsChanged();
-        });
-    });
-    DKSettingsRegister(DKKeyLiveInfoOpacity, ^AWESettingItemModel *{
-        return DKSettingsOnChange(DKMakeRangeSlider(DKKeyLiveInfoOpacity, @"胶囊不透明度",
-            @"0% 完全透明，100% 完全不透明。", 0, 100, 64, ^(__unused NSInteger value) {
-                DKLiveInfoSettingsChanged();
-            }), ^{
-                DKLiveInfoSettingsChanged();
-            });
-    });
-    DKSettingsRegister(DKKeyLiveInfoFontSize, ^AWESettingItemModel *{
-        return DKSettingsOnChange(DKMakeRangeSlider(DKKeyLiveInfoFontSize, @"文字大小",
-            @"8–22 pt。", 8, 22, 12, ^(__unused NSInteger value) {
-                DKLiveInfoSettingsChanged();
-            }), ^{
-                DKLiveInfoSettingsChanged();
-            });
-    });
-    DKSettingsRegister(DKKeyLiveInfoTextColor, ^AWESettingItemModel *{
-        DKColorSample *sample = [DKColorSample new];
-        sample.text = @"1.2万 · 00:12:34";
-        return DKSettingsOnChange(DKMakeColorPicker(DKKeyLiveInfoTextColor, @"文字颜色", sample), ^{
-            DKLiveInfoSettingsChanged();
-        });
-    });
-    DKSettingsRegister(DKKeyLiveInfoBackgroundColor, ^AWESettingItemModel *{
-        DKColorSample *sample = [DKColorSample new];
-        sample.text = @"1.2万 · 00:12:34";
-        return DKSettingsOnChange(DKMakeColorPicker(DKKeyLiveInfoBackgroundColor, @"胶囊底色", sample), ^{
-            DKLiveInfoSettingsChanged();
-        });
-    });
-    DKSettingsRegister(DKKeyLiveInfoReset, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeAction(DKKeyLiveInfoReset, @"恢复默认位置", @"重置横屏和竖屏的胶囊位置及固定状态",
-            ^(__unused AWESettingItemModel *sender, __unused UIViewController *presenter) {
-                DKLiveInfoResetPosition();
-                DKSettingsReloadCurrentPage();
-            });
-        return DKSettingsWithoutBackup(DKSettingsMarkDestructive(item));
     });
 }
