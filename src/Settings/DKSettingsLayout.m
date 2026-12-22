@@ -629,6 +629,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyProfilePublishOwnProfile, @"ic_user_outlined_20"),
                     DKRow(DKKeyProfilePublishOtherProfile, @"ic_user_outlined_20"),
                     DKRow(DKKeyProfilePublishTime, @"ic_clock_outlined_20"),
+                    DKRow(DKKeyProfilePublishTimeStyle, @"ic_clock_outlined_20"),
                     DKRow(DKKeyProfilePublishLocation, @"ic_location_outlined_20"),
                 ]),
                 DKSection(@"文字颜色", @[

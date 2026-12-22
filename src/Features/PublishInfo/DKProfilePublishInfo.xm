@@ -82,8 +82,8 @@ static NSString *DKProfileTime(AWEAwemeModel *model) {
     dispatch_once(&once, ^{
         formatter = [NSDateFormatter new];
         formatter.locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
-        formatter.dateFormat = @"yyyy-MM-dd HH:mm:ss";
     });
+    formatter.dateFormat = DKPrefInteger(DKKeyProfilePublishTimeStyle) == 1 ? @"yyyy-MM-dd HH:mm:ss" : @"yyyy-MM-dd HH:mm";
     formatter.timeZone = NSTimeZone.localTimeZone;
     return [formatter stringFromDate:[NSDate dateWithTimeIntervalSince1970:seconds]];
 }
@@ -1025,6 +1025,7 @@ void DKProfileEnsureVisibleWorkCoversInView(UIView *profileView) {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{
         DKKeyProfilePublishOwnProfile: @YES,
         DKKeyProfilePublishOtherProfile: @YES,
+        DKKeyProfilePublishTimeStyle: @0,
     }];
     DKInvalidatePreferences();
     DKSettingsRegister(DKKeyProfilePublishOwnProfile, ^AWESettingItemModel *{
@@ -1039,8 +1040,13 @@ void DKProfileEnsureVisibleWorkCoversInView(UIView *profileView) {
     });
     DKSettingsRegister(DKKeyProfilePublishTime, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyProfilePublishTime, @"显示作品发布时间",
-            @"自己主页三列封面在点赞上方显示完整年月日与时分秒；双列卡片替换原生日期。按设备时区显示。"),
+            @"个人主页三列封面在点赞上方显示年月日与时分；双列卡片替换原生日期。按设备时区显示。"),
             ^{ DKProfilePublishInfoRefresh(); });
+    });
+    DKSettingsRegister(DKKeyProfilePublishTimeStyle, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeChoice(DKKeyProfilePublishTimeStyle, @"时间显示样式",
+            @[@"显示到分", @"显示到秒"]);
+        return DKSettingsOnChange(item, ^{ DKProfilePublishInfoRefresh(); });
     });
     DKSettingsRegister(DKKeyProfilePublishLocation, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyProfilePublishLocation, @"显示作品发布地区",

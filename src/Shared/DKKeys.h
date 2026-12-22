@@ -261,6 +261,8 @@ static NSString *const DKKeyDanmakuGradientColors = @"DYKillerDanmakuGradientCol
 static NSString *const DKKeyProfilePublishOwnProfile = @"DYKillerProfileShowPublishOnOwn";
 static NSString *const DKKeyProfilePublishOtherProfile = @"DYKillerProfileShowPublishOnOther";
 static NSString *const DKKeyProfilePublishTime = @"DYKillerProfileShowPublishTime";
+// 主页作品发布时间精度：0 显示到分（默认）/ 1 显示到秒。
+static NSString *const DKKeyProfilePublishTimeStyle = @"DYKillerProfilePublishTimeStyle";
 static NSString *const DKKeyProfilePublishLocation = @"DYKillerProfileShowPublishLocation";
 // 播放页文案下方一行：具体发布时间（作品创建时间，按设备时区）与发布地区（作品城市代码与国家地区码，不含作者自选地点）。
 static NSString *const DKKeyPublishTimeEnabled = @"DYKillerShowPublishTime";
