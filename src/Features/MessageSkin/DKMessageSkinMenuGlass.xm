@@ -13,6 +13,7 @@
 #import <objc/runtime.h>
 
 static const NSInteger kDKMsgMenuGlassTag = 0x51A55;
+static char kDKMsgMenuGlassStateKey;
 static NSString *gDKMsgMenuGlassDiag;
 
 static UIView *DKMsgMenuCardContainer(UIView *sheet) {
@@ -76,17 +77,26 @@ static void DKMsgMenuApplyGlass(id sheetObject) {
     }
     if (!CGRectEqualToRect(glass.frame, container.bounds)) glass.frame = container.bounds;
 
-    // 清透：浅色 Regular 玻璃 + 轻微白色染色（当前外观）；模糊：深色 Regular 磨砂毛玻璃。
+    // 清透：浅色 Regular 液态玻璃 + 轻微白色染色；模糊：深色系统磨砂毛玻璃（UIBlurEffect）。
+    NSString *state = clear ? @"clear" : @"blur";
     UIUserInterfaceStyle style = clear ? UIUserInterfaceStyleLight : UIUserInterfaceStyleDark;
     if (glass.overrideUserInterfaceStyle != style) glass.overrideUserInterfaceStyle = style;
-    if (@available(iOS 26.0, *)) {
-        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
-        effect.interactive = YES;
-        glass.effect = effect;
-        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:(clear ? 0.10 : 0.05)];
-    } else {
-        glass.effect = [UIBlurEffect effectWithStyle:(clear ? UIBlurEffectStyleSystemUltraThinMaterialDark : UIBlurEffectStyleSystemMaterialDark)];
-        glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:(clear ? 0.08 : 0.04)];
+    if (![objc_getAssociatedObject(glass, &kDKMsgMenuGlassStateKey) isEqualToString:state] || !glass.effect) {
+        glass.effect = nil;
+        if (clear) {
+            if (@available(iOS 26.0, *)) {
+                UIGlassEffect *effect = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+                effect.interactive = YES;
+                glass.effect = effect;
+            } else {
+                glass.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterialDark];
+            }
+            glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.10];
+        } else {
+            glass.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemMaterialDark];
+            glass.contentView.backgroundColor = [UIColor colorWithWhite:1.0 alpha:0.04];
+        }
+        objc_setAssociatedObject(glass, &kDKMsgMenuGlassStateKey, state, OBJC_ASSOCIATION_COPY_NONATOMIC);
     }
 
     NSMutableString *layersDesc = [NSMutableString string];
