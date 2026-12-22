@@ -256,6 +256,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyMessageInteractionMode, @"ic_msgheart_outlined_20"),
                 ]),
                 DKSection(@"聊天页", @[
+                    DKRow(DKKeyMessageTimePage, @"ic_clock_outlined_20"),
                     DKRow(DKKeyChatRemoveEmojiSuggestions, @"ic_emoji_outlined_20"),
                     DKRow(DKKeyChatPlayEntryMode, @"ic_squaresplit_outlined_20"),
                     DKRow(DKKeyChatRemovePlusPhotos, @"ic_removeimage_outlined_20"),

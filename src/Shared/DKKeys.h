@@ -512,6 +512,20 @@ static NSString *const DKKeyMessageDailyMode        = @"DYKillerMessageDailyMode
 static NSString *const DKKeyMessageFriendAvatarMode = @"DYKillerMessageFriendAvatarMode";
 static NSString *const DKKeyMessageInteractionMode  = @"DYKillerMessageInteractionMode";
 
+#pragma mark - 功能组：聊天时间标签（移植 DY778 time.*）
+
+static NSString *const DKKeyMessageTimePage          = @"DYKillerMessageTimePage";
+static NSString *const DKKeyMessageTimeEnabled       = @"DYKillerMessageTimeEnabled";
+static NSString *const DKKeyMessageTimeHideOfficial  = @"DYKillerMessageTimeHideOfficial";
+// 0 随收发贴边 / 1 气泡下方 / 2 气泡上方
+static NSString *const DKKeyMessageTimePosition      = @"DYKillerMessageTimePosition";
+static NSString *const DKKeyMessageTimeFormat        = @"DYKillerMessageTimeFormat";
+static NSString *const DKKeyMessageTimeSmartDate     = @"DYKillerMessageTimeSmartDate";
+static NSString *const DKKeyMessageTimeFontSize      = @"DYKillerMessageTimeFontSize";
+static NSString *const DKKeyMessageTimeColor         = @"DYKillerMessageTimeColor";
+static NSString *const DKKeyMessageTimeBackground    = @"DYKillerMessageTimeBackground";
+static NSString *const DKKeyMessageTimeOpacity       = @"DYKillerMessageTimeOpacity";
+
 #pragma mark - 功能组：消息页美化（壁纸 + 液态玻璃分组卡片）
 
 static NSString *const DKKeyMessageSkinEnabled       = @"DYKillerMessageSkinEnabled";
