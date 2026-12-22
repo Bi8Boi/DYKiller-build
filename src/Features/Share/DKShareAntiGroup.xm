@@ -290,6 +290,15 @@ void DKShareAntiGroupRefresh(void) {
     }
 }
 
+static void DKShareAntiGroupDeferredInstall(NSUInteger remaining) {
+    if (!DKPrefBool(DKKeyShareHideCreateGroup)) return;
+    DKShareAntiGroupRefresh();
+    if (remaining) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                       dispatch_get_main_queue(), ^{ DKShareAntiGroupDeferredInstall(remaining - 1); });
+    }
+}
+
 %ctor {
     DKSettingsRegister(DKKeyShareHideCreateGroup, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeSwitch(DKKeyShareHideCreateGroup, @"分享防误建群",
@@ -297,20 +306,7 @@ void DKShareAntiGroupRefresh(void) {
         DKSettingsOnChange(item, ^{ DKShareAntiGroupRefresh(); });
         return item;
     });
-    // 启动期不做任何 Hook 安装或类扫描；仅在用户已开启该功能时延迟初始化。
+    // 启动期不注册任何通知监听或 Hook，只在用户已开启该功能时延迟安装。
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
-                   dispatch_get_main_queue(), ^{
-        if (DKPrefBool(DKKeyShareHideCreateGroup)) DKShareAntiGroupRefresh();
-    });
-    [NSNotificationCenter.defaultCenter addObserverForName:NSBundleDidLoadNotification object:nil
-                                                     queue:NSOperationQueue.mainQueue
-                                                 usingBlock:^(__unused NSNotification *note) {
-        if (DKPrefBool(DKKeyShareHideCreateGroup)) DKShareAntiGroupRefresh();
-    }];
-    [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil
-                                                     queue:NSOperationQueue.mainQueue
-                                                 usingBlock:^(__unused NSNotification *note) {
-        BOOL enabled = DKPrefBool(DKKeyShareHideCreateGroup);
-        if (enabled != gDKAntiGroupEnabled) DKShareAntiGroupRefresh();
-    }];
+                   dispatch_get_main_queue(), ^{ DKShareAntiGroupDeferredInstall(5); });
 }

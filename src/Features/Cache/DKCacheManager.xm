@@ -308,19 +308,29 @@ static void DKCacheInstallHooks(void) {
     gDKCacheHooksInstalled = YES;
     if (!gDKCacheQueue) gDKCacheQueue = dispatch_queue_create("com.dykiller.cache", DISPATCH_QUEUE_SERIAL);
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification
-                                                     object:nil queue:NSOperationQueue.mainQueue
+                                                     object:nil queue:nil
                                                  usingBlock:^(__unused NSNotification *note) {
         gDKCacheBackgrounded = YES;
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification
-                                                     object:nil queue:NSOperationQueue.mainQueue
+                                                     object:nil queue:nil
                                                  usingBlock:^(__unused NSNotification *note) {
+        if (!NSThread.isMainThread) {
+            dispatch_async(dispatch_get_main_queue(), ^{ DKCacheHandleLaunchOrReturn(); DKCacheCleanByRulesAsync(nil); });
+            return;
+        }
         DKCacheHandleLaunchOrReturn();
         DKCacheCleanByRulesAsync(nil);
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification
-                                                     object:nil queue:NSOperationQueue.mainQueue
+                                                     object:nil queue:nil
                                                  usingBlock:^(__unused NSNotification *note) {
+        if (!NSThread.isMainThread) {
+            dispatch_async(dispatch_get_main_queue(), ^{
+                if (DKPrefBool(DKKeyCacheEnabled)) DKCacheCleanByRulesAsync(nil);
+            });
+            return;
+        }
         if (DKPrefBool(DKKeyCacheEnabled)) DKCacheCleanByRulesAsync(nil);
     }];
     gDKCacheTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
