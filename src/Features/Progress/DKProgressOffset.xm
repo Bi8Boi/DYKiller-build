@@ -591,6 +591,45 @@ static void DKProgressOffsetInsReconcileOverlay(UIViewController *page, UIView *
     if (!record || record.managed) return;
     if ([record.table isKindOfClass:%c(AWEAwemeDetailTableView)]) return;
     UIView *story = record.storyIndicator;
+    // 快速滑进/滑出图文页时，图片分段指示器会被宿主重建或暂时隐藏，记录里的 storyIndicator/storyLine
+    // 可能被清空或指向旧实例；这里重新扫描当前可见实例并补测分段线，避免分段条停在原生位置（被隐藏的
+    // 40pt 相关栏顶高）不再回落。
+    if (!story || story.superview != root || story.hidden || story.alpha <= 0.01 || CGRectIsEmpty(story.bounds)) {
+        story = nil;
+        Class storyCls = NSClassFromString(@"AWEStoryProgressContainerView");
+        if (storyCls) {
+            for (UIView *sub in root.subviews) {
+                if (![sub isKindOfClass:storyCls] || sub.hidden || sub.alpha <= 0.01
+                    || CGRectIsEmpty(sub.bounds) || DKPlaybackOverlayIsPureControl(sub)) continue;
+                UICollectionView *col = nil;
+                CGRect l = DKStoryIndicatorLine((AWEStoryProgressContainerView *)sub, nil, &col);
+                if (CGRectIsEmpty(l)) continue;
+                story = sub;
+                record.storyIndicator = (AWEStoryProgressContainerView *)sub;
+                record.storyCollection = col;
+                record.storyLine = l;
+                record.storyLineHeight = CGRectGetHeight(l);
+                record.storyWorkID = DKProgressDockItemID(page);
+                record.storyLayoutTop = CGRectGetMinY(DKAdjustLayoutFrame(sub));
+                objc_setAssociatedObject(sub, &kDKStoryDockOwnerKey, record, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+                break;
+            }
+        }
+    } else {
+        CGFloat layoutTop = CGRectGetMinY(DKAdjustLayoutFrame(story));
+        if (CGRectIsEmpty(record.storyLine) || fabs(layoutTop - record.storyLayoutTop) > 0.25) {
+            UICollectionView *col = nil;
+            CGRect l = DKStoryIndicatorLine((AWEStoryProgressContainerView *)story, nil, &col);
+            if (!CGRectIsEmpty(l)) {
+                record.storyLine = l;
+                record.storyLineHeight = CGRectGetHeight(l);
+                if (col) record.storyCollection = col;
+                record.storyWorkID = DKProgressDockItemID(page);
+                record.storyLayoutTop = layoutTop;
+                objc_setAssociatedObject(story, &kDKStoryDockOwnerKey, record, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
+    }
     // 只在「底部相关搜索栏被 INS 隐藏」时把分段线收回底部：此时原生栏位虽然不可见却仍占 40pt 布局，
     // 会把分段线连同右栏一起顶高并压在文案卡上。用户显式开启相关搜索栏时保持原生避让关系。
     BOOL relatedSuppressed = !DKInstagramShowsRelatedBar();
@@ -605,6 +644,9 @@ static void DKProgressOffsetInsReconcileOverlay(UIViewController *page, UIView *
                 DKAdjustForceDockTranslationWithAppearance(story,
                     CGAffineTransformMakeTranslation(0, -DKAdjustValue(DKKeyStoryIndicatorOffset)), dy);
             }
+            record.storyNativeBottom = nativeBottom;
+            record.storyNativeBottomValid = YES;
+            record.usesStory = YES;
         }
     }
     DKInstagramRightRailAlignToAuthorCard(page);
@@ -2254,7 +2296,10 @@ void DKProgressOffsetRequestPageResync(UIViewController *page) {
     if (!root || !root.window) return;
     DKProgressDockRecord *record = DKProgressDockRegister(interaction);
     if (!record) return;
-    if (!DKProgressDockSpacingActive() && !DKProgressPageIsDetail(root, record)) return;
+    if (!DKProgressDockSpacingActive() && !DKProgressPageIsDetail(root, record)) {
+        DKProgressOffsetInsReconcileOverlay(interaction, root);
+        return;
+    }
     if (record.rightStack && !isfinite(record.nativeRightBottom)) {
         record.dirtyLanes = (DKFeedDockLaneMask)(record.dirtyLanes | DKFeedDockLaneRight);
         record.needsTextMeasurement = YES;
@@ -2265,6 +2310,7 @@ void DKProgressOffsetRequestPageResync(UIViewController *page) {
     }
     if (DKProgressOffsetRootActiveOnScreen(root, record)) {
         DKProgressOffsetSyncSinglePageNow(interaction, NO);
+        if (!record.managed) DKProgressOffsetInsReconcileOverlay(interaction, root);
     } else {
         record.deferredDockSync = YES;
     }
