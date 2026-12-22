@@ -163,7 +163,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
 
     _capsuleLine = [UIView new];
     _capsuleLine.userInteractionEnabled = NO;
-    _capsuleLine.layer.cornerRadius = 1.0;
+    _capsuleLine.layer.cornerRadius = 0.0;
     _capsuleLine.clipsToBounds = YES;
     _capsuleGradient = [CAGradientLayer layer];
     _capsuleGradient.startPoint = CGPointMake(0.0, 0.5);
@@ -402,9 +402,19 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
                 ringColors = @[ DKPromptColor(0x4D9BFF, 1.0), DKPromptColor(0x42D4E8, 1.0) ];
                 break;
         }
+        // 贴底细线：两端渐隐，随胶囊圆角收尾。
         NSMutableArray *lineCG = [NSMutableArray array];
-        for (UIColor *color in lineColors) [lineCG addObject:(id)color.CGColor];
+        [lineCG addObject:(id)[lineColors.firstObject colorWithAlphaComponent:0.0].CGColor];
+        for (UIColor *color in lineColors) [lineCG addObject:(id)[color colorWithAlphaComponent:0.95].CGColor];
+        [lineCG addObject:(id)[lineColors.lastObject colorWithAlphaComponent:0.0].CGColor];
         self.capsuleGradient.colors = lineCG;
+        if (lineColors.count >= 4) {
+            self.capsuleGradient.locations = @[ @0.0, @0.12, @0.37, @0.63, @0.88, @1.0 ];
+        } else if (lineColors.count == 3) {
+            self.capsuleGradient.locations = @[ @0.0, @0.12, @0.50, @0.88, @1.0 ];
+        } else {
+            self.capsuleGradient.locations = @[ @0.0, @0.12, @0.88, @1.0 ];
+        }
         NSMutableArray *ringCG = [NSMutableArray array];
         for (UIColor *color in ringColors) [ringCG addObject:(id)color.CGColor];
         self.ringGradient.colors = ringCG;
@@ -478,7 +488,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
             self.titleLabel.frame = CGRectMake(textX, round((height - 21.0) / 2.0), textWidth, 21.0);
             self.subtitleLabel.frame = CGRectZero;
         }
-        self.capsuleLine.frame = CGRectMake(22.0, height - 2.5, MAX(1.0, width - 44.0), 2.5);
+        self.capsuleLine.frame = CGRectMake(0.0, height - 1.5, width, 1.5);
         self.capsuleGradient.frame = self.capsuleLine.bounds;
         self.ringGradient.frame = self.iconWell.bounds;
         self.ringMask.frame = self.ringGradient.bounds;
