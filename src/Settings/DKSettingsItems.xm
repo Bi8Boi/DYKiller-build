@@ -441,6 +441,28 @@ AWESettingItemModel *DKMakeGlassChoice(NSString *key, NSString *clearKey, NSStri
     return DKSettingsOnChange(item, onChange);
 }
 
+AWESettingItemModel *DKMakeGlassChoiceWithCustom(NSString *key, NSString *clearKey, NSString *customKey,
+                                                 NSString *title, void (^onChange)(void)) {
+    NSArray<NSString *> *options = @[ @"关闭", @"标准液态", @"清透液态", @"自定义透明度" ];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    BOOL on = [defaults boolForKey:key], clear = [defaults boolForKey:clearKey], custom = [defaults boolForKey:customKey];
+    NSInteger current = !on ? 0 : (custom ? 3 : (clear ? 2 : 1));
+    AWESettingItemModel *item = DKMakeChoiceItem(key, title, options, current, ^(NSInteger index) {
+        NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+        [store setBool:index > 0 forKey:key];
+        [store setBool:index == 2 forKey:clearKey];
+        [store setBool:index == 3 forKey:customKey];
+    }, nil);
+    DKSettingsWithValues(item, @[ [DKSettingsValue boolWithKey:key],
+                                  [DKSettingsValue boolWithKey:clearKey],
+                                  [DKSettingsValue boolWithKey:customKey] ],
+        ^NSString *(NSArray *values, __unused BOOL brief) {
+            BOOL on = [values[0] isEqual:@YES], clear = [values[1] isEqual:@YES], custom = [values[2] isEqual:@YES];
+            return options[!on ? 0 : (custom ? 3 : (clear ? 2 : 1))];
+        });
+    return DKSettingsOnChange(item, onChange);
+}
+
 AWESettingItemModel *DKMakeGlassChoiceWithMatte(NSString *key, NSString *clearKey, NSString *matteKey,
                                                 NSString *pinkMistKey, NSString *title, void (^onChange)(void)) {
     NSArray<NSString *> *options = @[ @"关闭", @"模糊玻璃", @"清透玻璃", @"柔性粉雾", @"粉雾玻璃" ];

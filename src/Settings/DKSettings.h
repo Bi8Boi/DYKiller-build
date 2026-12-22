@@ -86,6 +86,8 @@ AWESettingItemModel *DKMakeTextInputWithPrompt(NSString *key, NSString *title, N
 /// 液态玻璃材质单选：关闭 / 模糊玻璃 / 清透玻璃。存成 key（开启）与 clearKey（清透）两个 BOOL，
 /// 前置联动按 key 判定。onChange 在选定并写入后、以及恢复写入后调用，可空。
 AWESettingItemModel *DKMakeGlassChoice(NSString *key, NSString *clearKey, NSString *title, void (^onChange)(void));
+AWESettingItemModel *DKMakeGlassChoiceWithCustom(NSString *key, NSString *clearKey, NSString *customKey,
+                                                 NSString *title, void (^onChange)(void));
 
 /// 扩展材质单选：关闭 / 模糊玻璃 / 清透玻璃 / 柔性粉雾（非液态哑光粉雾）/ 粉雾玻璃（透明液态玻璃 + 视频同款粉雾色系）。
 AWESettingItemModel *DKMakeGlassChoiceWithMatte(NSString *key, NSString *clearKey, NSString *matteKey,

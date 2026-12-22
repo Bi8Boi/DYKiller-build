@@ -227,23 +227,35 @@ BOOL DKCommentGlassIsActiveDarkStyle(void) {
 static void DKSyncCommentDarkInkForActivePanel(void);
 static void DKRestoreAllDarkInk(void);
 
+static BOOL DKCommentGlassUsesCustomMaterial(void) {
+    return DKGlassOSAvailable() && DKPrefBool(DKKeyCommentGlassCustom);
+}
+
 static BOOL DKCommentGlassUsesClearMaterial(void) {
-    return DKGlassOSAvailable() && DKPrefBool(DKKeyCommentGlassClear);
+    return DKGlassOSAvailable() && !DKCommentGlassUsesCustomMaterial() && DKPrefBool(DKKeyCommentGlassClear);
 }
 
 static UIUserInterfaceStyle DKGlassOverrideStyle(BOOL clear, UIUserInterfaceStyle style) {
     return clear ? UIUserInterfaceStyleUnspecified : style;
 }
 
+// 参考 dyyytest 的四档：
+//  · 标准液态：系统 Regular，不额外染色（跟随场景深浅色）；
+//  · 清透液态：系统 Clear，浅色不染色、深色仅轻压黑 18%，尽量透出背后视频；
+//  · 自定义透明度：Regular + 按 0~100% 合成中性染色（0% 只剩模糊，100% 浓郁玻璃）。
 static UIColor *DKCommentGlassTint(BOOL clear, UIUserInterfaceStyle style) {
-    return DKGlassOpacityTint(clear ? DKGlassTintForStyle(style) : nil, clear, style,
-                              DKPrefFraction(DKKeyCommentGlassOpacity, 100));
+    if (DKCommentGlassUsesCustomMaterial()) {
+        return DKGlassOpacityTint(nil, NO, style, DKPrefFraction(DKKeyCommentGlassOpacity, 45));
+    }
+    if (!clear) return nil;
+    return style == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:0.0 alpha:0.18] : nil;
 }
 
 static UIGlassEffect *DKMakeCommentGlassEffect(BOOL clear, UIUserInterfaceStyle style)
     API_AVAILABLE(ios(26.0)) {
+    BOOL custom = DKCommentGlassUsesCustomMaterial();
     UIGlassEffect *effect = [UIGlassEffect effectWithStyle:
-        clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+        (clear && !custom) ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
     effect.tintColor = DKCommentGlassTint(clear, style);
     effect.interactive = YES;
     return effect;
@@ -2202,6 +2214,19 @@ static void DKCommentNotifyInputContainerGeometryChanged(UIView *view) {
 
 #pragma mark - 设置项注册
 
+static void DKCommentGlassSettingsDidChange(void) {
+    void (^refresh)(void) = ^{
+        DKCommentPadBackdropRefresh();
+        UIView *slot = gLastPanelSlot;
+        UIUserInterfaceStyle current = gGlassStyle;
+        if (slot.window.windowScene) current = DKGlassStyleForView(slot);
+        else if (current == UIUserInterfaceStyleUnspecified && slot) current = DKGlassStyleForView(slot);
+        if (@available(iOS 26.0, *)) DKApplyGlassStyle(current, YES);
+    };
+    if ([NSThread isMainThread]) refresh();
+    else dispatch_async(dispatch_get_main_queue(), refresh);
+}
+
 %ctor {
     gGlassCarriers = [NSHashTable weakObjectsHashTable];
     gClearedCovers = [NSHashTable weakObjectsHashTable];
@@ -2210,28 +2235,25 @@ static void DKCommentNotifyInputContainerGeometryChanged(UIView *view) {
     gDarkInkViews = [NSHashTable weakObjectsHashTable];
 
     DKSettingsRegister(DKKeyCommentGlass, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeGlassChoice(DKKeyCommentGlass, DKKeyCommentGlassClear, @"评论区液态玻璃", ^{
-            void (^refresh)(void) = ^{
-                DKCommentPadBackdropRefresh();
-                UIView *slot = gLastPanelSlot;
-                UIUserInterfaceStyle current = gGlassStyle;
-                if (slot.window.windowScene) current = DKGlassStyleForView(slot);
-                else if (current == UIUserInterfaceStyleUnspecified && slot) current = DKGlassStyleForView(slot);
-                if (@available(iOS 26.0, *)) DKApplyGlassStyle(current, YES);
-            };
-            if ([NSThread isMainThread]) refresh();
-            else dispatch_async(dispatch_get_main_queue(), refresh);
-        });
+        AWESettingItemModel *item = DKMakeGlassChoiceWithCustom(DKKeyCommentGlass, DKKeyCommentGlassClear,
+            DKKeyCommentGlassCustom, @"评论区液态玻璃", ^{ DKCommentGlassSettingsDidChange(); });
         return DKSettingsWithInfo(item,
-            @"评论面板与输入框的材质：关闭时保持抖音原生样式；模糊玻璃使用系统 Regular；清透玻璃显示更多背后视频细节。");
+            @"评论面板与输入框的材质：关闭保持抖音原生；标准液态为系统 Regular 磨砂；清透液态为系统 Clear，透出更多视频细节；"
+            @"自定义透明度可单独调节玻璃浓淡，拖动下方滑条会自动切到该模式。");
     });
 
     DKSettingsRegister(DKKeyCommentGlassOpacity, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakePercentSlider(DKKeyCommentGlassOpacity, @"评论区玻璃透明度",
-            @"100% 为现状，调低玻璃变淡、背后内容更透。", 100, ^(__unused NSInteger percent) {
+        AWESettingItemModel *item = DKMakeRangeSlider(DKKeyCommentGlassOpacity, @"评论区自定义透明度",
+            @"0% 全透明 ~ 100% 浓郁玻璃，默认 45%。拖动滑条会自动切换为「自定义透明度」模式。", 0, 100, 45,
+            ^(__unused NSInteger percent) {
+                NSUserDefaults *store = NSUserDefaults.standardUserDefaults;
+                [store setBool:YES forKey:DKKeyCommentGlass];
+                [store setBool:NO forKey:DKKeyCommentGlassClear];
+                [store setBool:YES forKey:DKKeyCommentGlassCustom];
+                DKInvalidatePreferences();
                 if (@available(iOS 26.0, *)) DKApplyGlassStyle(gGlassStyle == UIUserInterfaceStyleUnspecified ? DKPluginInterfaceStyle(nil) : gGlassStyle, YES);
             });
-        return DKSettingsWithInfo(item, @"100% 为现状，调低玻璃变淡、背后内容更透。");
+        return DKSettingsWithInfo(item, @"0% 全透明 ~ 100% 浓郁玻璃，默认 45%；拖动滑条会自动切换为「自定义透明度」模式。");
     });
 
     if (DKGlassOSAvailable()) {

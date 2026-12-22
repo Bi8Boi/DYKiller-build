@@ -87,9 +87,11 @@ static NSString *const DKKeyCommentHideCloseButton = @"DYKillerCommentHideCloseB
 // 移除评论列表中的「评论氛围是否满意」评价卡片。
 static NSString *const DKKeyRemoveCommentSurvey = @"DYKillerRemoveCommentSurvey";
 static NSString *const DKKeyCommentMediaCleanBottomBar = @"DYKillerCommentMediaCleanBottomBar";
-// 材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
+// 评论区液态玻璃四档（DKMakeGlassChoiceWithCustom）：关闭 / 标准液态 / 清透液态 / 自定义透明度。
+// 总开关关即关；清透档 Clear；自定义档 Regular + 透明度滑条（默认 45%）。
 static NSString *const DKKeyCommentGlass         = @"DYKillerCommentGlass";
 static NSString *const DKKeyCommentGlassClear    = @"DYKillerCommentGlassClear";
+static NSString *const DKKeyCommentGlassCustom   = @"DYKillerCommentGlassCustom";
 
 #pragma mark - 功能组：分享
 

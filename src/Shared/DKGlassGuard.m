@@ -12,6 +12,7 @@ static NSSet<NSString *> *DKGlassGatedKeySet(void) {
         set = [NSSet setWithObjects:
                DKKeyCommentGlass,
                DKKeyCommentGlassClear,
+               DKKeyCommentGlassCustom,
                DKKeySharePanelGlass,
                DKKeySharePanelGlassClear,
                DKKeyFeedMenuGlass,
