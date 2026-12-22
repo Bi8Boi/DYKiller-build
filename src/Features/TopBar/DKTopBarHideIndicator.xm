@@ -10,7 +10,40 @@
 #import <UIKit/UIKit.h>
 
 static char kDKTopBarIndicatorOriginalHidden;
+static char kDKTopBarIndicatorSubViewOriginalHidden;
 static NSHashTable<UIView *> *gDKTopBarIndicatorViews;
+static NSHashTable<UIView *> *gDKTopBarIndicatorSubViews;
+
+static void DKTopBarHideIndicatorApplySubviews(id object) {
+    UIView *container = object;
+    if (!container) return;
+    if (!gDKTopBarIndicatorSubViews) gDKTopBarIndicatorSubViews = [NSHashTable weakObjectsHashTable];
+    NSMutableArray<UIView *> *targets = [NSMutableArray arrayWithArray:container.subviews];
+    for (NSString *key in @[@"selectedLineView", @"selectedImageContainerView"]) {
+        @try {
+            id value = [container valueForKey:key];
+            if ([value isKindOfClass:UIView.class] && ![targets containsObject:value]) [targets addObject:value];
+        } @catch (__unused NSException *exception) {}
+    }
+    BOOL hide = DKPrefBool(DKKeyTopBarHideIndicator);
+    for (UIView *subview in targets) {
+        if (!subview) continue;
+        [gDKTopBarIndicatorSubViews addObject:subview];
+        if (hide) {
+            if (!objc_getAssociatedObject(subview, &kDKTopBarIndicatorSubViewOriginalHidden)) {
+                objc_setAssociatedObject(subview, &kDKTopBarIndicatorSubViewOriginalHidden, @(subview.hidden),
+                                         OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            if (!subview.hidden) subview.hidden = YES;
+        } else {
+            NSNumber *original = objc_getAssociatedObject(subview, &kDKTopBarIndicatorSubViewOriginalHidden);
+            if (original) {
+                subview.hidden = original.boolValue;
+                objc_setAssociatedObject(subview, &kDKTopBarIndicatorSubViewOriginalHidden, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
+    }
+}
 
 static void DKTopBarHideIndicatorApply(id object) {
     UIView *view = object;
@@ -24,13 +57,26 @@ static void DKTopBarHideIndicatorApply(id object) {
                                      OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
         if (!view.hidden) view.hidden = YES;
+        DKTopBarHideIndicatorApplySubviews(view);
     } else {
         NSNumber *original = objc_getAssociatedObject(view, &kDKTopBarIndicatorOriginalHidden);
         if (original) {
             view.hidden = original.boolValue;
             objc_setAssociatedObject(view, &kDKTopBarIndicatorOriginalHidden, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         }
+        DKTopBarHideIndicatorApplySubviews(view);
     }
+}
+
+static void DKTopBarHideIndicatorApplyToControl(id control) {
+    if (!control) return;
+    id container = nil;
+    @try {
+        container = [control valueForKey:@"selectedLineContainerView"];
+    } @catch (__unused NSException *exception) {
+        container = nil;
+    }
+    if (container) DKTopBarHideIndicatorApply(container);
 }
 
 static void DKTopBarHideIndicatorRefresh(void) {
@@ -39,6 +85,18 @@ static void DKTopBarHideIndicatorRefresh(void) {
         return;
     }
     for (UIView *view in gDKTopBarIndicatorViews.allObjects) DKTopBarHideIndicatorApply(view);
+    for (UIView *view in gDKTopBarIndicatorSubViews.allObjects) {
+        BOOL hide = DKPrefBool(DKKeyTopBarHideIndicator);
+        if (hide) {
+            if (!view.hidden) view.hidden = YES;
+        } else {
+            NSNumber *original = objc_getAssociatedObject(view, &kDKTopBarIndicatorSubViewOriginalHidden);
+            if (original) {
+                view.hidden = original.boolValue;
+                objc_setAssociatedObject(view, &kDKTopBarIndicatorSubViewOriginalHidden, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+        }
+    }
 }
 
 %group DKTopBarHideIndicatorHooks
@@ -56,6 +114,79 @@ static void DKTopBarHideIndicatorRefresh(void) {
     %orig;
     DKTopBarHideIndicatorApply(self);
 }
+- (void)setHidden:(BOOL)hidden {
+    if (DKPrefBool(DKKeyTopBarHideIndicator)) {
+        if (!gDKTopBarIndicatorViews) gDKTopBarIndicatorViews = [NSHashTable weakObjectsHashTable];
+        [gDKTopBarIndicatorViews addObject:(UIView *)self];
+        if (!objc_getAssociatedObject(self, &kDKTopBarIndicatorOriginalHidden)) {
+            objc_setAssociatedObject(self, &kDKTopBarIndicatorOriginalHidden, @(hidden),
+                                     OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+        %orig(YES);
+        DKTopBarHideIndicatorApplySubviews(self);
+    } else {
+        %orig(hidden);
+    }
+}
+- (void)setSelectedLineView:(id)view {
+    %orig;
+    if (view) DKTopBarHideIndicatorApplySubviews(self);
+}
+- (void)setSelectedImageContainerView:(id)view {
+    %orig;
+    if (view) DKTopBarHideIndicatorApplySubviews(self);
+}
+%end
+
+%end
+
+%group DKTopBarSegmentedControlHooks
+
+%hook AWEFeedMultiTabSegmentedControl
+- (void)layoutSubviews {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)didMoveToWindow {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)updateSelectedContainerViewWithItem:(id)item {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)layoutSelectedLineViewWithIndex:(long long)index {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)forceLayout {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)setSelectedIndex:(long long)index {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)setSelectedIndex:(long long)index animated:(BOOL)animated {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)hpUpdateSelectedIndex:(long long)index animated:(BOOL)animated tapped:(BOOL)tapped isByUser:(BOOL)isByUser {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)updateSelectedLineWhenSlidingDidScroll:(id)scrollView isFigureDragging:(BOOL)dragging {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)reloadTopTabItems:(id)items selectedIndex:(long long)index {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
+- (void)tab:(id)tab changeToSelected:(BOOL)selected animated:(BOOL)animated index:(long long)index {
+    %orig;
+    DKTopBarHideIndicatorApplyToControl(self);
+}
 %end
 
 %end
@@ -69,5 +200,8 @@ static void DKTopBarHideIndicatorRefresh(void) {
     });
     if (NSClassFromString(@"AWEFeedMultiTabSelectedContainerView")) {
         %init(DKTopBarHideIndicatorHooks);
+    }
+    if (NSClassFromString(@"AWEFeedMultiTabSegmentedControl")) {
+        %init(DKTopBarSegmentedControlHooks);
     }
 }
