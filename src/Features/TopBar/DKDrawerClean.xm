@@ -23,7 +23,7 @@ static NSHashTable<AWELeftSideBarViewController *> *gDrawers;
 static NSHashTable<AWELeftSideBarFunctionContainerView *> *gFunctionLists;
 static char kDrawerHidden, kDrawerItems, kDrawerReloadPending, kDrawerSettingsOnly;
 static char kDrawerSections, kDrawerSettingsAlignment, kDrawerProfile;
-static char kDrawerCellRemoved, kDrawerCellOrigClips, kDrawerReusableHidden;
+static char kDrawerCellRemoved, kDrawerCellOrigClips, kDrawerReusableHidden, kDrawerSettling;
 
 static void DKDrawerResetList(UICollectionView *list) {
     if (!list || (!objc_getAssociatedObject(list, &kDrawerItems) && !objc_getAssociatedObject(list, &kDrawerSections))) return;
@@ -60,10 +60,14 @@ static void DKDrawerConfigure(AWELeftSideBarViewController *vc, BOOL refresh) {
             if (![hidden containsObject:title]) { only = NO; break; }
         }
     }
+    NSSet *oldHidden = objc_getAssociatedObject(vc, &kDrawerHidden);
+    BOOL hiddenChanged = !oldHidden || ![oldHidden isEqualToSet:hidden];
+    BOOL profileChanged = previous && previous.boolValue != profile;
     objc_setAssociatedObject(vc, &kDrawerHidden, hidden, OBJC_ASSOCIATION_COPY_NONATOMIC);
     objc_setAssociatedObject(vc, &kDrawerSettingsOnly, @(only), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    DKDrawerResetList(vc.collectionView);
-    if (previous && previous.boolValue != profile) [vc.collectionView reloadData];
+    // 隐藏集合未变化时保留上次算好的 indexPath，避免每次打开侧栏都先按原始高度排版再收缩造成闪动。
+    if (hiddenChanged || profileChanged || !previous) DKDrawerResetList(vc.collectionView);
+    if (profileChanged) [vc.collectionView reloadData];
 }
 
 static AWELeftSideBarViewController *DKDrawerOwner(UIView *view) {
@@ -80,6 +84,8 @@ static BOOL DKDrawerOnlySettings(AWELeftSideBarViewController *vc) {
 // 只在侧栏构建条目时匹配标题。嵌套列表自行处理，不能因为某一行命中就移除整张卡片。
 static NSString *DKDrawerMatch(UIView *view, NSSet *hidden) {
     if ([view isKindOfClass:UICollectionView.class]) return nil;
+    if ([NSStringFromClass(view.class) isEqualToString:@"AWELeftSideBarRecentVisitAppContainerView"]
+        && [hidden containsObject:@"常用小程序"]) return @"常用小程序";
     if ([view isKindOfClass:UIControl.class] && [view.accessibilityLabel isEqualToString:@"设置"]) return @"设置";
     if ([view isKindOfClass:%c(AWELeftSideBarFunctionContainerView)]) {
         return [hidden containsObject:@"常用功能"] ? @"常用功能" : nil;
@@ -100,16 +106,27 @@ static NSString *DKDrawerMatch(UIView *view, NSSet *hidden) {
     return nil;
 }
 
+static void DKDrawerSettleNow(UICollectionView *list) {
+    if (!list || objc_getAssociatedObject(list, &kDrawerSettling)) return;
+    if (!objc_getAssociatedObject(list, &kDrawerReloadPending)) return;
+    objc_setAssociatedObject(list, &kDrawerSettling, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    // 同步重排到最终高度，避免先显示原始布局、下一帧再跳变。
+    for (int i = 0; i < 4; ++i) {
+        if (!objc_getAssociatedObject(list, &kDrawerReloadPending)) break;
+        objc_setAssociatedObject(list, &kDrawerReloadPending, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        [list.collectionViewLayout invalidateLayout];
+        [list layoutIfNeeded];
+    }
+    objc_setAssociatedObject(list, &kDrawerSettling, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+
 static void DKDrawerInvalidate(UICollectionView *list) {
     // 等一批 cell 配置完再让原生布局重算尺寸，保留原始 indexPath 与点击回调。
-    if (objc_getAssociatedObject(list, &kDrawerReloadPending)) return;
+    if (!list || objc_getAssociatedObject(list, &kDrawerReloadPending)) return;
     objc_setAssociatedObject(list, &kDrawerReloadPending, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     __weak UICollectionView *weakList = list;
     dispatch_async(dispatch_get_main_queue(), ^{
-        UICollectionView *current = weakList;
-        if (!current) return;
-        objc_setAssociatedObject(current, &kDrawerReloadPending, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        [current.collectionViewLayout invalidateLayout];
+        DKDrawerSettleNow(weakList);
     });
 }
 
@@ -237,6 +254,7 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
         UICollectionViewCell *cell = (UICollectionViewCell *)sub;
         DKDrawerBind(self, list, cell, [list indexPathForCell:cell]);
     }
+    DKDrawerSettleNow(list);
 }
 - (void)updateLeftSideBarModel:(id)model {
     DKDrawerResetList(self.collectionView);
@@ -311,6 +329,7 @@ static BOOL DKDrawerEmptySection(UICollectionView *list, NSInteger section) {
         UICollectionViewCell *cell = (UICollectionViewCell *)sub;
         DKDrawerBind(vc, list, cell, [list indexPathForCell:cell]);
     }
+    DKDrawerSettleNow(list);
 }
 - (UICollectionViewCell *)collectionView:(UICollectionView *)list cellForItemAtIndexPath:(NSIndexPath *)path {
     UICollectionViewCell *cell = %orig;
