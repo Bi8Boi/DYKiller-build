@@ -12,7 +12,8 @@
 static char kDKTopBarIndicatorOriginalHidden;
 static NSHashTable<UIView *> *gDKTopBarIndicatorViews;
 
-static void DKTopBarHideIndicatorApply(UIView *view) {
+static void DKTopBarHideIndicatorApply(id object) {
+    UIView *view = object;
     if (!view) return;
     if (!gDKTopBarIndicatorViews) gDKTopBarIndicatorViews = [NSHashTable weakObjectsHashTable];
     [gDKTopBarIndicatorViews addObject:view];
