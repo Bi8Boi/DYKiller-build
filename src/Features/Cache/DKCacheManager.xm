@@ -23,11 +23,11 @@ static __weak AWESettingItemModel *gDKCacheStatsItem;
 static BOOL gDKCacheHooksInstalled;
 static BOOL gDKCacheHasStats;
 
-@class DKCachePageViewController;
-@interface DKCachePageViewController (DKStats)
+@protocol DKCachePageStatsDelegate <NSObject>
 - (void)dkCacheReloadStats;
 @end
-static __weak DKCachePageViewController *gDKCachePageVC;
+@class DKCachePageViewController;
+static __weak id<DKCachePageStatsDelegate> gDKCachePageVC;
 
 static NSString *const kDKCacheLastCleanTimeKey = @"DYKillerCacheLastCleanTime";
 static NSString *const kDKCacheLastCleanBytesKey = @"DYKillerCacheLastCleanBytes";
@@ -687,7 +687,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
     return wrap;
 }
 
-@interface DKCachePageViewController : UIViewController
+@interface DKCachePageViewController : UIViewController <DKCachePageStatsDelegate>
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIRefreshControl *refreshControl;
 @property (nonatomic, strong) DKCacheNavButton *refreshButton;
@@ -912,7 +912,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
 
 - (void)dk_startRefreshAnimation {
     self.refreshButton.userInteractionEnabled = NO;
-    if (self.refreshButton.iconView.layer.animationForKey(@"dk.spin")) return;
+    if ([self.refreshButton.iconView.layer animationForKey:@"dk.spin"]) return;
     CABasicAnimation *spin = [CABasicAnimation animationWithKeyPath:@"transform.rotation.z"];
     spin.fromValue = @0.0;
     spin.toValue = @(M_PI * 2.0);
