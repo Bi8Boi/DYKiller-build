@@ -579,6 +579,8 @@ static NSString *const DKKeyProfileEditMode          = @"DYKillerProfileEditMode
 static NSString *const DKKeyProfileGuideBannerMode   = @"DYKillerProfileGuideBannerMode";
 // 功能区（开关）：移除观看历史、全部功能等入口所在的整行，不占位。
 static NSString *const DKKeyHomeDrawerHidePrefix    = @"DYKillerHomeDrawerHide.";
+// 兼容 main 分支旧键：隐藏首页左侧栏「常用小程序」。
+static NSString *const DKKeySideBarHideMiniApps = @"DYKillerSideBarHideMiniApps";
 static NSString *const DKKeyProfileDrawerHidePrefix = @"DYKillerProfileDrawerHide.";
 static NSString *const DKKeyProfileHidePrivateWorks = @"DYKillerProfileHidePrivateWorks";
 static NSString *const DKKeyProfileHideMixManager   = @"DYKillerProfileHideMixManager";

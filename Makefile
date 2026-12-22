@@ -63,7 +63,6 @@ Dye_TEST3_EXCLUSIONS = \
 	-path src/Features/Playback/DKSpeedFloatIcon.h -prune -o \
 	-path src/Features/Playback/DKSpeedFloatIcon.m -prune -o \
 	-path src/Features/Playback/DKSpeedFloatSettings.xm -prune -o \
-	-path src/Features/TopBar/DKHideMiniApps.xm -prune -o \
 	-path src/Settings/Catalog/DKCatalog.h -prune -o \
 	-path src/Settings/Catalog/DKCatalog.m -prune -o \
 	-path src/Settings/Catalog/DKCatalogSettings.h -prune -o \
