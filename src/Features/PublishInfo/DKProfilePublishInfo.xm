@@ -11,7 +11,7 @@
 #import <objc/message.h>
 #import <objc/runtime.h>
 
-static char kDKProfileRows, kDKProfileBottomState, kDKProfileBottomHeight;
+static char kDKProfileRows, kDKProfileBottomState, kDKProfileBottomHeight, kDKProfileModelMine;
 static char kDKProfileCoverFallbackIV, kDKProfileCoverBoundID, kDKProfileCoverLoading, kDKProfileCoverPostTrackPending;
 static NSHashTable<AWEUserWorkCellViewModel *> *gDKProfileModels;
 static NSHashTable<UICollectionView *> *gDKProfileLists;
@@ -19,6 +19,59 @@ static NSHashTable<UICollectionView *> *gDKAllWorkLists;
 
 static BOOL DKProfilePublishWanted(void) {
     return DKPrefBool(DKKeyProfilePublishTime) || DKPrefBool(DKKeyProfilePublishLocation);
+}
+
+static BOOL DKProfilePublishOwnEnabled(void) {
+    return DKPrefBool(DKKeyProfilePublishOwnProfile);
+}
+
+static id DKProfileSafeValue(id obj, NSString *key) {
+    if (!obj || !key.length) return nil;
+    @try { return [obj valueForKey:key]; } @catch (__unused NSException *e) { return nil; }
+}
+
+static BOOL DKProfileObjectIsMine(id obj) {
+    if (!obj) return NO;
+    if ([obj respondsToSelector:@selector(isCurrentUser)]) {
+        if (((BOOL (*)(id, SEL))objc_msgSend)(obj, @selector(isCurrentUser))) return YES;
+    }
+    if ([obj respondsToSelector:@selector(p_isCurrentUser)]) {
+        if (((BOOL (*)(id, SEL))objc_msgSend)(obj, @selector(p_isCurrentUser))) return YES;
+    }
+    id ctx = DKProfileSafeValue(obj, @"profileContext");
+    if (ctx && ctx != obj && [ctx respondsToSelector:@selector(isCurrentUser)]) {
+        if (((BOOL (*)(id, SEL))objc_msgSend)(ctx, @selector(isCurrentUser))) return YES;
+    }
+    id helper = DKProfileSafeValue(obj, @"tabHelper");
+    if (helper && [helper respondsToSelector:@selector(p_isCurrentUser)]) {
+        if (((BOOL (*)(id, SEL))objc_msgSend)(helper, @selector(p_isCurrentUser))) return YES;
+    }
+    return NO;
+}
+
+static BOOL DKProfileModelIsMine(AWEAwemeModel *model, UIView *view, id component) {
+    NSNumber *cached = model ? objc_getAssociatedObject(model, &kDKProfileModelMine) : nil;
+    if ([cached isKindOfClass:NSNumber.class]) return cached.boolValue;
+    if (component) {
+        if (DKProfileObjectIsMine(component)) return YES;
+        id ctx = DKProfileSafeValue(component, @"context");
+        if (ctx && DKProfileObjectIsMine(ctx)) return YES;
+        if (ctx) {
+            id profileCtx = DKProfileSafeValue(ctx, @"profileContext");
+            if (profileCtx && DKProfileObjectIsMine(profileCtx)) return YES;
+        }
+    }
+    UIResponder *responder = view.nextResponder;
+    while (responder) {
+        if (DKProfileObjectIsMine(responder)) return YES;
+        responder = responder.nextResponder;
+    }
+    return NO;
+}
+
+static BOOL DKProfilePublishAllowedForModel(AWEAwemeModel *model, UIView *view, id component) {
+    return DKProfilePublishWanted() && DKProfilePublishOwnEnabled()
+        && DKProfileModelIsMine(model, view, component);
 }
 
 static NSString *DKProfileTime(AWEAwemeModel *model) {
@@ -71,7 +124,7 @@ NSString *DKProfileLatestVisibleWorkLocation(UIView *profileView) {
 }
 
 static UIFont *DKProfileFont(void) {
-    return [UIFont systemFontOfSize:10 weight:UIFontWeightRegular];
+    return [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
 }
 
 static CGFloat DKProfileTextHeight(NSString *text, CGFloat width, UIFont *font) {
@@ -116,7 +169,7 @@ static CGFloat DKProfileBottomExtra(void) {
         _label.lineBreakMode = NSLineBreakByWordWrapping;
         _icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:symbol
             withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:_label.font.pointSize
-                weight:UIImageSymbolWeightRegular]]];
+                weight:UIImageSymbolWeightSemibold]]];
         _icon.contentMode = UIViewContentModeScaleAspectFit;
         [self addSubview:_label];
         [self addSubview:_icon];
@@ -177,7 +230,10 @@ static id DKProfileComponent(NSArray *components, NSString *name) {
 static void DKProfileCoverApply(AWEUserWorkCollectionViewComponentCell *cell) {
     DKProfileCoverRows *rows = objc_getAssociatedObject(cell, &kDKProfileRows);
     AWEUserWorkCellViewModel *vm = cell.viewModel;
-    if (!DKProfilePublishWanted() || vm.cellContext.componentConfig.profileTabType != 0 || ![vm.rootComponent isKindOfClass:NSClassFromString(@"AWEUserWorkCellNormalRootComponent_NEWAPI")]) {
+    AWEAwemeModel *model = vm.cellContext.data;
+    if (!DKProfilePublishAllowedForModel(model, cell, vm.rootComponent)
+        || vm.cellContext.componentConfig.profileTabType != 0
+        || ![vm.rootComponent isKindOfClass:NSClassFromString(@"AWEUserWorkCellNormalRootComponent_NEWAPI")]) {
         [rows removeFromSuperview];
         objc_setAssociatedObject(cell, &kDKProfileRows, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         return;
@@ -207,7 +263,6 @@ static void DKProfileCoverApply(AWEUserWorkCollectionViewComponentCell *cell) {
     CGFloat textWidth = width - inset;
     if (textWidth <= 0) { rows.hidden = YES; return; }
     rows.hidden = NO;
-    AWEAwemeModel *model = vm.cellContext.data;
     NSString *time = DKPrefBool(DKKeyProfilePublishTime) ? DKProfileTime(model) : nil;
     NSString *location = DKProfileLocation(model);
     UIFont *font = DKProfileFont();
@@ -270,7 +325,8 @@ static void DKProfileCoverApply(AWEUserWorkCollectionViewComponentCell *cell) {
 static void DKProfileBottomApply(AWEUserWorkWaterFallBottomView *view) {
     DKProfileBottomState *state = objc_getAssociatedObject(view, &kDKProfileBottomState);
     if (!state) return;
-    BOOL own = state.component.context.componentConfig.profileTabType == 0;
+    BOOL own = state.component.context.componentConfig.profileTabType == 0
+        && DKProfilePublishAllowedForModel(state.component.data, view, state.component);
     NSString *time = own && DKPrefBool(DKKeyProfilePublishTime) ? DKProfileTime(state.component.data) : nil;
     NSString *location = own ? DKProfileLocation(state.component.data) : nil;
     UIFont *font = DKProfileFont();
@@ -369,15 +425,17 @@ void DKProfilePublishInfoRefresh(void) {
 - (CGFloat)calculateCellHeight:(NSInteger)style model:(AWEAwemeModel *)model cellWidth:(CGFloat)width
                        isMine:(BOOL)mine interactionTopPadding:(CGFloat)padding
        forceHiddenInteraction:(BOOL)hidden profileTabType:(NSInteger)tabType {
+    if (model) objc_setAssociatedObject(model, &kDKProfileModelMine, @(mine), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     CGFloat height = %orig;
-    if (tabType != 0 || hidden) return height;
+    if (tabType != 0 || hidden || !mine || !DKProfilePublishOwnEnabled()) return height;
     return height + DKProfileBottomExtra();
 }
 %end
 
 %hook AWEUserWorkCellWaterFallBottomContainerComponent_NEWAPI
 - (id)buildVirtualView:(id)data {
-    CGFloat extra = self.context.componentConfig.profileTabType == 0 ? DKProfileBottomExtra() : 0;
+    CGFloat extra = (self.context.componentConfig.profileTabType == 0
+        && DKProfilePublishAllowedForModel(self.data, nil, self)) ? DKProfileBottomExtra() : 0;
     CGFloat previous = [objc_getAssociatedObject(self, &kDKProfileBottomHeight) doubleValue];
     if (fabs(extra - previous) > 0.5) {
         // 原生容器按宽度缓存尺寸；底部行数变化时让原生重新建立信息区。
@@ -964,14 +1022,21 @@ void DKProfileEnsureVisibleWorkCoversInView(UIView *profileView) {
 %end
 
 %ctor {
+    [NSUserDefaults.standardUserDefaults registerDefaults:@{ DKKeyProfilePublishOwnProfile: @YES }];
+    DKInvalidatePreferences();
+    DKSettingsRegister(DKKeyProfilePublishOwnProfile, ^AWESettingItemModel *{
+        return DKSettingsOnChange(DKMakeSwitch(DKKeyProfilePublishOwnProfile, @"在自己主页显示",
+            @"开启后仅在自己的个人主页作品上显示发布时间与地区；关闭后自己的主页也不显示。他人主页始终保持原生样式，不受影响。"),
+            ^{ DKProfilePublishInfoRefresh(); });
+    });
     DKSettingsRegister(DKKeyProfilePublishTime, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyProfilePublishTime, @"显示作品发布时间",
-            @"主页三列封面在点赞上方显示完整年月日与时分秒；双列卡片替换原生日期。按设备时区显示。"),
+            @"自己主页三列封面在点赞上方显示完整年月日与时分秒；双列卡片替换原生日期。按设备时区显示。"),
             ^{ DKProfilePublishInfoRefresh(); });
     });
     DKSettingsRegister(DKKeyProfilePublishLocation, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyProfilePublishLocation, @"显示作品发布地区",
-            @"主页三列封面在时间与点赞上方显示地区；双列卡片在日期下方显示地区。长地区自动换行，无地区数据时不显示。国外解析共用「视频 → 发布时间与地区」中的 GeoNames 账号。"),
+            @"自己主页三列封面在时间与点赞上方显示地区；双列卡片在日期下方显示地区。长地区自动换行，无地区数据时不显示。国外解析共用「视频 → 发布时间与地区」中的 GeoNames 账号。"),
             ^{ DKProfilePublishInfoRefresh(); });
     });
 }

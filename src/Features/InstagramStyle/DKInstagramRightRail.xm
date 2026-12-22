@@ -127,8 +127,9 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     if (!animated && sameModel && _countLabel.text.length > 0) {
         CGFloat hdrExp = DKInstagramSceneHDRExposureForInteractionVC(vc);
         _iconView.hdrExposure = hdrExp;
-        DKInsSetLayerHDR(_countLabel.layer, hdrExp > 1.02);
-        _countLabel.textColor = DKInsHDRWhiteColor(1.0, hdrExp);
+        DKInsSetLayerHDR(_countLabel.layer, NO);
+        _countLabel.textColor = UIColor.whiteColor;
+        _countLabel.alpha = 1.0;
         return;
     }
     if (awemeID.length) _lastAwemeID = [awemeID copy];
@@ -145,8 +146,9 @@ static NSHashTable<AWEElementStackView *> *gInsRightStacks;
     _repostActive = active;
     CGFloat hdrExp = DKInstagramSceneHDRExposureForInteractionVC(vc);
     _iconView.hdrExposure = hdrExp;
-    DKInsSetLayerHDR(_countLabel.layer, hdrExp > 1.02);
-    _countLabel.textColor = DKInsHDRWhiteColor(1.0, hdrExp);
+    DKInsSetLayerHDR(_countLabel.layer, NO);
+    _countLabel.textColor = UIColor.whiteColor;
+    _countLabel.alpha = 1.0;
     [_iconView setActive:active animated:(animated && sameModel)];
 
     NSString *formatted = DKInsFormatCountString(count);

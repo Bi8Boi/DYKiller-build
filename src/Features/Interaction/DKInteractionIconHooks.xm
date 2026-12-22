@@ -34,6 +34,7 @@
 @property (nonatomic, weak) UILabel *insStyledLabel;
 @property (nonatomic, strong) UIFont *insOrigLabelFont;
 @property (nonatomic, strong) UIColor *insOrigLabelColor;
+@property (nonatomic, assign) CGFloat insOrigLabelAlpha;
 @property (nonatomic, copy) NSString *insOrigLabelText;
 @property (nonatomic, copy) NSString *insAppliedLabelText;
 @property (nonatomic, assign) float insOrigLabelShadowOpacity;
@@ -263,6 +264,7 @@ static void DKIconRestoreInsLabel(DKInteractionIconState *state) {
     if (label && state.insOrigLabelFont) {
         label.font = state.insOrigLabelFont;
         if (state.insOrigLabelColor) label.textColor = state.insOrigLabelColor;
+        label.alpha = state.insOrigLabelAlpha;
         DKInsSetLayerHDR(label.layer, NO);
         label.layer.shadowOpacity = state.insOrigLabelShadowOpacity;
         label.layer.shadowRadius = state.insOrigLabelShadowRadius;
@@ -543,14 +545,19 @@ static void DKIconApplyInstagram(AWEFeedVideoButton *button, DKInteractionIconSt
             state.insStyledLabel = countLabel;
             state.insOrigLabelFont = countLabel.font;
             state.insOrigLabelColor = countLabel.textColor;
+            state.insOrigLabelAlpha = countLabel.alpha;
             state.insOrigLabelShadowOpacity = countLabel.layer.shadowOpacity;
             state.insOrigLabelShadowRadius = countLabel.layer.shadowRadius;
             state.insOrigLabelShadowOffset = countLabel.layer.shadowOffset;
         }
         UIFont *insNumFont = [UIFont monospacedDigitSystemFontOfSize:12.5 weight:UIFontWeightSemibold];
         if (![countLabel.font isEqual:insNumFont]) countLabel.font = insNumFont;
-        DKInsSetLayerHDR(countLabel.layer, hdrExp > 1.02);
-        countLabel.textColor = DKInsHDRWhiteColor(1.0, hdrExp);
+        // 数字用纯白实心：关闭计数标签的 HDR 提亮，并抵消原生 UILabel 的 0.9 alpha。
+        DKInsSetLayerHDR(countLabel.layer, NO);
+        countLabel.textColor = UIColor.whiteColor;
+        if (DKPrefFraction(DKKeyInteractionLabelAlpha, 100) >= 0.999 && fabs(countLabel.alpha - 1.0) > 0.001) {
+            countLabel.alpha = 1.0;
+        }
         if (fabsf(countLabel.layer.shadowOpacity - 0.38f) > 0.005f) {
             countLabel.layer.shadowColor = UIColor.blackColor.CGColor;
             countLabel.layer.shadowOffset = CGSizeMake(0.0, 1.0);

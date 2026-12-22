@@ -621,7 +621,8 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                         DKRow(DKKeyPublishInsPosition, @"ic_clock_outlined_20"),
                         DKRow(DKKeyPublishInsFormat, @"ic_clock_outlined_20"),
                 ]),
-                DKSectionWithFooter(@"主页作品", @"主页三列封面在点赞上方显示时间与地区；双列卡片把时间与地区并成两行，与点赞数同一行。", @[
+                DKSectionWithFooter(@"主页作品", @"仅在自己的个人主页作品上显示时间与地区，他人主页保持原生样式不受影响。", @[
+                    DKRow(DKKeyProfilePublishOwnProfile, @"ic_user_outlined_20"),
                     DKRow(DKKeyProfilePublishTime, @"ic_clock_outlined_20"),
                     DKRow(DKKeyProfilePublishLocation, @"ic_location_outlined_20"),
                 ]),

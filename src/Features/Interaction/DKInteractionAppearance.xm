@@ -232,7 +232,9 @@ static void DKInteractionApplyButton(AWEFeedVideoButton *button) {
     CGFloat visibleFactor = display == DKDisplayModeShow ? DKInteractionAlpha(DKKeyInteractionIconAlpha) : 0.0;
     CGFloat labelFactor = display == DKDisplayModeShow ? DKInteractionAlpha(DKKeyInteractionLabelAlpha) : 0.0;
     DKAdjustAlpha(DKInteractionButtonImage(button), visibleFactor);
-    DKAdjustAlpha(DKInteractionButtonLabel(button), labelFactor);
+    UILabel *label = DKInteractionButtonLabel(button);
+    DKAdjustAlpha(label, labelFactor);
+    if (label && labelFactor >= 0.999 && DKInstagramRightIconsActive()) label.alpha = 1.0;
     DKInteractionAppearanceApplySmartButton(button);
 }
 
@@ -276,7 +278,10 @@ static void DKInteractionApplyCustomRow(UIView *row) {
     id iconView = DKInteractionValue(row, @"iconView");
     if ([iconView isKindOfClass:UIView.class]) DKAdjustAlpha((UIView *)iconView, visibleFactor);
     id countLabel = DKInteractionValue(row, @"countLabel");
-    if ([countLabel isKindOfClass:UIView.class]) DKAdjustAlpha((UIView *)countLabel, labelFactor);
+    if ([countLabel isKindOfClass:UIView.class]) {
+        DKAdjustAlpha((UIView *)countLabel, labelFactor);
+        if (labelFactor >= 0.999 && DKInstagramRightIconsActive()) ((UIView *)countLabel).alpha = 1.0;
+    }
 }
 
 static CGFloat DKInteractionRowScale(UIView *row) {
