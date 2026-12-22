@@ -349,6 +349,7 @@ static NSString *const DKKeyPlaybackRemoveTopicSticker = @"DYKillerPlaybackRemov
 static NSString *const DKKeyAutoPlay = @"DYKillerAutoPlay";
 static NSString *const DKKeyAutoPlayLiveIdle = @"DYKillerAutoPlayLiveIdle";
 static NSString *const DKKeyAutoPlayOwned = @"DYKillerAutoPlayOwned";
+static NSString *const DKKeySkipAdChapters = @"DYKillerSkipAdChapters";
 
 static NSString *const DKKeyPlaybackHideVideoAIEntrance    = @"DYKillerPlaybackHideVideoAIEntrance";
 static NSString *const DKKeyPlaybackHidePauseRecognition   = @"DYKillerPlaybackHidePauseRecognition";

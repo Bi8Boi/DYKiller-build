@@ -613,6 +613,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"智能播放与信息", @[
             DKRow(DKKeyAutoPlay, @"ic_playerarrow_outlined"),
             DKRow(DKKeyAutoPlayLiveIdle, @"ic_clock_outlined_20"),
+            DKRow(DKKeySkipAdChapters, @"ic_playerarrow_outlined"),
             DKRow(DKKeyPlaybackClearButton, @"ic_fullscreen_outlined_16"),
             DKRow(DKKeyPlaybackClearKeepProgress, @"ic_playertime_outlined_20"),
             DKRow(DKKeyPlaybackClearButtonIcon, @"ic_fullscreen_outlined_16"),
