@@ -266,6 +266,8 @@ static void DKCacheConfirmClean(UIViewController *presenter) {
                                                                    message:message
                                                             preferredStyle:UIAlertControllerStyleAlert];
     [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(presenter.isViewLoaded ? presenter.view : nil);
+    if (style != UIUserInterfaceStyleUnspecified) alert.overrideUserInterfaceStyle = style;
     [alert addAction:[UIAlertAction actionWithTitle:@"清理" style:UIAlertActionStyleDestructive
                                                handler:^(__unused UIAlertAction *action) {
         DKCacheCleanAllAsync(@"manual", ^(NSDictionary *result) {
@@ -418,9 +420,9 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
     if (!self) return nil;
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.clipsToBounds = YES;
-    self.layer.cornerRadius = 22.0;
+    self.layer.cornerRadius = 20.0;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderWidth = 0.8;
+    self.layer.borderWidth = 0.7;
 
     _blurView = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial]];
     _blurView.userInteractionEnabled = NO;
@@ -444,7 +446,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
         [_tintView.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
     ]];
 
-    _iconView = [[UIImageView alloc] initWithImage:DKCacheSymbolImage(symbol, 16.0, UIImageSymbolWeightSemibold)];
+    _iconView = [[UIImageView alloc] initWithImage:DKCacheSymbolImage(symbol, 15.0, UIImageSymbolWeightSemibold)];
     _iconView.contentMode = UIViewContentModeScaleAspectFit;
     _iconView.tintColor = title.length ? DKCacheSecondaryTextColor() : DKCachePrimaryTextColor();
     _iconView.userInteractionEnabled = NO;
@@ -453,7 +455,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
     if (title.length) {
         _titleLabel = [[UILabel alloc] init];
         _titleLabel.text = title;
-        _titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightMedium];
+        _titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightMedium];
         _titleLabel.textColor = DKCacheSecondaryTextColor();
         _titleLabel.userInteractionEnabled = NO;
         [items addObject:_titleLabel];
@@ -462,7 +464,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
     UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:items];
     stack.axis = UILayoutConstraintAxisHorizontal;
     stack.alignment = UIStackViewAlignmentCenter;
-    stack.spacing = 4.0;
+    stack.spacing = 3.0;
     stack.userInteractionEnabled = NO;
     stack.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:stack];
@@ -478,6 +480,13 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.layer.borderColor = [DKCacheBorderColor() resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if (previousTraitCollection.userInterfaceStyle != self.traitCollection.userInterfaceStyle) {
+        [self setNeedsLayout];
+    }
 }
 
 - (void)dk_handleTap {
@@ -501,15 +510,22 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
     if (!self) return nil;
     self.translatesAutoresizingMaskIntoConstraints = NO;
     self.backgroundColor = DKCacheCardBackgroundColor();
-    self.layer.cornerRadius = 24.0;
+    self.layer.cornerRadius = 20.0;
     self.layer.cornerCurve = kCACornerCurveContinuous;
-    self.layer.borderWidth = 0.8;
+    self.layer.borderWidth = 0.7;
     return self;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     self.layer.borderColor = [DKCacheBorderColor() resolvedColorWithTraitCollection:self.traitCollection].CGColor;
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previousTraitCollection {
+    [super traitCollectionDidChange:previousTraitCollection];
+    if (previousTraitCollection.userInterfaceStyle != self.traitCollection.userInterfaceStyle) {
+        [self setNeedsLayout];
+    }
 }
 
 @end
@@ -535,7 +551,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
     if (!self) return nil;
     self.translatesAutoresizingMaskIntoConstraints = NO;
 
-    self.iconView = [[UIImageView alloc] initWithImage:DKCacheSymbolImage(symbol, 19.0, UIImageSymbolWeightMedium)];
+    self.iconView = [[UIImageView alloc] initWithImage:DKCacheSymbolImage(symbol, 18.0, UIImageSymbolWeightMedium)];
     self.iconView.contentMode = UIViewContentModeScaleAspectFit;
     self.iconView.tintColor = DKCacheIconTintColor();
     self.iconView.translatesAutoresizingMaskIntoConstraints = NO;
@@ -544,7 +560,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
 
     self.titleLabel = [[UILabel alloc] init];
     self.titleLabel.text = title;
-    self.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
+    self.titleLabel.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
     self.titleLabel.textColor = DKCachePrimaryTextColor();
     self.titleLabel.numberOfLines = 1;
     self.titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -552,7 +568,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
 
     self.subtitleLabel = [[UILabel alloc] init];
     self.subtitleLabel.text = subtitle;
-    self.subtitleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightRegular];
+    self.subtitleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
     self.subtitleLabel.textColor = DKCacheSecondaryTextColor();
     self.subtitleLabel.numberOfLines = 1;
     self.subtitleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
@@ -562,7 +578,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
     UIStackView *textStack = [[UIStackView alloc] initWithArrangedSubviews:@[self.titleLabel, self.subtitleLabel]];
     textStack.axis = UILayoutConstraintAxisVertical;
     textStack.alignment = UIStackViewAlignmentLeading;
-    textStack.spacing = 3.0;
+    textStack.spacing = 2.0;
     textStack.userInteractionEnabled = NO;
     textStack.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:textStack];
@@ -581,23 +597,23 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
     [self addSubview:self.separator];
 
     [NSLayoutConstraint activateConstraints:@[
-        [self.heightAnchor constraintEqualToConstant:70.0],
-        [self.iconView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:18.0],
+        [self.heightAnchor constraintEqualToConstant:56.0],
+        [self.iconView.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:16.0],
         [self.iconView.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [self.iconView.widthAnchor constraintEqualToConstant:24.0],
-        [self.iconView.heightAnchor constraintEqualToConstant:24.0],
-        [textStack.leadingAnchor constraintEqualToAnchor:self.iconView.trailingAnchor constant:12.0],
+        [self.iconView.widthAnchor constraintEqualToConstant:21.0],
+        [self.iconView.heightAnchor constraintEqualToConstant:21.0],
+        [textStack.leadingAnchor constraintEqualToAnchor:self.iconView.trailingAnchor constant:10.0],
         [textStack.trailingAnchor constraintLessThanOrEqualToAnchor:self.rightContainer.leadingAnchor constant:-8.0],
         [textStack.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [textStack.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:11.0],
-        [textStack.bottomAnchor constraintLessThanOrEqualToAnchor:self.bottomAnchor constant:-11.0],
-        [self.rightContainer.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14.0],
+        [textStack.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:8.0],
+        [textStack.bottomAnchor constraintLessThanOrEqualToAnchor:self.bottomAnchor constant:-8.0],
+        [self.rightContainer.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-12.0],
         [self.rightContainer.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-        [self.rightContainer.heightAnchor constraintGreaterThanOrEqualToConstant:24.0],
-        [self.separator.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:54.0],
+        [self.rightContainer.heightAnchor constraintGreaterThanOrEqualToConstant:22.0],
+        [self.separator.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:47.0],
         [self.separator.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
         [self.separator.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
-        [self.separator.heightAnchor constraintEqualToConstant:0.6],
+        [self.separator.heightAnchor constraintEqualToConstant:0.5],
     ]];
 
     [self addTarget:self action:@selector(dk_rowTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -626,7 +642,7 @@ static void DKCacheSetIntegerPref(NSString *key, NSInteger value) {
         [self setAccessoryView:nil];
         return;
     }
-    UIImageView *chevron = [[UIImageView alloc] initWithImage:DKCacheSymbolImage(@"chevron.right", 13.0, UIImageSymbolWeightSemibold)];
+    UIImageView *chevron = [[UIImageView alloc] initWithImage:DKCacheSymbolImage(@"chevron.right", 12.0, UIImageSymbolWeightSemibold)];
     chevron.contentMode = UIViewContentModeScaleAspectFit;
     chevron.tintColor = [DKCacheSecondaryTextColor() colorWithAlphaComponent:0.75];
     [self setAccessoryView:chevron];
@@ -669,10 +685,10 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
     label.lineBreakMode = NSLineBreakByWordWrapping;
     label.translatesAutoresizingMaskIntoConstraints = NO;
     if (isHeader) {
-        label.font = [UIFont systemFontOfSize:15.0 weight:UIFontWeightSemibold];
+        label.font = [UIFont systemFontOfSize:13.5 weight:UIFontWeightSemibold];
         label.textColor = DKCacheSecondaryTextColor();
     } else {
-        label.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightRegular];
+        label.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightRegular];
         label.textColor = [DKCacheSecondaryTextColor() colorWithAlphaComponent:0.80];
     }
     UIView *wrap = [[UIView alloc] init];
@@ -702,6 +718,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
 @property (nonatomic, assign) BOOL previousNavBarHidden;
 @property (nonatomic, assign) BOOL savedNavBarHidden;
 @property (nonatomic, assign) BOOL refreshing;
+@property (nonatomic, strong) id appearanceObserver;
 @end
 
 @implementation DKCachePageViewController
@@ -710,10 +727,41 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
     [super viewDidLoad];
     self.view.backgroundColor = DKCachePageBackgroundColor();
     self.navigationItem.hidesBackButton = YES;
+    [self dk_applyAppearance];
     [self dk_buildHeader];
     [self dk_buildContent];
     [self reloadPrefsUI];
     [self reloadStatsUI];
+    __weak DKCachePageViewController *weakSelf = self;
+    self.appearanceObserver = [NSNotificationCenter.defaultCenter addObserverForName:DKPluginAppearanceDidChangeNotification
+                                                                               object:nil
+                                                                                queue:NSOperationQueue.mainQueue
+                                                                           usingBlock:^(__unused NSNotification *note) {
+        [weakSelf dk_applyAppearance];
+    }];
+}
+
+- (void)dealloc {
+    if (self.appearanceObserver) {
+        [NSNotificationCenter.defaultCenter removeObserver:self.appearanceObserver];
+    }
+}
+
+- (UIStatusBarStyle)preferredStatusBarStyle {
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(self.viewIfLoaded);
+    return style == UIUserInterfaceStyleLight ? UIStatusBarStyleDarkContent : UIStatusBarStyleLightContent;
+}
+
+- (void)dk_applyAppearance {
+    if (!self.isViewLoaded) return;
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(self.view);
+    if (style == UIUserInterfaceStyleUnspecified) style = UIUserInterfaceStyleDark;
+    if (self.overrideUserInterfaceStyle != style) {
+        self.overrideUserInterfaceStyle = style;
+    }
+    self.view.backgroundColor = DKCachePageBackgroundColor();
+    [self.view setNeedsLayout];
+    [self setNeedsStatusBarAppearanceUpdate];
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -723,6 +771,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
         self.previousNavBarHidden = self.navigationController.navigationBarHidden;
         [self.navigationController setNavigationBarHidden:YES animated:animated];
     }
+    [self dk_applyAppearance];
     [self reloadPrefsUI];
     [self reloadStatsUI];
     DKCacheRefreshStatsAsync(nil);
@@ -742,7 +791,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
 
     UILabel *title = [[UILabel alloc] init];
     title.text = @"缓存管理";
-    title.font = [UIFont systemFontOfSize:18.0 weight:UIFontWeightSemibold];
+    title.font = [UIFont systemFontOfSize:17.0 weight:UIFontWeightSemibold];
     title.textColor = DKCachePrimaryTextColor();
     title.textAlignment = NSTextAlignmentCenter;
     title.translatesAutoresizingMaskIntoConstraints = NO;
@@ -760,15 +809,15 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
         [header.topAnchor constraintEqualToAnchor:self.view.safeAreaLayoutGuide.topAnchor],
         [header.leadingAnchor constraintEqualToAnchor:self.view.leadingAnchor],
         [header.trailingAnchor constraintEqualToAnchor:self.view.trailingAnchor],
-        [header.heightAnchor constraintEqualToConstant:52.0],
+        [header.heightAnchor constraintEqualToConstant:46.0],
         [back.leadingAnchor constraintEqualToAnchor:header.leadingAnchor constant:16.0],
         [back.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
-        [back.widthAnchor constraintEqualToConstant:78.0],
-        [back.heightAnchor constraintEqualToConstant:44.0],
+        [back.widthAnchor constraintEqualToConstant:72.0],
+        [back.heightAnchor constraintEqualToConstant:40.0],
         [self.refreshButton.trailingAnchor constraintEqualToAnchor:header.trailingAnchor constant:-16.0],
         [self.refreshButton.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
-        [self.refreshButton.widthAnchor constraintEqualToConstant:44.0],
-        [self.refreshButton.heightAnchor constraintEqualToConstant:44.0],
+        [self.refreshButton.widthAnchor constraintEqualToConstant:40.0],
+        [self.refreshButton.heightAnchor constraintEqualToConstant:40.0],
         [title.centerXAnchor constraintEqualToAnchor:header.centerXAnchor],
         [title.centerYAnchor constraintEqualToAnchor:header.centerYAnchor],
     ]];
@@ -818,13 +867,14 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
     [NSLayoutConstraint activateConstraints:@[
         [stack.leadingAnchor constraintEqualToAnchor:content.leadingAnchor constant:16.0],
         [stack.trailingAnchor constraintEqualToAnchor:content.trailingAnchor constant:-16.0],
-        [stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:8.0],
-        [stack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-32.0],
+        [stack.topAnchor constraintEqualToAnchor:content.topAnchor constant:6.0],
+        [stack.bottomAnchor constraintEqualToAnchor:content.bottomAnchor constant:-26.0],
     ]];
 
     __weak DKCachePageViewController *weakSelf = self;
 
     self.statsRow = [[DKCacheRowView alloc] initWithSymbol:@"internaldrive" title:@"缓存用量 计算中…" subtitle:@"尚未清理缓存"];
+    self.statsRow.titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightSemibold];
     DKCacheRowView *cleanRow = [[DKCacheRowView alloc] initWithSymbol:@"sparkles" title:@"清理全部缓存" subtitle:@"清空缓存目录，仅保留插件配置"];
     cleanRow.onTap = ^{ [weakSelf dk_cleanTapped]; };
     self.recentRow = [[DKCacheRowView alloc] initWithSymbol:@"clock.arrow.circlepath" title:@"最近清理" subtitle:@"暂无清理记录"];
@@ -869,17 +919,17 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
     for (UIView *view in @[h1, cacheCard, f1, h2, launchCard, f2, h3, autoCard, f3, h4, ageCard, f4]) {
         [stack addArrangedSubview:view];
     }
-    [stack setCustomSpacing:8.0 afterView:h1];
-    [stack setCustomSpacing:8.0 afterView:cacheCard];
-    [stack setCustomSpacing:22.0 afterView:f1];
-    [stack setCustomSpacing:8.0 afterView:h2];
-    [stack setCustomSpacing:8.0 afterView:launchCard];
-    [stack setCustomSpacing:22.0 afterView:f2];
-    [stack setCustomSpacing:8.0 afterView:h3];
-    [stack setCustomSpacing:8.0 afterView:autoCard];
-    [stack setCustomSpacing:22.0 afterView:f3];
-    [stack setCustomSpacing:8.0 afterView:h4];
-    [stack setCustomSpacing:8.0 afterView:ageCard];
+    [stack setCustomSpacing:6.0 afterView:h1];
+    [stack setCustomSpacing:6.0 afterView:cacheCard];
+    [stack setCustomSpacing:18.0 afterView:f1];
+    [stack setCustomSpacing:6.0 afterView:h2];
+    [stack setCustomSpacing:6.0 afterView:launchCard];
+    [stack setCustomSpacing:18.0 afterView:f2];
+    [stack setCustomSpacing:6.0 afterView:h3];
+    [stack setCustomSpacing:6.0 afterView:autoCard];
+    [stack setCustomSpacing:18.0 afterView:f3];
+    [stack setCustomSpacing:6.0 afterView:h4];
+    [stack setCustomSpacing:6.0 afterView:ageCard];
 }
 
 - (void)reloadPrefsUI {
@@ -1000,6 +1050,12 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
     if (DKPrefBool(DKKeyCacheEnabled)) DKCacheCleanByRulesAsync(nil);
 }
 
+- (void)dk_presentAlert:(UIAlertController *)alert {
+    UIUserInterfaceStyle style = DKPluginInterfaceStyle(self.viewIfLoaded);
+    if (style != UIUserInterfaceStyleUnspecified) alert.overrideUserInterfaceStyle = style;
+    [self presentViewController:alert animated:YES completion:nil];
+}
+
 - (void)dk_maxTapped {
     NSInteger current = DKPrefInteger(DKKeyCacheMaxMB);
     UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"可管理缓存上限"
@@ -1019,7 +1075,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
         NSInteger value = alert.textFields.firstObject.text.integerValue;
         [weakSelf dk_setMaxMB:value];
     }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [self dk_presentAlert:alert];
 }
 
 - (void)dk_agePresetTapped {
@@ -1040,7 +1096,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
         sheet.popoverPresentationController.sourceView = self.agePresetRow;
         sheet.popoverPresentationController.sourceRect = self.agePresetRow.bounds;
     }
-    [self presentViewController:sheet animated:YES completion:nil];
+    [self dk_presentAlert:sheet];
 }
 
 - (void)dk_ageCustomTapped {
@@ -1062,7 +1118,7 @@ static UIView *DKCacheInsetLabel(NSString *text, BOOL isHeader) {
         NSInteger value = alert.textFields.firstObject.text.integerValue;
         [weakSelf dk_setMaxAge:value];
     }]];
-    [self presentViewController:alert animated:YES completion:nil];
+    [self dk_presentAlert:alert];
 }
 
 @end
@@ -1153,30 +1209,6 @@ static void DKCacheInstallHooks(void) {
             });
         return DKSettingsWithoutBackup(item);
     });
-    DKSettingsRegister(DKKeyCacheEnabled, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeSwitch(DKKeyCacheEnabled, @"自动清理缓存",
-            @"开启后按容量上限/时间上限自动清理；启动清理和后台返回清理可单独开启。");
-        return DKSettingsOnChange(item, ^{ DKCacheCleanByRulesAsync(nil); });
-    });
-    DKSettingsRegister(DKKeyCacheOnLaunch, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeSwitch(DKKeyCacheOnLaunch, @"启动时清理",
-            @"抖音启动后延迟清空缓存，不依赖容量或时间规则。");
-        return DKSettingsOnChange(item, ^{ DKCacheInstallHooks(); });
-    });
-    DKSettingsRegister(DKKeyCacheOnReturn, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeSwitch(DKKeyCacheOnReturn, @"从后台返回时清理",
-            @"从后台回到抖音时清空缓存；短暂打开控制中心不算后台返回。");
-        return DKSettingsOnChange(item, ^{ DKCacheInstallHooks(); });
-    });
-    DKSettingsRegister(DKKeyCacheMaxMB, ^AWESettingItemModel *{
-        return DKMakeUnitSlider(DKKeyCacheMaxMB, @"容量上限",
-            @"缓存总量超过该值时先清理最旧文件；设为 0 关闭容量限制。", 0, 8192, 0, @" MB", nil);
-    });
-    DKSettingsRegister(DKKeyCacheMaxAgeHours, ^AWESettingItemModel *{
-        return DKMakeUnitSlider(DKKeyCacheMaxAgeHours, @"时间上限",
-            @"删除超过该时长的缓存文件；设为 0 关闭时间限制。", 0, 720, 0, @" 小时", nil);
-    });
-
     // 默认全部关闭时不安装观察者、不启动定时器、不扫描缓存，避免影响开屏。
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{

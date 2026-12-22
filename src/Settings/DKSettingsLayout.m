@@ -593,9 +593,12 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         ]),
         DKSection(@"应用内通知", @[
             DKRow(DKKeyInnerNotiGlass, @"ic_msg_outlined_20"),
+            DKRow(DKKeyInnerNotiGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyInnerNotiCorner, @"ic_circletop_outlined"),
             DKRow(DKKeyTipsGlass, @"ic_msg_outlined_20"),
+            DKRow(DKKeyTipsGlassOpacity, @"ic_eyeslash_outlined_20"),
             DKRow(DKKeyMediaSaveGlass, @"ic_boxarrowdown_outlined"),
+            DKRow(DKKeyMediaSaveGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
     ]];
 
