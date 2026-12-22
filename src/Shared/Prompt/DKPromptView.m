@@ -478,7 +478,7 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
             self.titleLabel.frame = CGRectMake(textX, round((height - 21.0) / 2.0), textWidth, 21.0);
             self.subtitleLabel.frame = CGRectZero;
         }
-        self.capsuleLine.frame = CGRectMake(20.0, height - 5.0, MAX(1.0, width - 40.0), 2.0);
+        self.capsuleLine.frame = CGRectMake(22.0, height - 2.5, MAX(1.0, width - 44.0), 2.5);
         self.capsuleGradient.frame = self.capsuleLine.bounds;
         self.ringGradient.frame = self.iconWell.bounds;
         self.ringMask.frame = self.ringGradient.bounds;
