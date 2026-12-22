@@ -220,6 +220,7 @@ static NSString *const DKKeyInteractionIconAlpha  = @"DYKillerInteractionIconAlp
 static NSString *const DKKeyInteractionLabelAlpha = @"DYKillerInteractionLabelAlpha";
 static NSString *const DKKeyConfirmLike = @"DYKillerConfirmLike";
 static NSString *const DKKeyConfirmFavorite = @"DYKillerConfirmFavorite";
+static NSString *const DKKeyConfirmFollow = @"DYKillerConfirmFollow";
 static NSString *const DKKeyAvatarAlpha           = @"DYKillerAvatarAlpha";
 static NSString *const DKKeyMusicAlpha            = @"DYKillerMusicAlpha";
 static NSString *const DKKeyInteractionScale      = @"DYKillerInteractionScale";

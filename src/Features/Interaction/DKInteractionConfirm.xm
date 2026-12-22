@@ -218,6 +218,17 @@ static __weak DKConfirmDialogView *gDKConfirmDialog = nil;
 
 @end
 
+BOOL DKInteractionConfirmPresent(NSString *title, void (^onConfirm)(void)) {
+    if (gDKConfirmDialog) return YES;
+    UIWindow *window = DKConfirmTopWindow(nil);
+    if (!window) return NO;
+    DKConfirmDialogView *dialog = [DKConfirmDialogView presentInWindow:window
+        title:title ?: @"确认操作?"
+        onConfirm:onConfirm
+        onCancel:nil];
+    return dialog != nil;
+}
+
 static CFTimeInterval gDKConfirmDoubleTapBypassUntil = 0;
 
 static BOOL DKConfirmDoubleTapNeedsPrompt(UIViewController *controller) {
@@ -353,6 +364,10 @@ static BOOL DKConfirmInterceptButton(AWEFeedVideoButton *button, dispatch_block_
     DKSettingsRegister(DKKeyConfirmFavorite, ^AWESettingItemModel *{
         return DKMakeSwitch(DKKeyConfirmFavorite, @"收藏二次确认",
             @"点击右侧收藏按钮时先弹出确认框，确认后才收藏或取消收藏；取消不改变状态。");
+    });
+    DKSettingsRegister(DKKeyConfirmFollow, ^AWESettingItemModel *{
+        return DKMakeSwitch(DKKeyConfirmFollow, @"关注二次确认",
+            @"点击关注或取消关注时先弹出确认框，确认后才关注或取消关注；取消不改变状态。");
     });
     %init(DKConfirmButtonHooks);
     Class feed = NSClassFromString(@"AWEPlayInteractionViewController");

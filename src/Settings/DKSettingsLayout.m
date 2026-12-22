@@ -479,9 +479,10 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
                     DKRow(DKKeyMusicDisplay, @"ic_quaver_outlined_20"),
                     DKRow(DKKeyFollowButtonDisplay, @"ic_userplus_outlined_20"),
                 ]),
-                DKSectionWithFooter(@"二次确认", @"开启后点击右侧点赞或收藏按钮会先弹出确认框，确认后才执行，取消不改变状态。", @[
+                DKSectionWithFooter(@"二次确认", @"开启后点击右侧点赞、收藏或关注按钮会先弹出确认框，确认后才执行，取消不改变状态。", @[
                     DKRow(DKKeyConfirmLike, @"ic_msgheart_outlined_20"),
                     DKRow(DKKeyConfirmFavorite, @"ic_star_outlined_20"),
+                    DKRow(DKKeyConfirmFollow, @"ic_userplus_outlined_20"),
                 ]),
             ]),
             DKPage(@"互动按钮更换图标", @"ic_module_outlined_20", @[

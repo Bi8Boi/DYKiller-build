@@ -7,6 +7,7 @@
 
 #import "DKSettingsInternal.h"
 #import "DKAdjustRange.h"
+#import "DKOpacitySliderSheet.h"
 #import "DKUtils.h"
 #import <math.h>
 #import <objc/runtime.h>
@@ -514,6 +515,18 @@ static NSAttributedString *DKSliderReadoutText(NSString *detail, NSString *note)
     return text;
 }
 
+// 透明度 / 压暗类 0–100 滑条改用底部标尺面板（参考 dyyytest DISettingsSliderSheet）。
+static BOOL DKSliderUsesOpacitySheet(NSString *key, NSString *title, DKAdjustBounds range) {
+    if (range.minimum != 0 || range.maximum != 100) return NO;
+    NSString *lowerKey = key.lowercaseString ?: @"";
+    if ([lowerKey containsString:@"opacity"] || [lowerKey containsString:@"alpha"]
+        || [lowerKey containsString:@"dim"]) {
+        return YES;
+    }
+    if ([title containsString:@"透明度"] || [title containsString:@"压暗"]) return YES;
+    return NO;
+}
+
 // 滑条范围与说明在显示、点开、onChange 时求值，可随「扩展所有缩放与位移」变化；
 // 落盘值按 declared 声明，备份能容纳任一状态下写入的值。note 非空时弹窗读数后附一段提示，随拖动刷新。
 static AWESettingItemModel *DKMakeBoundedSlider(NSString *key, NSString *title, DKSliderMessageBlock message,
@@ -548,6 +561,35 @@ static AWESettingItemModel *DKMakeBoundedSlider(NSString *key, NSString *title, 
 
         DKAdjustBounds range = bounds();
         NSInteger value = currentValue();
+        if (DKSliderUsesOpacitySheet(key, title, range)) {
+            __block NSInteger lastValue = value;
+            void (^commit)(NSInteger, BOOL) = ^(NSInteger raw, BOOL finish) {
+                NSInteger next = DKClampSliderValue(raw, range);
+                BOOL changed = next != lastValue;
+                lastValue = next;
+                if (changed || finish) {
+                    [NSUserDefaults.standardUserDefaults setInteger:next forKey:key];
+                    DKInvalidatePreferences();
+                    if (changed && onChangeCopy) onChangeCopy(next);
+                }
+                if (finish) {
+                    weakItem.detail = detailBlock(next);
+                    DKSettingsReloadCurrentPage();
+                }
+            };
+            DKOpacitySliderSheet *sheet = [[DKOpacitySliderSheet alloc] initWithTitle:title
+                                                                             minValue:range.minimum
+                                                                             maxValue:range.maximum
+                                                                         defaultValue:defaultValue
+                                                                         currentValue:value
+                                                                           liveChange:^(NSInteger next) {
+                commit(next, NO);
+            } onApply:^(NSInteger next) {
+                commit(next, YES);
+            }];
+            DKPresentFromSettings(presenter, sheet, weakItem);
+            return;
+        }
         UIAlertController *alert =
             [UIAlertController alertControllerWithTitle:title message:message()
                                          preferredStyle:UIAlertControllerStyleAlert];
@@ -619,8 +661,6 @@ static AWESettingItemModel *DKMakeFixedSlider(NSString *key, NSString *title, NS
 }
 
 static NSString *DKPercentSliderDetail(NSInteger percent) {
-    if (percent <= 0) return @"抖音默认";
-    if (percent >= 100) return @"胶囊";
     return [NSString stringWithFormat:@"%ld%%", (long)percent];
 }
 

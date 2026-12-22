@@ -21,6 +21,7 @@
 #import "DKInstagramCommentCaptionHeaderView.h"
 #import "DKPublishInfo.h"
 #import "DKInstagramRuntimeBridge.h"
+#import "DKInteractionConfirm.h"
 #import "DKProgressDockGeometry.h"
 #import "DKProgressOffset.h"
 #import "DKVideoFeedTable.h"
@@ -61,6 +62,21 @@ static char kDKInsLastLaidOutRootSizeKey;
 static NSHashTable<AWEPlayInteractionViewController *> *gInsAuthorVCs;
 static NSHashTable<UIView *> *gInsSuppressedLeftStacks;
 static NSHashTable<UIView *> *gInsSuppressedBottomStacks;
+
+static void DKInsRequestFollowToggle(AWEPlayInteractionViewController *vc, BOOL followed, dispatch_block_t completion) {
+    if (!vc) return;
+    if (!DKPrefBool(DKKeyConfirmFollow)) {
+        if (DKInsTriggerFollowToggle(vc, followed) && completion) completion();
+        return;
+    }
+    __weak AWEPlayInteractionViewController *weakVC = vc;
+    void (^perform)(void) = ^{
+        AWEPlayInteractionViewController *sVC = weakVC;
+        if (!sVC) return;
+        if (DKInsTriggerFollowToggle(sVC, followed) && completion) completion();
+    };
+    if (!DKInteractionConfirmPresent(followed ? @"确认取消关注？" : @"确认关注该作者？", perform)) perform();
+}
 
 #pragma mark - 图四统一展开文案 + 发布日期评论区头视图会话管理
 
@@ -703,17 +719,18 @@ static void DKInsSyncCommentCaptionHeader(UIViewController *commentVC) {
         header.onTapFollow = ^(BOOL currentlyFollowed) {
             AWEPlayInteractionViewController *sVC = weakInter;
             if (!sVC) return;
-            if (!DKInsTriggerFollowToggle(sVC, currentlyFollowed)) return;
-            void (^resync)(void) = ^{
-                AWEPlayInteractionViewController *rVC = weakInter;
-                DKInstagramCommentCaptionHeaderView *rHeader = weakHeader;
-                if (!rVC) return;
-                DKInsAuthorSnapshot *s = DKInsReadAuthorSnapshot(rVC);
-                [rHeader updateFollowStatus:s.followStatus isSelfAuthor:s.isSelfAuthor];
-                DKInstagramAuthorOverlayRefresh();
-            };
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.24 * NSEC_PER_SEC)), dispatch_get_main_queue(), resync);
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.85 * NSEC_PER_SEC)), dispatch_get_main_queue(), resync);
+            DKInsRequestFollowToggle(sVC, currentlyFollowed, ^{
+                void (^resync)(void) = ^{
+                    AWEPlayInteractionViewController *rVC = weakInter;
+                    DKInstagramCommentCaptionHeaderView *rHeader = weakHeader;
+                    if (!rVC) return;
+                    DKInsAuthorSnapshot *s = DKInsReadAuthorSnapshot(rVC);
+                    [rHeader updateFollowStatus:s.followStatus isSelfAuthor:s.isSelfAuthor];
+                    DKInstagramAuthorOverlayRefresh();
+                };
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.24 * NSEC_PER_SEC)), dispatch_get_main_queue(), resync);
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.85 * NSEC_PER_SEC)), dispatch_get_main_queue(), resync);
+            });
         };
         objc_setAssociatedObject(commentVC, &kDKInsCommentHeaderViewKey, header, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     }
@@ -817,7 +834,7 @@ static void DKInsOpenExpandedCaptionWithComments(AWEPlayInteractionViewControlle
             if (sVC) DKInsOpenAuthorProfile(sVC);
         } onTapFollow:^(BOOL currentlyFollowed) {
             AWEPlayInteractionViewController *sVC = weakVC;
-            if (sVC) DKInsTriggerFollowToggle(sVC, currentlyFollowed);
+            if (sVC) DKInsRequestFollowToggle(sVC, currentlyFollowed, nil);
         }];
         DKInsBindFallbackPublishRow(overlay, snap.model);
         return;
@@ -845,7 +862,7 @@ static void DKInsOpenExpandedCaptionWithComments(AWEPlayInteractionViewControlle
                 if (inner) DKInsOpenAuthorProfile(inner);
             } onTapFollow:^(BOOL currentlyFollowed) {
                 AWEPlayInteractionViewController *inner = weakVC;
-                if (inner) DKInsTriggerFollowToggle(inner, currentlyFollowed);
+                if (inner) DKInsRequestFollowToggle(inner, currentlyFollowed, nil);
             }];
             DKInsBindFallbackPublishRow(overlay, snap.model);
         }
@@ -1432,22 +1449,22 @@ static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL re
         card.onTapFollow = ^(BOOL currentlyFollowed) {
             AWEPlayInteractionViewController *sVC = weakVC;
             if (!sVC) return;
-            BOOL ok = DKInsTriggerFollowToggle(sVC, currentlyFollowed);
-            if (!ok) return;
-            // 延迟从真实作者模型回读最新关注状态（绝不只假改按钮文字；若网络失败则自然保持真实原状态）
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.22 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                AWEPlayInteractionViewController *rVC = weakVC;
-                DKInstagramAuthorView *rCard = weakCard;
-                if (!rVC || !rCard) return;
-                DKInsAuthorSnapshot *s = DKInsReadAuthorSnapshot(rVC);
-                [rCard updateFollowStatus:s.followStatus isSelfAuthor:s.isSelfAuthor];
-            });
-            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.85 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-                AWEPlayInteractionViewController *rVC = weakVC;
-                DKInstagramAuthorView *rCard = weakCard;
-                if (!rVC || !rCard) return;
-                DKInsAuthorSnapshot *s = DKInsReadAuthorSnapshot(rVC);
-                [rCard updateFollowStatus:s.followStatus isSelfAuthor:s.isSelfAuthor];
+            DKInsRequestFollowToggle(sVC, currentlyFollowed, ^{
+                // 延迟从真实作者模型回读最新关注状态（绝不只假改按钮文字；若网络失败则自然保持真实原状态）
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.22 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    AWEPlayInteractionViewController *rVC = weakVC;
+                    DKInstagramAuthorView *rCard = weakCard;
+                    if (!rVC || !rCard) return;
+                    DKInsAuthorSnapshot *s = DKInsReadAuthorSnapshot(rVC);
+                    [rCard updateFollowStatus:s.followStatus isSelfAuthor:s.isSelfAuthor];
+                });
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.85 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    AWEPlayInteractionViewController *rVC = weakVC;
+                    DKInstagramAuthorView *rCard = weakCard;
+                    if (!rVC || !rCard) return;
+                    DKInsAuthorSnapshot *s = DKInsReadAuthorSnapshot(rVC);
+                    [rCard updateFollowStatus:s.followStatus isSelfAuthor:s.isSelfAuthor];
+                });
             });
         };
         card.onTapCaptionTag = ^BOOL(NSString *tag, BOOL hashtag, NSRange range) {
