@@ -297,16 +297,15 @@ void DKShareAntiGroupRefresh(void) {
         DKSettingsOnChange(item, ^{ DKShareAntiGroupRefresh(); });
         return item;
     });
-    gDKAntiGroupEnabled = DKPrefBool(DKKeyShareHideCreateGroup);
-    dispatch_async(dispatch_get_main_queue(), ^{
-        DKAGInstallKnown();
-        if (gDKAntiGroupEnabled) DKAGDiscoverAdditionViews();
+    // 启动期不做任何 Hook 安装或类扫描；仅在用户已开启该功能时延迟初始化。
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (DKPrefBool(DKKeyShareHideCreateGroup)) DKShareAntiGroupRefresh();
     });
     [NSNotificationCenter.defaultCenter addObserverForName:NSBundleDidLoadNotification object:nil
                                                      queue:NSOperationQueue.mainQueue
                                                  usingBlock:^(__unused NSNotification *note) {
-        DKAGInstallKnown();
-        if (gDKAntiGroupEnabled) DKAGDiscoverAdditionViews();
+        if (DKPrefBool(DKKeyShareHideCreateGroup)) DKShareAntiGroupRefresh();
     }];
     [NSNotificationCenter.defaultCenter addObserverForName:NSUserDefaultsDidChangeNotification object:nil
                                                      queue:NSOperationQueue.mainQueue

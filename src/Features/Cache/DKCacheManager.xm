@@ -19,6 +19,10 @@ static BOOL gDKCacheSeenActive;
 static BOOL gDKCacheBackgrounded;
 static __weak UIViewController *gDKCachePage;
 static __weak AWESettingItemModel *gDKCacheStatsItem;
+static BOOL gDKCacheHooksInstalled;
+
+static void DKCacheInstallHooks(void);
+static void DKCacheHandleLaunchOrReturn(void);
 
 static NSString *DKCacheFormatBytes(uint64_t bytes) {
     if (!bytes) return @"0 MB";
@@ -239,6 +243,7 @@ static void DKCacheConfirmClean(UIViewController *presenter) {
 }
 
 static void DKCacheOpenPage(UIViewController *presenter) {
+    DKCacheInstallHooks();
     gDKCachePage = presenter;
     NSString *stats = gDKCacheTotalBytes || gDKCacheFileCount
         ? [NSString stringWithFormat:@"占用 %@ · %lu 个文件", DKCacheFormatBytes(gDKCacheTotalBytes), (unsigned long)gDKCacheFileCount]
@@ -298,37 +303,10 @@ static void DKCacheHandleLaunchOrReturn(void) {
     });
 }
 
-%ctor {
-    DKSettingsRegister(DKKeyCacheCleaner, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeAction(DKKeyCacheCleaner, @"缓存管理", nil,
-            ^(__unused AWESettingItemModel *it, UIViewController *presenter) {
-                DKCacheOpenPage(presenter);
-            });
-        return DKSettingsWithoutBackup(item);
-    });
-    DKSettingsRegister(DKKeyCacheEnabled, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeSwitch(DKKeyCacheEnabled, @"自动清理缓存",
-            @"开启后按容量上限/时间上限自动清理；启动清理和后台返回清理可单独开启。");
-        return DKSettingsOnChange(item, ^{ DKCacheCleanByRulesAsync(nil); });
-    });
-    DKSettingsRegister(DKKeyCacheOnLaunch, ^AWESettingItemModel *{
-        return DKMakeSwitch(DKKeyCacheOnLaunch, @"启动时清理",
-            @"抖音启动后延迟清空缓存，不依赖容量或时间规则。");
-    });
-    DKSettingsRegister(DKKeyCacheOnReturn, ^AWESettingItemModel *{
-        return DKMakeSwitch(DKKeyCacheOnReturn, @"从后台返回时清理",
-            @"从后台回到抖音时清空缓存；短暂打开控制中心不算后台返回。");
-    });
-    DKSettingsRegister(DKKeyCacheMaxMB, ^AWESettingItemModel *{
-        return DKMakeUnitSlider(DKKeyCacheMaxMB, @"容量上限",
-            @"缓存总量超过该值时先清理最旧文件；设为 0 关闭容量限制。", 0, 8192, 0, @" MB", nil);
-    });
-    DKSettingsRegister(DKKeyCacheMaxAgeHours, ^AWESettingItemModel *{
-        return DKMakeUnitSlider(DKKeyCacheMaxAgeHours, @"时间上限",
-            @"删除超过该时长的缓存文件；设为 0 关闭时间限制。", 0, 720, 0, @" 小时", nil);
-    });
-
-    gDKCacheQueue = dispatch_queue_create("com.dykiller.cache", DISPATCH_QUEUE_SERIAL);
+static void DKCacheInstallHooks(void) {
+    if (gDKCacheHooksInstalled) return;
+    gDKCacheHooksInstalled = YES;
+    if (!gDKCacheQueue) gDKCacheQueue = dispatch_queue_create("com.dykiller.cache", DISPATCH_QUEUE_SERIAL);
     [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidEnterBackgroundNotification
                                                      object:nil queue:NSOperationQueue.mainQueue
                                                  usingBlock:^(__unused NSNotification *note) {
@@ -345,13 +323,55 @@ static void DKCacheHandleLaunchOrReturn(void) {
                                                  usingBlock:^(__unused NSNotification *note) {
         if (DKPrefBool(DKKeyCacheEnabled)) DKCacheCleanByRulesAsync(nil);
     }];
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(4.0 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
-        DKCacheRefreshStatsAsync(nil);
-        DKCacheCleanByRulesAsync(nil);
-    });
     gDKCacheTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     dispatch_source_set_timer(gDKCacheTimer, dispatch_time(DISPATCH_TIME_NOW, 300 * NSEC_PER_SEC),
                               300 * NSEC_PER_SEC, 30 * NSEC_PER_SEC);
     dispatch_source_set_event_handler(gDKCacheTimer, ^{ DKCacheCleanByRulesAsync(nil); });
     dispatch_resume(gDKCacheTimer);
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) {
+        dispatch_async(dispatch_get_main_queue(), ^{
+            DKCacheHandleLaunchOrReturn();
+            DKCacheCleanByRulesAsync(nil);
+        });
+    }
+}
+
+%ctor {
+    DKSettingsRegister(DKKeyCacheCleaner, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeAction(DKKeyCacheCleaner, @"缓存管理", nil,
+            ^(__unused AWESettingItemModel *it, UIViewController *presenter) {
+                DKCacheOpenPage(presenter);
+            });
+        return DKSettingsWithoutBackup(item);
+    });
+    DKSettingsRegister(DKKeyCacheEnabled, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyCacheEnabled, @"自动清理缓存",
+            @"开启后按容量上限/时间上限自动清理；启动清理和后台返回清理可单独开启。");
+        return DKSettingsOnChange(item, ^{ DKCacheCleanByRulesAsync(nil); });
+    });
+    DKSettingsRegister(DKKeyCacheOnLaunch, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyCacheOnLaunch, @"启动时清理",
+            @"抖音启动后延迟清空缓存，不依赖容量或时间规则。");
+        return DKSettingsOnChange(item, ^{ DKCacheInstallHooks(); });
+    });
+    DKSettingsRegister(DKKeyCacheOnReturn, ^AWESettingItemModel *{
+        AWESettingItemModel *item = DKMakeSwitch(DKKeyCacheOnReturn, @"从后台返回时清理",
+            @"从后台回到抖音时清空缓存；短暂打开控制中心不算后台返回。");
+        return DKSettingsOnChange(item, ^{ DKCacheInstallHooks(); });
+    });
+    DKSettingsRegister(DKKeyCacheMaxMB, ^AWESettingItemModel *{
+        return DKMakeUnitSlider(DKKeyCacheMaxMB, @"容量上限",
+            @"缓存总量超过该值时先清理最旧文件；设为 0 关闭容量限制。", 0, 8192, 0, @" MB", nil);
+    });
+    DKSettingsRegister(DKKeyCacheMaxAgeHours, ^AWESettingItemModel *{
+        return DKMakeUnitSlider(DKKeyCacheMaxAgeHours, @"时间上限",
+            @"删除超过该时长的缓存文件；设为 0 关闭时间限制。", 0, 720, 0, @" 小时", nil);
+    });
+
+    // 默认全部关闭时不安装观察者、不启动定时器、不扫描缓存，避免影响开屏。
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(2.0 * NSEC_PER_SEC)),
+                   dispatch_get_main_queue(), ^{
+        if (DKPrefBool(DKKeyCacheEnabled) || DKPrefBool(DKKeyCacheOnLaunch) || DKPrefBool(DKKeyCacheOnReturn))
+            DKCacheInstallHooks();
+    });
 }
