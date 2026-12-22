@@ -34,6 +34,8 @@ void DKLiveInfoRefreshAll(void);
 void DKLivePreviewRefreshAll(void);
 void DKLiveInfoInstallHooks(void);
 void DKLiveInfoResetPositions(void);
+void DKLivePreviewResetPositions(void);
+void DKLiveInfoShowToast(UIViewController *owner, NSString *title);
 
 /// 单颗液态玻璃胶囊（彩色圆点 + 文本）。
 @interface DKLiveGlassPillView : UIView

@@ -9,6 +9,7 @@
 #import "DKLiveInfo.h"
 #import "DKKeys.h"
 #import "DKUtils.h"
+#import "DKPrompt.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
 #import <math.h>
@@ -18,6 +19,8 @@ static const void *kDKLivePreviewStateKey = &kDKLivePreviewStateKey;
 static NSHashTable *gDKLivePreviewOwners;
 static NSMutableSet *gDKLivePreviewHooks;
 static BOOL gDKLivePreviewInstalling;
+static NSString *const kDKLivePreviewPosPrefix = @"DYKillerLivePreviewPos.";
+static NSString *const kDKLivePreviewPinnedPrefix = @"DYKillerLivePreviewPinned.";
 
 #pragma mark - 数据源
 
@@ -130,7 +133,7 @@ static long long DKLivePreviewViewerCount(NSArray *sources) {
 
 #pragma mark - 预览卡片状态
 
-@interface DKLivePreviewState : NSObject
+@interface DKLivePreviewState : NSObject <UIGestureRecognizerDelegate>
 @property(nonatomic, weak) UIViewController *owner;
 @property(nonatomic, strong) DKLiveInfoOverlayView *overlay;
 @property(nonatomic, strong) NSTimer *timer;
@@ -144,6 +147,11 @@ static long long DKLivePreviewViewerCount(NSArray *sources) {
 @property(nonatomic) NSUInteger generation;
 @property(nonatomic) NSUInteger attempts;
 @property(nonatomic) BOOL active;
+@property(nonatomic) BOOL dragging;
+@property(nonatomic) CGPoint dragOrigin;
+@property(nonatomic) CGSize dragBounds;
+@property(nonatomic, strong) UIPanGestureRecognizer *pan;
+@property(nonatomic, strong) UILongPressGestureRecognizer *hold;
 - (void)refresh;
 - (void)stop;
 - (void)applySettings;
@@ -156,9 +164,52 @@ static long long DKLivePreviewViewerCount(NSArray *sources) {
     [_overlay removeFromSuperview];
 }
 
+- (NSString *)positionPrefix {
+    UIView *root = self.owner.viewIfLoaded;
+    return CGRectGetWidth(root.bounds) > CGRectGetHeight(root.bounds) ? @"landscape" : @"portrait";
+}
+
+- (BOOL)pinned {
+    return [[NSUserDefaults standardUserDefaults] boolForKey:[kDKLivePreviewPinnedPrefix stringByAppendingString:self.positionPrefix]];
+}
+
+- (void)setPinned:(BOOL)pinned {
+    [[NSUserDefaults standardUserDefaults] setBool:pinned forKey:[kDKLivePreviewPinnedPrefix stringByAppendingString:self.positionPrefix]];
+}
+
+- (CGRect)available {
+    UIView *root = self.owner.viewIfLoaded;
+    CGRect bounds = root.bounds;
+    if (root.window) bounds = CGRectIntersection(bounds, [root convertRect:root.window.bounds fromView:root.window]);
+    return CGRectIsNull(bounds) ? CGRectZero : CGRectInset(bounds, 6, 6);
+}
+
+- (void)updateInteraction {
+    BOOL pinned = self.pinned;
+    if (pinned) self.dragging = NO;
+    self.pan.enabled = !pinned;
+    self.overlay.accessibilityHint = pinned ? @"位置已固定，长按取消固定" : @"拖动调整位置，长按固定";
+}
+
+- (void)savePosition {
+    if (!self.overlay) return;
+    CGRect available = [self available];
+    CGSize size = self.overlay.bounds.size;
+    if (available.size.width <= 0 || available.size.height <= 0) return;
+    CGFloat x = (self.overlay.frame.origin.x - available.origin.x) / MAX(1, available.size.width - size.width);
+    CGFloat y = (self.overlay.frame.origin.y - available.origin.y) / MAX(1, available.size.height - size.height);
+    NSString *prefix = [kDKLivePreviewPosPrefix stringByAppendingString:self.positionPrefix];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    [defaults setDouble:MAX(0, MIN(1, x)) forKey:[prefix stringByAppendingString:@".x"]];
+    [defaults setDouble:MAX(0, MIN(1, y)) forKey:[prefix stringByAppendingString:@".y"]];
+}
+
 - (void)removeOverlay {
+    self.dragging = NO;
     [self.overlay removeFromSuperview];
     self.overlay = nil;
+    self.pan = nil;
+    self.hold = nil;
 }
 
 - (void)stop {
@@ -169,40 +220,105 @@ static long long DKLivePreviewViewerCount(NSArray *sources) {
     [self removeOverlay];
 }
 
+- (void)handlePan:(UIPanGestureRecognizer *)pan {
+    UIView *root = self.owner.viewIfLoaded;
+    if (self.pinned || !self.active || !self.overlay || !root.window) { self.dragging = NO; return; }
+    CGRect available = [self available];
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        self.dragging = YES;
+        self.dragOrigin = self.overlay.frame.origin;
+        self.dragBounds = root.bounds.size;
+    }
+    if (!CGSizeEqualToSize(self.dragBounds, root.bounds.size)) { self.dragging = NO; [self place]; return; }
+    CGPoint translation = [pan translationInView:root];
+    CGSize size = self.overlay.bounds.size;
+    CGFloat x = MAX(CGRectGetMinX(available), MIN(self.dragOrigin.x + translation.x, CGRectGetMaxX(available) - size.width));
+    CGFloat y = MAX(CGRectGetMinY(available), MIN(self.dragOrigin.y + translation.y, CGRectGetMaxY(available) - size.height));
+    self.overlay.frame = CGRectMake(x, y, size.width, size.height);
+    if (pan.state == UIGestureRecognizerStateEnded) {
+        [self savePosition];
+        self.dragging = NO;
+        [self place];
+    } else if (pan.state == UIGestureRecognizerStateCancelled || pan.state == UIGestureRecognizerStateFailed) {
+        self.dragging = NO;
+        [self place];
+    }
+}
+
+- (void)handleLongPress:(UILongPressGestureRecognizer *)gesture {
+    if (gesture != self.hold || gesture.state != UIGestureRecognizerStateBegan || !self.overlay || self.dragging) return;
+    BOOL pinned = !self.pinned;
+    if (pinned) [self savePosition];
+    self.pinned = pinned;
+    [self updateInteraction];
+    UIImpactFeedbackGenerator *generator = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    [generator impactOccurred];
+    DKLiveInfoShowToast(self.owner, pinned ? @"位置已固定，长按可取消" : @"已取消固定，可拖动调整");
+}
+
 - (void)ensureOverlayInRoot:(UIView *)root {
     if (self.overlay) return;
     DKLiveInfoOverlayView *overlay = [[DKLiveInfoOverlayView alloc] initWithFrame:CGRectZero];
-    overlay.userInteractionEnabled = NO;
+    overlay.userInteractionEnabled = YES;
     [overlay applyStyle];
     self.overlay = overlay;
+    UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
+    pan.maximumNumberOfTouches = 1;
+    pan.delegate = self;
+    self.pan = pan;
+    [overlay addGestureRecognizer:pan];
+    UILongPressGestureRecognizer *hold = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(handleLongPress:)];
+    hold.minimumPressDuration = 0.4;
+    hold.allowableMovement = 12;
+    hold.delegate = self;
+    hold.cancelsTouchesInView = YES;
+    self.hold = hold;
+    [overlay addGestureRecognizer:hold];
+    [self updateInteraction];
     [root addSubview:overlay];
+    for (UIView *view = root.superview; view; view = view.superview) {
+        if (![view isKindOfClass:UIScrollView.class]) continue;
+        UIScrollView *scrollView = (UIScrollView *)view;
+        if (scrollView.panGestureRecognizer && scrollView.panGestureRecognizer != pan) {
+            [scrollView.panGestureRecognizer requireGestureRecognizerToFail:pan];
+        }
+    }
 }
 
 - (void)place {
     UIView *root = self.owner.viewIfLoaded;
-    if (!root || !self.overlay) return;
+    if (!root || !self.overlay || self.dragging) return;
     CGSize size = [self.overlay sizeThatFits:root.bounds.size];
     if (size.width <= 0 || size.height <= 0) {
         self.overlay.hidden = YES;
         return;
     }
-    UIEdgeInsets safe = root.safeAreaInsets;
-    CGFloat minX = safe.left + 12.0;
-    CGFloat maxX = root.bounds.size.width - safe.right - 12.0;
-    CGFloat minY = safe.top + 12.0;
-    CGFloat maxY = root.bounds.size.height - safe.bottom - 12.0;
-    CGFloat x = (root.bounds.size.width - size.width) * 0.5;
-    CGFloat y = root.bounds.size.height * 0.56 - size.height * 0.5;
-    UIView *anchor = DKLivePreviewAnchorView(root, 0);
-    if (anchor && anchor.window && !anchor.hidden && anchor.alpha > 0.01) {
-        CGRect anchorFrame = [anchor convertRect:anchor.bounds toView:root];
-        if (anchorFrame.size.width > 1 && anchorFrame.size.height > 1) {
-            x = CGRectGetMidX(anchorFrame) - size.width * 0.5;
-            y = CGRectGetMinY(anchorFrame) - size.height - 10.0;
+    CGRect available = [self available];
+    if (CGRectIsNull(available) || available.size.width < 72 || available.size.height < 24) {
+        self.overlay.hidden = YES;
+        return;
+    }
+    NSString *prefix = [kDKLivePreviewPosPrefix stringByAppendingString:self.positionPrefix];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSNumber *savedX = [defaults objectForKey:[prefix stringByAppendingString:@".x"]];
+    NSNumber *savedY = [defaults objectForKey:[prefix stringByAppendingString:@".y"]];
+    CGFloat x = CGRectGetMidX(available) - size.width * 0.5;
+    CGFloat y = available.origin.y + available.size.height * 0.56 - size.height * 0.5;
+    if ([savedX isKindOfClass:NSNumber.class] && [savedY isKindOfClass:NSNumber.class]) {
+        x = available.origin.x + MAX(0, MIN(1, savedX.doubleValue)) * MAX(0, available.size.width - size.width);
+        y = available.origin.y + MAX(0, MIN(1, savedY.doubleValue)) * MAX(0, available.size.height - size.height);
+    } else {
+        UIView *anchor = DKLivePreviewAnchorView(root, 0);
+        if (anchor && anchor.window && !anchor.hidden && anchor.alpha > 0.01) {
+            CGRect anchorFrame = [anchor convertRect:anchor.bounds toView:root];
+            if (anchorFrame.size.width > 1 && anchorFrame.size.height > 1) {
+                x = CGRectGetMidX(anchorFrame) - size.width * 0.5;
+                y = CGRectGetMinY(anchorFrame) - size.height - 10.0;
+            }
         }
     }
-    x = MAX(minX, MIN(x, MAX(minX, maxX - size.width)));
-    y = MAX(minY, MIN(y, MAX(minY, maxY - size.height)));
+    x = MAX(CGRectGetMinX(available), MIN(x, CGRectGetMaxX(available) - size.width));
+    y = MAX(CGRectGetMinY(available), MIN(y, CGRectGetMaxY(available) - size.height));
     CGRect frame = CGRectMake(round(x), round(y), size.width, size.height);
     if (!CGRectEqualToRect(self.overlay.frame, frame)) self.overlay.frame = frame;
     if (self.overlay.superview != root) [root addSubview:self.overlay];
@@ -333,6 +449,12 @@ static long long DKLivePreviewViewerCount(NSArray *sources) {
     }
 }
 
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gestureRecognizer {
+    if (gestureRecognizer == self.pan) return !self.pinned && !self.dragging;
+    if (gestureRecognizer == self.hold) return !self.dragging;
+    return YES;
+}
+
 @end
 
 #pragma mark - 激活与刷新
@@ -381,6 +503,20 @@ void DKLivePreviewRefreshAll(void) {
     }
 }
 
+void DKLivePreviewResetPositions(void) {
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    for (NSString *orientation in @[@"portrait", @"landscape"]) {
+        for (NSString *axis in @[@"x", @"y"]) [defaults removeObjectForKey:[[kDKLivePreviewPosPrefix stringByAppendingString:orientation] stringByAppendingFormat:@".%@", axis]];
+        [defaults removeObjectForKey:[kDKLivePreviewPinnedPrefix stringByAppendingString:orientation]];
+    }
+    for (UIViewController *owner in gDKLivePreviewOwners.allObjects) {
+        DKLivePreviewState *state = DKLivePreviewStateForOwner(owner, NO);
+        if (!state) continue;
+        [state updateInteraction];
+        [state place];
+    }
+}
+
 #pragma mark - 动态 Hook
 
 static void DKLivePreviewHookMethod(NSString *name, const char *arguments, NSInteger mode) {
@@ -419,7 +555,14 @@ static void DKLivePreviewHookMethod(NSString *name, const char *arguments, NSInt
                 [state stop];
             }
         } else if (mode == 0) {
-            if (state && state.active) {
+            if (state && !state.active && DKLiveInfoAnyCardEnabled() && owner.viewIfLoaded.window) {
+                CGRect frame = [owner.view convertRect:owner.view.bounds toView:owner.view.window];
+                CGRect intersection = CGRectIntersection(frame, owner.view.window.bounds);
+                if (!CGRectIsNull(intersection) && intersection.size.width * intersection.size.height >= frame.size.width * frame.size.height * 0.25) {
+                    state.active = YES;
+                    [state refresh];
+                }
+            } else if (state && state.active) {
                 if (!state.overlay) [state refresh];
                 else [state place];
             }
@@ -446,6 +589,8 @@ void DKLivePreviewInstallHooks(void) {
         DKLivePreviewHookMethod(@"configureWithModel:", "@", 3);
         DKLivePreviewHookMethod(@"setModel:", "@", 3);
         DKLivePreviewHookMethod(@"setViewModel:", "@", 3);
+        DKLivePreviewHookMethod(@"pageWillAppear:", "B", 1);
+        DKLivePreviewHookMethod(@"viewWillAppear:", "B", 1);
         DKLivePreviewHookMethod(@"pageDidAppear:", "B", 1);
         DKLivePreviewHookMethod(@"viewDidAppear:", "B", 1);
         DKLivePreviewHookMethod(@"pageWillDisappear:", "B", 2);

@@ -426,7 +426,7 @@ BOOL DKLiveInfoRoomAPIAvailable(Class cls) {
 
 #pragma mark - 直播间浮层
 
-static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
+void DKLiveInfoShowToast(UIViewController *owner, NSString *title) {
     UIWindowScene *scene = owner.viewIfLoaded.window.windowScene;
     if (!scene || !title.length) return;
     DKPromptContent *content = [DKPromptContent new];
@@ -588,7 +588,7 @@ static void DKLiveInfoToast(UIViewController *owner, NSString *title) {
     [self updateInteraction];
     UIImpactFeedbackGenerator *generator = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
     [generator impactOccurred];
-    DKLiveInfoToast(self.owner, pinned ? @"位置已固定，长按可取消" : @"已取消固定，可拖动调整");
+    DKLiveInfoShowToast(self.owner, pinned ? @"位置已固定，长按可取消" : @"已取消固定，可拖动调整");
 }
 
 - (void)ensureOverlayInRoot:(UIView *)root {
@@ -783,6 +783,7 @@ void DKLiveInfoResetPositions(void) {
         [state updateInteraction];
         [state place];
     }
+    DKLivePreviewResetPositions();
 }
 
 #pragma mark - 直播间动态 Hook
@@ -864,5 +865,9 @@ void DKLiveInfoInstallHooks(void) {
         dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
             DKLiveInfoInstallKnown();
         });
+        [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:nil
+                                                     usingBlock:^(__unused NSNotification *note) {
+            dispatch_async(dispatch_get_main_queue(), ^{ DKLiveInfoRefreshAll(); });
+        }];
     });
 }
