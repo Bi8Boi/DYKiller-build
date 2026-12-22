@@ -42,14 +42,21 @@ static UIWindow *DKConfirmTopWindow(UIWindow *preferred) {
     return preferred;
 }
 
+static id DKConfirmModelForObject(id object) {
+    if (!object) return nil;
+    for (NSString *key in @[ @"model", @"awemeModel", @"currentModel" ]) {
+        id value = DKConfirmSafeValue(object, key);
+        if (value && value != NSNull.null) return value;
+    }
+    return nil;
+}
+
 static id DKConfirmModelForView(UIView *view) {
     UIResponder *responder = view;
     while (responder) {
         if ([responder isKindOfClass:UIViewController.class]) {
-            for (NSString *key in @[ @"model", @"awemeModel", @"currentModel" ]) {
-                id value = DKConfirmSafeValue(responder, key);
-                if (value && value != NSNull.null) return value;
-            }
+            id model = DKConfirmModelForObject(responder);
+            if (model) return model;
         }
         responder = responder.nextResponder;
     }
@@ -210,6 +217,16 @@ static __weak DKConfirmDialogView *gDKConfirmDialog = nil;
 
 @end
 
+static CFTimeInterval gDKConfirmDoubleTapBypassUntil = 0;
+
+static BOOL DKConfirmDoubleTapNeedsPrompt(UIViewController *controller) {
+    if (!DKPrefBool(DKKeyConfirmLike)) return NO;
+    if (DKPrefBool(DKKeyDoubleTapOpenComment)) return NO;
+    if (DKInteractionConfirmBypassActive() || CACurrentMediaTime() < gDKConfirmDoubleTapBypassUntil) return NO;
+    if (DKConfirmModelState(DKConfirmModelForObject(controller), YES) == 1) return NO;
+    return YES;
+}
+
 static NSString *DKConfirmTitleForButton(AWEFeedVideoButton *button, BOOL like) {
     BOOL active = DKConfirmButtonIsActive(button, like);
     if (like) return active ? @"确认取消点赞?" : @"确认点赞?";
@@ -252,6 +269,58 @@ static NSString *DKConfirmTitleForButton(AWEFeedVideoButton *button, BOOL like) 
 
 %end
 
+%group DKConfirmDoubleTapPlayerHooks
+%hook AWEPlayInteractionViewController
+- (void)onPlayer:(id)player didDoubleClick:(id)event {
+    if (!DKConfirmDoubleTapNeedsPrompt(self)) {
+        %orig;
+        return;
+    }
+    if (gDKConfirmDialog) return;
+    UIWindow *window = DKConfirmTopWindow(self.viewIfLoaded.window);
+    if (!window) {
+        %orig;
+        return;
+    }
+    AWEPlayInteractionViewController *controller = self;
+    DKConfirmDialogView *dialog = [DKConfirmDialogView presentInWindow:window title:@"确认点赞?"
+        onConfirm:^{
+            gDKConfirmDoubleTapBypassUntil = CACurrentMediaTime() + 0.9;
+            gDKConfirmBypassDepth++;
+            [controller onPlayer:player didDoubleClick:event];
+            gDKConfirmBypassDepth--;
+        } onCancel:nil];
+    if (!dialog) %orig;
+}
+%end
+%end
+
+%group DKConfirmDoubleTapInteractionHooks
+%hook AWEPlayInteractionViewController
+- (void)onVideoPlayerViewDoubleClicked:(id)event {
+    if (!DKConfirmDoubleTapNeedsPrompt(self)) {
+        %orig;
+        return;
+    }
+    if (gDKConfirmDialog) return;
+    UIWindow *window = DKConfirmTopWindow(self.viewIfLoaded.window);
+    if (!window) {
+        %orig;
+        return;
+    }
+    AWEPlayInteractionViewController *controller = self;
+    DKConfirmDialogView *dialog = [DKConfirmDialogView presentInWindow:window title:@"确认点赞?"
+        onConfirm:^{
+            gDKConfirmDoubleTapBypassUntil = CACurrentMediaTime() + 0.9;
+            gDKConfirmBypassDepth++;
+            [controller onVideoPlayerViewDoubleClicked:event];
+            gDKConfirmBypassDepth--;
+        } onCancel:nil];
+    if (!dialog) %orig;
+}
+%end
+%end
+
 %ctor {
     DKSettingsRegister(DKKeyConfirmLike, ^AWESettingItemModel *{
         return DKMakeSwitch(DKKeyConfirmLike, @"点赞二次确认",
@@ -261,4 +330,11 @@ static NSString *DKConfirmTitleForButton(AWEFeedVideoButton *button, BOOL like) 
         return DKMakeSwitch(DKKeyConfirmFavorite, @"收藏二次确认",
             @"点击右侧收藏按钮时先弹出确认框，确认后才收藏或取消收藏；取消不改变状态。");
     });
+    Class feed = NSClassFromString(@"AWEPlayInteractionViewController");
+    if (feed && [feed instancesRespondToSelector:@selector(onPlayer:didDoubleClick:)]) {
+        %init(DKConfirmDoubleTapPlayerHooks);
+    }
+    if (feed && [feed instancesRespondToSelector:@selector(onVideoPlayerViewDoubleClicked:)]) {
+        %init(DKConfirmDoubleTapInteractionHooks);
+    }
 }
