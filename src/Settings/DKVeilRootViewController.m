@@ -79,6 +79,46 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
 
 #pragma mark - 行视图
 
+// 圆头圆角箭头，颜色与标题文字一致。
+@interface DKVeilChevronView : UIView
+@end
+
+@implementation DKVeilChevronView
+
+- (instancetype)initWithFrame:(CGRect)frame {
+    if (!(self = [super initWithFrame:frame])) return nil;
+    self.backgroundColor = UIColor.clearColor;
+    self.userInteractionEnabled = NO;
+    self.contentMode = UIViewContentModeRedraw;
+    return self;
+}
+
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    [self setNeedsDisplay];
+}
+
+- (void)drawRect:(CGRect)rect {
+    UIColor *ink = [DKVeilTextColor() resolvedColorWithTraitCollection:self.traitCollection];
+    UIBezierPath *path = [UIBezierPath bezierPath];
+    [path moveToPoint:CGPointMake(1.8, 2.1)];
+    [path addLineToPoint:CGPointMake(7.0, 7.5)];
+    [path addLineToPoint:CGPointMake(1.8, 12.9)];
+    path.lineWidth = 2.4;
+    path.lineCapStyle = kCGLineCapRound;
+    path.lineJoinStyle = kCGLineJoinRound;
+    [ink setStroke];
+    [path stroke];
+}
+
+@end
+
+static void DKVeilHaptic(void) {
+    UIImpactFeedbackGenerator *gen = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+    [gen prepare];
+    [gen impactOccurred];
+}
+
 @interface DKVeilRootRowView : UIControl
 @property (nonatomic, copy) NSString *title;
 @property (nonatomic, copy) NSString *symbol;
@@ -87,7 +127,7 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
 @property (nonatomic, strong) UIImageView *iconView;
 @property (nonatomic, strong) UILabel *titleLabel;
 @property (nonatomic, strong) UILabel *detailLabel;
-@property (nonatomic, strong) UIImageView *chevronView;
+@property (nonatomic, strong) DKVeilChevronView *chevronView;
 @property (nonatomic, strong) UIView *separator;
 @end
 
@@ -127,9 +167,7 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
         [self addSubview:_detailLabel];
     }
 
-    _chevronView = [[UIImageView alloc] initWithImage:DKVeilSymbolImage(@"chevron.right")];
-    _chevronView.contentMode = UIViewContentModeCenter;
-    _chevronView.tintColor = DKVeilTextColor();
+    _chevronView = [[DKVeilChevronView alloc] init];
     [self addSubview:_chevronView];
 
     _separator = [[UIView alloc] init];
@@ -657,6 +695,7 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
 }
 
 - (void)dk_pageRowTapped:(UIControl *)sender {
+    DKVeilHaptic();
     DKSettingsPage *page = objc_getAssociatedObject(sender, &kDKVeilPageKey);
     if (!page || !self.navigationController) return;
     DKSettingsSetCurrentPage(self);
@@ -668,6 +707,7 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
 }
 
 - (void)dk_actionRowTapped:(UIControl *)sender {
+    DKVeilHaptic();
     AWESettingItemModel *item = objc_getAssociatedObject(sender, &kDKVeilItemKey);
     if (!item || !item.cellTappedBlock) return;
     DKSettingsSetCurrentPage(self);
@@ -675,6 +715,7 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
 }
 
 - (void)dk_linkRowTapped:(UIControl *)sender {
+    DKVeilHaptic();
     NSNumber *action = objc_getAssociatedObject(sender, &kDKVeilLinkKey);
     if (!action) return;
     if (action.integerValue == DKSettingsLinkAuthor) DKSettingsShowAuthorCard(self.view);
@@ -682,6 +723,7 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
 }
 
 - (void)dk_backTapped {
+    DKVeilHaptic();
     UINavigationController *nav = self.navigationController;
     if (nav && nav.viewControllers.count > 1) {
         [nav popViewControllerAnimated:YES];
@@ -691,6 +733,7 @@ static UIImage *DKVeilSymbolImage(NSString *symbol) {
 }
 
 - (void)dk_searchTapped {
+    DKVeilHaptic();
     if (!self.navigationController) return;
     DKVeilSearchViewController *search = [[DKVeilSearchViewController alloc] init];
     search.rootPage = self;

@@ -15,6 +15,8 @@ static char kDKTintedIconKey;   // 已换成红色版本的图标，避免重复
 static char kDKIconTileKey;     // 2.0.7：iOS 设置式彩色圆角图标底块
 static char kDKTileGlyphKey;    // 已换成白色字形的图标（挂在 iconView 上）
 static char kDKWhiteGlyphCacheKey; // 原图标 → 白色字形缓存（挂在原 UIImage 上）
+static char kDKChevronOrigKey;
+static char kDKChevronAppliedKey;
 
 static const CGFloat kDKInfoHitSide = 28.0;
 // 热区比图标宽，左缘往回收，图标与标题文字间距约 4pt。
@@ -196,6 +198,68 @@ static BOOL DKIconTileLayout(AWESettingsTableViewCell *cell) {
     return YES;
 }
 
+static UIColor *DKCellInkColor(void) {
+    return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *trait) {
+        return trait.userInterfaceStyle == UIUserInterfaceStyleDark
+            ? [UIColor colorWithRed:0xF5 / 255.0 green:0xF5 / 255.0 blue:0xF7 / 255.0 alpha:1.0]
+            : [UIColor colorWithRed:0x11 / 255.0 green:0x11 / 255.0 blue:0x13 / 255.0 alpha:1.0];
+    }];
+}
+
+static UIImage *DKVeilChevronImage(void) {
+    UIGraphicsImageRendererFormat *format = [UIGraphicsImageRendererFormat defaultFormat];
+    format.opaque = NO;
+    UIImage *image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10.0, 17.0) format:format]
+        imageWithActions:^(__unused UIGraphicsImageRendererContext *context) {
+            UIBezierPath *path = [UIBezierPath bezierPath];
+            [path moveToPoint:CGPointMake(1.8, 2.1)];
+            [path addLineToPoint:CGPointMake(7.0, 7.5)];
+            [path addLineToPoint:CGPointMake(1.8, 12.9)];
+            path.lineWidth = 2.4;
+            path.lineCapStyle = kCGLineCapRound;
+            path.lineJoinStyle = kCGLineJoinRound;
+            [UIColor.whiteColor setStroke];
+            [path stroke];
+        }];
+    return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+}
+
+static void DKChevronScanView(AWESettingsTableViewCell *cell, UIView *view, UIImageView *iconView,
+                              UIColor *ink, int depth) {
+    if (!view || depth > 5) return;
+    if (view != iconView && [view isKindOfClass:UIImageView.class]) {
+        UIImageView *iv = (UIImageView *)view;
+        UIImage *image = iv.image;
+        CGRect rect = [iv convertRect:iv.bounds toView:cell];
+        BOOL rightSide = CGRectGetMidX(rect) > CGRectGetWidth(cell.bounds) * 0.68;
+        BOOL small = image && image.size.width > 0 && image.size.height > 0
+            && image.size.width <= 28.0 && image.size.height <= 28.0;
+        if (rightSide && small && !iv.hidden) {
+            if (!objc_getAssociatedObject(iv, &kDKChevronAppliedKey)) {
+                objc_setAssociatedObject(iv, &kDKChevronOrigKey, image, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            iv.image = DKVeilChevronImage();
+            iv.contentMode = UIViewContentModeCenter;
+            iv.tintColor = ink;
+            objc_setAssociatedObject(iv, &kDKChevronAppliedKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            return;
+        }
+    }
+    for (UIView *sub in view.subviews) {
+        if (sub == iconView) continue;
+        if ([sub isKindOfClass:UISwitch.class] || [sub isKindOfClass:UISegmentedControl.class]
+            || [sub isKindOfClass:UISlider.class] || [sub isKindOfClass:UITextField.class]) continue;
+        DKChevronScanView(cell, sub, iconView, ink, depth + 1);
+    }
+}
+
+static void DKChevronLayout(AWESettingsTableViewCell *cell) {
+    AWESettingItemModel *item = [cell respondsToSelector:@selector(itemModel)] ? cell.itemModel : nil;
+    UIImageView *iconView = [cell respondsToSelector:@selector(iconImageView)] ? cell.iconImageView : nil;
+    if (!DKSettingsIsOwnItem(item)) return;
+    DKChevronScanView(cell, cell.contentView, iconView, DKCellInkColor(), 0);
+}
+
 static void DKIconAppearanceLayout(AWESettingsTableViewCell *cell) {
     AWESettingItemModel *item = [cell respondsToSelector:@selector(itemModel)] ? cell.itemModel : nil;
     UIImageView *iconView = [cell respondsToSelector:@selector(iconImageView)] ? cell.iconImageView : nil;
@@ -221,12 +285,14 @@ static void DKIconAppearanceLayout(AWESettingsTableViewCell *cell) {
     %orig;
     DKInfoButtonLayout(self);
     DKIconAppearanceLayout(self);
+    DKChevronLayout(self);
 }
 
 // 抖音在这里按深浅色重配标题与图标颜色，红色图标要在它之后补上。
 - (void)updateSubviewsColor {
     %orig;
     DKIconAppearanceLayout(self);
+    DKChevronLayout(self);
 }
 
 // 抖音在这里强制完成 containerView 布局，标题 frame 此时已是最终值。
@@ -234,12 +300,14 @@ static void DKIconAppearanceLayout(AWESettingsTableViewCell *cell) {
     %orig;
     DKInfoButtonLayout(self);
     DKIconAppearanceLayout(self);
+    DKChevronLayout(self);
 }
 
 - (void)layoutSubviews {
     %orig;
     DKInfoButtonLayout(self);
     DKIconAppearanceLayout(self);
+    DKChevronLayout(self);
 }
 
 %new

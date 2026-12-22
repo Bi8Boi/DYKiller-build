@@ -634,6 +634,11 @@ static AWESettingItemModel *DKOwnItemAtIndexPath(AWESettingBaseViewController *p
         [tableView deselectRowAtIndexPath:indexPath animated:NO];
         return;
     }
+    if (item) {
+        UIImpactFeedbackGenerator *gen = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
+        [gen prepare];
+        [gen impactOccurred];
+    }
     %orig;
 }
 
