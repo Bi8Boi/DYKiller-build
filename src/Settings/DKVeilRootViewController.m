@@ -1003,6 +1003,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
 @property (nonatomic, assign) BOOL isRoot;
 @property (nonatomic, strong) UITableView *table;
 @property (nonatomic, strong) UIVisualEffectView *topBarBlur;
+@property (nonatomic, strong) CAGradientLayer *topBarMask;
 @property (nonatomic, strong) UIView *topBar;
 @property (nonatomic, strong) UIButton *backButton;
 @property (nonatomic, strong) UIButton *wrenchButton;
@@ -1051,14 +1052,6 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
 }
 
 - (UIVisualEffect *)dk_topBarEffect {
-    UIUserInterfaceStyle style = self.overrideUserInterfaceStyle;
-    if (style == UIUserInterfaceStyleUnspecified) style = self.traitCollection.userInterfaceStyle;
-    if (@available(iOS 26.0, *)) {
-        UIGlassEffect *glass = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
-        glass.interactive = NO;
-        glass.tintColor = DKGlassOpacityTint(DKGlassTintForStyle(style), YES, style, 0.45);
-        return glass;
-    }
     return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
 }
 
@@ -1071,6 +1064,12 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     self.topBarBlur.userInteractionEnabled = NO;
     self.topBarBlur.clipsToBounds = YES;
     self.topBarBlur.alpha = 0.0;
+    self.topBarMask = [CAGradientLayer layer];
+    self.topBarMask.colors = @[ (id)UIColor.blackColor.CGColor, (id)UIColor.blackColor.CGColor, (id)UIColor.clearColor.CGColor ];
+    self.topBarMask.locations = @[ @0.0, @0.68, @1.0 ];
+    self.topBarMask.startPoint = CGPointMake(0.5, 0.0);
+    self.topBarMask.endPoint = CGPointMake(0.5, 1.0);
+    self.topBarBlur.layer.mask = self.topBarMask;
     [self.view addSubview:self.topBarBlur];
 
     self.topBar = [[UIView alloc] init];
@@ -1269,6 +1268,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     CGFloat safeTop = self.view.safeAreaInsets.top;
     CGFloat barH = 44.0;
     self.topBarBlur.frame = CGRectMake(0.0, 0.0, w, safeTop + barH);
+    self.topBarMask.frame = self.topBarBlur.bounds;
     if (!self.topBarBlur.effect && w > 8.0 && safeTop + barH > 8.0) {
         self.topBarBlur.effect = [self dk_topBarEffect];
     }
@@ -1496,7 +1496,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     CGFloat offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
     CGFloat progress = MIN(1.0, MAX(0.0, offset / 28.0));
     progress = progress * progress * (3.0 - 2.0 * progress);
-    self.topBarBlur.alpha = progress * 0.85;
+    self.topBarBlur.alpha = progress * 0.9;
 }
 
 - (void)dk_backTapped {
