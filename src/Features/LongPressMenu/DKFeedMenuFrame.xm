@@ -173,18 +173,25 @@ static void DKFeedFrameCenterViews(NSArray<UIView *> *views, UIView *host, CGRec
     }
 }
 
+static id DKFeedFrameValue(id object, NSString *selectorName) {
+    SEL selector = NSSelectorFromString(selectorName);
+    if (!object || ![object respondsToSelector:selector]) return nil;
+    return ((id (*)(id, SEL))objc_msgSend)(object, selector);
+}
+
 void DKFeedMenuFrameCenterCellContent(UIView *cell, UIView *host, CGRect targetRect) {
     if (!cell || !host) return;
     Class rowClass = NSClassFromString(@"AWELongPressPanelSettingCell");
     if (!rowClass || ![cell isKindOfClass:rowClass]) return;
-    AWELongPressPanelSettingCell *row = (AWELongPressPanelSettingCell *)cell;
-    UIView *total = [row respondsToSelector:@selector(totalView)] ? row.totalView : nil;
-    UIView *right = [row respondsToSelector:@selector(rightSubView)] ? row.rightSubView : nil;
+    UIView *total = DKFeedFrameValue(cell, @"totalView");
+    UIView *right = DKFeedFrameValue(cell, @"rightSubView");
+    if (![total isKindOfClass:UIView.class]) total = nil;
+    if (![right isKindOfClass:UIView.class]) right = nil;
     if (total && !total.hidden && !CGRectIsEmpty(total.bounds)) return;
     if (right && !right.hidden && !CGRectIsEmpty(right.bounds)) return;
-    UIView *icon = [row respondsToSelector:@selector(iconImageView)] ? row.iconImageView : nil;
-    UIView *title = [row respondsToSelector:@selector(titleLable)] ? row.titleLable : nil;
-    if (!icon || !title) return;
+    UIView *icon = DKFeedFrameValue(cell, @"iconImageView");
+    UIView *title = DKFeedFrameValue(cell, @"titleLable");
+    if (![icon isKindOfClass:UIView.class] || ![title isKindOfClass:UIView.class]) return;
     DKFeedFrameCenterViews(@[ icon, title ], host, targetRect);
 }
 
@@ -276,7 +283,8 @@ static void DKFeedFrameApplyGenericCell(UIView *cell) {
 static void DKFeedFrameApplyHorizontalCell(UIView *cell) {
     if (!cell || [cell.superview isKindOfClass:UIControl.class]) return;
     if (!DKFeedFrameCellAllowed(cell)) return;
-    UIView *host = cell.contentView;
+    UICollectionViewCell *collectionCell = (UICollectionViewCell *)cell;
+    UIView *host = collectionCell.contentView;
     if (!host || CGRectIsEmpty(cell.bounds)) return;
     DKFeedFrameCellState *state = DKFeedFrameStateForCell(cell);
     if (!DKFeedMenuFrameEnabled()) {
@@ -289,7 +297,7 @@ static void DKFeedFrameApplyHorizontalCell(UIView *cell) {
     CGRect card = CGRectInset(cell.bounds, 3.0, 2.0);
     frameView.frame = [host convertRect:card fromView:cell];
     frameView.hidden = NO;
-    DKFeedMenuFrameApplyView(frameView, cell, cell.isHighlighted);
+    DKFeedMenuFrameApplyView(frameView, cell, collectionCell.isHighlighted);
     if ([cell respondsToSelector:@selector(setSeparatorHidden:)]) {
         ((void (*)(id, SEL, BOOL))objc_msgSend)(cell, @selector(setSeparatorHidden:), YES);
     }
