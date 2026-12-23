@@ -236,15 +236,26 @@ static void DKDisableHDRHookObjectSetterForceNil(Class cls, NSString *selectorNa
 /// 抖音实际播放页用 TTMetalViewVP + CAMetalLayer 渲染（不是 AVPlayerLayer）。
 /// HDR 视频的 EDR 高亮由 CAMetalLayer.wantsExtendedDynamicRangeContent / EDRMetadata 控制，
 /// 这里从渲染层强制关闭，避免只改 AWE 标志但画面仍按 HDR/EDR 输出。
+static NSString *gDKDisableHDRStandardDynamicRange = nil;
+
+/// 不直接解引用 CADynamicRangeStandard 符号（iOS 27 上可能不是对象指针），
+/// 改为读取一个全新 CALayer 的原生默认值，拿到系统真正使用的标准动态范围常量。
+static void DKDisableHDRProbeStandardDynamicRange(void) {
+    if (gDKDisableHDRStandardDynamicRange) return;
+    Class layer = NSClassFromString(@"CALayer");
+    if (!layer) return;
+    SEL getSel = NSSelectorFromString(@"preferredDynamicRange");
+    if (![layer instancesRespondToSelector:getSel]) return;
+    id probe = ((id (*)(id, SEL))objc_msgSend)(layer, @selector(layer));
+    if (!probe) return;
+    id value = ((id (*)(id, SEL))objc_msgSend)(probe, getSel);
+    if ([value isKindOfClass:NSString.class]) {
+        gDKDisableHDRStandardDynamicRange = [value copy];
+    }
+}
+
 static NSString *DKDisableHDRStandardDynamicRange(void) {
-    static NSString *value;
-    static dispatch_once_t onceToken;
-    dispatch_once(&onceToken, ^{
-        CFStringRef *sym = (CFStringRef *)dlsym(RTLD_DEFAULT, "CADynamicRangeStandard");
-        if (sym && *sym) value = (__bridge NSString *)(*sym);
-        if (!value) value = @"CADynamicRangeStandard";
-    });
-    return value;
+    return gDKDisableHDRStandardDynamicRange;
 }
 
 /// iOS 26+ 的 CALayer.preferredDynamicRange（CADynamicRangeConstrainedHigh / Standard）：
@@ -252,6 +263,7 @@ static NSString *DKDisableHDRStandardDynamicRange(void) {
 static void DKDisableHDRInstallPreferredDynamicRangeHooks(void) {
     Class layer = NSClassFromString(@"CALayer");
     if (!layer) return;
+    DKDisableHDRProbeStandardDynamicRange();
     SEL setSel = NSSelectorFromString(@"setPreferredDynamicRange:");
     Method setMethod = class_getInstanceMethod(layer, setSel);
     if (setMethod && method_getNumberOfArguments(setMethod) == 3) {
@@ -264,28 +276,13 @@ static void DKDisableHDRInstallPreferredDynamicRangeHooks(void) {
             if (![DKDisableHDRHookedSet() containsObject:token]) {
                 IMP original = method_getImplementation(setMethod);
                 id block = ^(id self, SEL _cmd, id value) {
-                    if (DKDisableHDRPref()) value = DKDisableHDRStandardDynamicRange();
+                    if (DKDisableHDRPref()) {
+                        NSString *standard = DKDisableHDRStandardDynamicRange();
+                        if (standard) value = standard;
+                    }
                     ((void (*)(id, SEL, id))original)(self, _cmd, value);
                 };
                 DKDisableHDRInstallReplacement(layer, setSel, setMethod, imp_implementationWithBlock(block));
-                [DKDisableHDRHookedSet() addObject:token];
-            }
-        }
-    }
-    SEL getSel = NSSelectorFromString(@"preferredDynamicRange");
-    Method getMethod = class_getInstanceMethod(layer, getSel);
-    if (getMethod) {
-        char returnType[32] = {0};
-        method_getReturnType(getMethod, returnType, sizeof(returnType));
-        if (*DKDisableHDRStrippedType(returnType) == '@') {
-            NSString *token = [NSString stringWithFormat:@"%s|%@|getO", class_getName(layer), @"preferredDynamicRange"];
-            if (![DKDisableHDRHookedSet() containsObject:token]) {
-                IMP original = method_getImplementation(getMethod);
-                id block = ^id(id self, SEL _cmd) {
-                    if (DKDisableHDRPref()) return DKDisableHDRStandardDynamicRange();
-                    return ((id (*)(id, SEL))original)(self, _cmd);
-                };
-                DKDisableHDRInstallReplacement(layer, getSel, getMethod, imp_implementationWithBlock(block));
                 [DKDisableHDRHookedSet() addObject:token];
             }
         }
@@ -301,7 +298,10 @@ static void DKDisableHDRApplyToLayer(id layer) {
         ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setEDRMetadata:), nil);
     }
     if ([layer respondsToSelector:@selector(setPreferredDynamicRange:)]) {
-        ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setPreferredDynamicRange:), DKDisableHDRStandardDynamicRange());
+        NSString *standard = DKDisableHDRStandardDynamicRange();
+        if (standard) {
+            ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setPreferredDynamicRange:), standard);
+        }
     }
 }
 
