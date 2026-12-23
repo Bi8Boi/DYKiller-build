@@ -615,6 +615,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeySkipAdChapters, @"ic_playerarrow_outlined"),
             DKRow(DKKeyPlaybackClearButton, @"ic_fullscreen_outlined_16"),
             DKRow(DKKeyPlaybackClearKeepProgress, @"ic_playertime_outlined_20"),
+            DKRow(DKKeyPlaybackClearKeepDock, @"ic_module_outlined_20"),
             DKRow(DKKeyPlaybackClearButtonIcon, @"ic_fullscreen_outlined_16"),
             DKRow(DKMediaInfoExportSettingsKey, @"ic_text_outlined_20"),
         ]),

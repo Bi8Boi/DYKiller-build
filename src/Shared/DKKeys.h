@@ -343,6 +343,8 @@ static NSString *const DKKeyPlaybackFullscreenMode         = @"DYKillerPlaybackF
 static NSString *const DKKeyPlaybackDanmakuMode            = @"DYKillerPlaybackDanmakuMode";
 static NSString *const DKKeyPlaybackClearButton = @"DYKillerPlaybackClearButton";
 static NSString *const DKKeyPlaybackClearKeepProgress = @"DYKillerPlaybackClearKeepProgress";
+// 一键清屏时保留底部菜单栏（底栏）：默认关闭（清屏时隐藏底栏），开启后保持底栏可见。
+static NSString *const DKKeyPlaybackClearKeepDock = @"DYKillerPlaybackClearKeepDock";
 static NSString *const DKKeyPlaybackClearButtonIcon = @"DYKillerPlaybackClearButtonIcon";
 static NSString *const DKKeyPlaybackRemoveTopicSticker = @"DYKillerPlaybackRemoveTopicSticker";
 static NSString *const DKKeyAutoPlay = @"DYKillerAutoPlay";

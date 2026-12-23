@@ -169,12 +169,21 @@ static void DKChromeReconcile(UIView *view, BOOL mounting) {
     // in between must not preempt that fade. New roots sync immediately below.
     if (!mounting && DKSmartCleanChromeTransitionPending()) return;
     AWEPlayInteractionViewController *page = (id)DKSmartCleanPlaybackPageInWindow(view.window);
-    BOOL hide = DKSmartCleanIsImmersiveCoreActiveForPage(page) && DKChromeBelongsToPage(view, page);
-    if (hide && DKSmartCleanIsQuickClearActiveForPage(page)) {
-        if ([view isKindOfClass:%c(AWENormalModeTabBar)]) hide = NO;
-        if (([view isKindOfClass:%c(AWEDPlayerProgressContainerView)]
-            || [view isKindOfClass:%c(AWEStoryProgressContainerView)])
-            && DKPrefBool(DKKeyPlaybackClearKeepProgress)) hide = NO;
+    BOOL belongs = DKChromeBelongsToPage(view, page);
+    BOOL immersive = DKSmartCleanIsImmersiveCoreActiveForPage(page);
+    BOOL quickClear = DKSmartCleanIsQuickClearActiveForPage(page);
+    BOOL hide = immersive && belongs;
+    if (quickClear && belongs) {
+        BOOL dock = [view isKindOfClass:%c(AWENormalModeTabBar)];
+        if (dock) {
+            // 一键清屏默认隐藏底栏；开启“清屏时保留底栏”后保持底栏可见。
+            hide = !DKPrefBool(DKKeyPlaybackClearKeepDock);
+        } else if (hide
+            && ([view isKindOfClass:%c(AWEDPlayerProgressContainerView)]
+                || [view isKindOfClass:%c(AWEStoryProgressContainerView)])
+            && DKPrefBool(DKKeyPlaybackClearKeepProgress)) {
+            hide = NO;
+        }
     }
     DKChromeSetHidden(view, hide);
 }

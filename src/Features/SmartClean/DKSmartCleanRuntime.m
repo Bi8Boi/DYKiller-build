@@ -905,6 +905,7 @@ void DKSmartCleanQuickClearFeedDidDisappear(UIViewController *owner) {
     if (activeOwner != owner) return;
     [button applyToPage:nil];
     button.hidden = YES;
+    DKSmartCleanScheduleRefresh(@"feed.immersive-chrome");
 }
 
 void DKSmartCleanQuickClearCell(UIViewController *owner, UITableViewCell *cell, BOOL displaying) {
@@ -1817,14 +1818,19 @@ __attribute__((constructor))
 static void DKRegisterClearButtonSetting(void) {
     dispatch_block_t refresh = ^{
         for (UIWindow *window in gSmartCleanWindows.keyEnumerator.allObjects) DKClearButtonRefreshInWindow(window);
+        DKSmartCleanScheduleRefresh(@"feed.immersive-chrome");
     };
     DKSettingsRegister(DKKeyPlaybackClearButton, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyPlaybackClearButton, @"一键清屏按钮",
-            @"默认在信息流右下角。点按显示或隐藏播放控件，保留底部菜单栏。长按可锁定或解锁拖动。"), refresh);
+            @"默认在信息流右下角。点按显示或隐藏播放控件，底栏保留可在下方设置。长按可锁定或解锁拖动。"), refresh);
     });
     DKSettingsRegister(DKKeyPlaybackClearKeepProgress, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeSwitch(DKKeyPlaybackClearKeepProgress, @"清屏时保留进度条",
             @"一键清屏时保留视频进度条和图集分段进度条，默认关闭。"), refresh);
+    });
+    DKSettingsRegister(DKKeyPlaybackClearKeepDock, ^AWESettingItemModel *{
+        return DKSettingsOnChange(DKMakeSwitch(DKKeyPlaybackClearKeepDock, @"清屏时保留底栏",
+            @"开启后一键清屏时保留底部菜单栏；关闭后清屏时隐藏底栏，默认关闭。"), refresh);
     });
     DKSettingsRegister(DKKeyPlaybackClearButtonIcon, ^AWESettingItemModel *{
         return DKSettingsOnChange(DKMakeChoice(DKKeyPlaybackClearButtonIcon, @"一键清屏按钮样式",
