@@ -1052,7 +1052,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
 }
 
 - (UIVisualEffect *)dk_topBarEffect {
-    return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
+    return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial];
 }
 
 - (void)viewDidLoad {
@@ -1066,7 +1066,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     self.topBarBlur.alpha = 0.0;
     self.topBarMask = [CAGradientLayer layer];
     self.topBarMask.colors = @[ (id)UIColor.blackColor.CGColor, (id)UIColor.blackColor.CGColor, (id)UIColor.clearColor.CGColor ];
-    self.topBarMask.locations = @[ @0.0, @0.68, @1.0 ];
+    self.topBarMask.locations = @[ @0.0, @0.60, @1.0 ];
     self.topBarMask.startPoint = CGPointMake(0.5, 0.0);
     self.topBarMask.endPoint = CGPointMake(0.5, 1.0);
     self.topBarBlur.layer.mask = self.topBarMask;
@@ -1496,7 +1496,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     CGFloat offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
     CGFloat progress = MIN(1.0, MAX(0.0, offset / 28.0));
     progress = progress * progress * (3.0 - 2.0 * progress);
-    self.topBarBlur.alpha = progress * 0.9;
+    self.topBarBlur.alpha = progress;
 }
 
 - (void)dk_backTapped {
