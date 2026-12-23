@@ -122,6 +122,52 @@ static void DKDisableHDRHookBoolSetter(Class cls, NSString *selectorName) {
     [hooked addObject:token];
 }
 
+/// 带一个对象参数的 BOOL getter（如 TTVideoEngineOwnPlayer.isHDR10Video:）：开启时固定返回 NO。
+static void DKDisableHDRHookBoolGetterWithObjectArg(Class cls, NSString *selectorName) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|getB1", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method || method_getNumberOfArguments(method) != 3) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    char argType[32] = {0};
+    method_getArgumentType(method, 2, argType, sizeof(argType));
+    if (!DKDisableHDRIsBoolType(returnType) || *DKDisableHDRStrippedType(argType) != '@') return;
+    IMP original = method_getImplementation(method);
+    id block = ^BOOL(id self, id arg) {
+        if (DKDisableHDRPref()) return NO;
+        return ((BOOL (*)(id, SEL, id))original)(self, sel, arg);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
+}
+
+/// 带一个对象参数、返回对象的方法（如 buildHDRConfig:）：开启时返回 nil。
+static void DKDisableHDRHookObjectGetterNilWithObjectArg(Class cls, NSString *selectorName) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|getO1", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method || method_getNumberOfArguments(method) != 3) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    char argType[32] = {0};
+    method_getArgumentType(method, 2, argType, sizeof(argType));
+    if (*DKDisableHDRStrippedType(returnType) != '@' || *DKDisableHDRStrippedType(argType) != '@') return;
+    IMP original = method_getImplementation(method);
+    id block = ^id(id self, id arg) {
+        if (DKDisableHDRPref()) return nil;
+        return ((id (*)(id, SEL, id))original)(self, sel, arg);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
+}
+
 /// 无参 void 方法（如 setEnablePlayHDRMode）：开启禁用 HDR 时直接拦截，不进入 HDR 播放模式。
 static void DKDisableHDRHookVoidMethod(Class cls, NSString *selectorName) {
     if (!cls || !selectorName.length) return;
@@ -236,56 +282,62 @@ static void DKDisableHDRHookObjectSetterForceNil(Class cls, NSString *selectorNa
 /// 抖音实际播放页用 TTMetalViewVP + CAMetalLayer 渲染（不是 AVPlayerLayer）。
 /// HDR 视频的 EDR 高亮由 CAMetalLayer.wantsExtendedDynamicRangeContent / EDRMetadata 控制，
 /// 这里从渲染层强制关闭，避免只改 AWE 标志但画面仍按 HDR/EDR 输出。
-static NSString *gDKDisableHDRStandardDynamicRange = nil;
-
-/// 不直接解引用 CADynamicRangeStandard 符号（iOS 27 上可能不是对象指针），
-/// 改为读取一个全新 CALayer 的原生默认值，拿到系统真正使用的标准动态范围常量。
-static void DKDisableHDRProbeStandardDynamicRange(void) {
-    if (gDKDisableHDRStandardDynamicRange) return;
-    Class layer = NSClassFromString(@"CALayer");
-    if (!layer) return;
-    SEL getSel = NSSelectorFromString(@"preferredDynamicRange");
-    if (![layer instancesRespondToSelector:getSel]) return;
-    id probe = ((id (*)(id, SEL))objc_msgSend)(layer, @selector(layer));
-    if (!probe) return;
-    id value = ((id (*)(id, SEL))objc_msgSend)(probe, getSel);
-    if ([value isKindOfClass:NSString.class]) {
-        gDKDisableHDRStandardDynamicRange = [value copy];
-    }
+/// 与 DYins 的 DYInsPro_DisableGlobalHDR 一致：iOS 17+ 的 CAMetalLayer.preferredImageDynamicRange
+/// 是整数枚举（1 = Standard），比 CALayer.preferredDynamicRange（对象/字符串常量）更安全。
+/// 开启禁用 HDR 时 getter 固定返回 1，setter 强制写入 1，不触碰 preferredDynamicRange。
+static BOOL DKDisableHDRIsIntegerType(const char *type) {
+    char c = *DKDisableHDRStrippedType(type);
+    return c == 'q' || c == 'Q' || c == 'i' || c == 'I' || c == 'l' || c == 'L' || c == 's' || c == 'S';
 }
 
-static NSString *DKDisableHDRStandardDynamicRange(void) {
-    return gDKDisableHDRStandardDynamicRange;
+static void DKDisableHDRHookIntegerGetterValue(Class cls, NSString *selectorName, NSInteger value) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|getInt", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    if (!DKDisableHDRIsIntegerType(returnType)) return;
+    IMP original = method_getImplementation(method);
+    id block = ^NSInteger(id self) {
+        if (DKDisableHDRPref()) return value;
+        return ((NSInteger (*)(id, SEL))original)(self, sel);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
 }
 
-/// iOS 26+ 的 CALayer.preferredDynamicRange（CADynamicRangeConstrainedHigh / Standard）：
-/// 开启禁用 HDR 时强制回落 Standard，避免系统/插件把图层或视频输出标记为高动态范围。
-static void DKDisableHDRInstallPreferredDynamicRangeHooks(void) {
-    Class layer = NSClassFromString(@"CALayer");
-    if (!layer) return;
-    DKDisableHDRProbeStandardDynamicRange();
-    SEL setSel = NSSelectorFromString(@"setPreferredDynamicRange:");
-    Method setMethod = class_getInstanceMethod(layer, setSel);
-    if (setMethod && method_getNumberOfArguments(setMethod) == 3) {
-        char returnType[32] = {0};
-        method_getReturnType(setMethod, returnType, sizeof(returnType));
-        char argType[32] = {0};
-        method_getArgumentType(setMethod, 2, argType, sizeof(argType));
-        if (DKDisableHDRIsVoidType(returnType) && *DKDisableHDRStrippedType(argType) == '@') {
-            NSString *token = [NSString stringWithFormat:@"%s|%@|setONil", class_getName(layer), @"setPreferredDynamicRange:"];
-            if (![DKDisableHDRHookedSet() containsObject:token]) {
-                IMP original = method_getImplementation(setMethod);
-                id block = ^(id self, id value) {
-                    if (DKDisableHDRPref()) {
-                        NSString *standard = DKDisableHDRStandardDynamicRange();
-                        if (standard) value = standard;
-                    }
-                    ((void (*)(id, SEL, id))original)(self, setSel, value);
-                };
-                DKDisableHDRInstallReplacement(layer, setSel, setMethod, imp_implementationWithBlock(block));
-                [DKDisableHDRHookedSet() addObject:token];
-            }
-        }
+static void DKDisableHDRHookIntegerSetterValue(Class cls, NSString *selectorName, NSInteger value) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|setInt", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method || method_getNumberOfArguments(method) != 3) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    if (!DKDisableHDRIsVoidType(returnType)) return;
+    char argType[32] = {0};
+    method_getArgumentType(method, 2, argType, sizeof(argType));
+    if (!DKDisableHDRIsIntegerType(argType)) return;
+    IMP original = method_getImplementation(method);
+    id block = ^(id self, NSInteger newValue) {
+        if (DKDisableHDRPref()) newValue = value;
+        ((void (*)(id, SEL, NSInteger))original)(self, sel, newValue);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
+}
+
+static void DKDisableHDRInstallPreferredImageDynamicRangeHooks(void) {
+    Class metalLayer = NSClassFromString(@"CAMetalLayer");
+    if (metalLayer) {
+        DKDisableHDRHookIntegerGetterValue(metalLayer, @"preferredImageDynamicRange", 1);
+        DKDisableHDRHookIntegerSetterValue(metalLayer, @"setPreferredImageDynamicRange:", 1);
     }
 }
 
@@ -297,11 +349,8 @@ static void DKDisableHDRApplyToLayer(id layer) {
     if ([layer respondsToSelector:@selector(setEDRMetadata:)]) {
         ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setEDRMetadata:), nil);
     }
-    if ([layer respondsToSelector:@selector(setPreferredDynamicRange:)]) {
-        NSString *standard = DKDisableHDRStandardDynamicRange();
-        if (standard) {
-            ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setPreferredDynamicRange:), standard);
-        }
+    if ([layer respondsToSelector:@selector(setPreferredImageDynamicRange:)]) {
+        ((void (*)(id, SEL, NSInteger))objc_msgSend)(layer, @selector(setPreferredImageDynamicRange:), 1);
     }
 }
 
@@ -381,7 +430,7 @@ static void DKDisableHDRInstallRenderHooks(void) {
         DKDisableHDRHookBoolSetter(layer, @"setWantsExtendedDynamicRangeContent:");
         DKDisableHDRHookBoolGetter(layer, @"wantsExtendedDynamicRangeContent");
     }
-    DKDisableHDRInstallPreferredDynamicRangeHooks();
+    DKDisableHDRInstallPreferredImageDynamicRangeHooks();
 }
 
 static void DKDisableHDRInstallAppHooks(void) {
@@ -404,10 +453,93 @@ static void DKDisableHDRInstallAppHooks(void) {
         DKDisableHDRHookVoidMethod(playVC, @"setEnablePlayHDRMode");
         DKDisableHDRHookObjectSetter(playVC, @"setHDRVideoMode:");
     }
+    if (videoModel) {
+        DKDisableHDRHookBoolGetter(videoModel, @"isSourceHDR");
+        DKDisableHDRHookBoolSetter(videoModel, @"setIsSourceHDR:");
+        DKDisableHDRHookBoolSetter(videoModel, @"setEnablePlayHDR:");
+        DKDisableHDRHookBoolSetter(videoModel, @"setupHDREnable:");
+    }
     Class mergedPlayer = NSClassFromString(@"AWEDPlayerViewController_Merge");
     if (mergedPlayer) {
         DKDisableHDRHookBoolGetter(mergedPlayer, @"enableHDR");
         DKDisableHDRHookBoolSetter(mergedPlayer, @"setEnableHDR:");
+    }
+
+    // 以下目标来自 DYins 的 DYInsPro_DisableGlobalHDR，覆盖抖音新版播放器/模拟器/TTVideoEngine 的 HDR 入口。
+    Class hdrService = NSClassFromString(@"AWEHDRPlaybackSettingService");
+    if (hdrService) {
+        DKDisableHDRHookBoolGetter(hdrService, @"isHDRPlaybackEnabled");
+        DKDisableHDRHookBoolSetter(hdrService, @"setHDRPlaybackEnabled:");
+    }
+    Class simBiz = NSClassFromString(@"BDSimPlayerBizConfig");
+    if (simBiz) {
+        DKDisableHDRHookBoolGetter(simBiz, @"hdrPlaybackEnabled");
+        DKDisableHDRHookBoolGetter(simBiz, @"enableHDRBrightnessOpt");
+        DKDisableHDRHookBoolGetter(simBiz, @"hdrAutomaticIdentification");
+        DKDisableHDRHookBoolGetter(simBiz, @"enableHDRFullModelAdaptation");
+    }
+    Class simPlayer = NSClassFromString(@"BDSimMediaPlayer");
+    if (simPlayer) {
+        DKDisableHDRHookBoolGetter(simPlayer, @"enableHDR");
+        DKDisableHDRHookBoolSetter(simPlayer, @"setEnableHDR:");
+        DKDisableHDRHookVoidMethod(simPlayer, @"setEnablePlayHDRMode");
+        DKDisableHDRHookObjectGetterNilWithObjectArg(simPlayer, @"buildHDRConfig:");
+    }
+    Class simStream = NSClassFromString(@"BDSimStreamContext");
+    if (simStream) {
+        DKDisableHDRHookBoolGetter(simStream, @"enableHDR");
+        DKDisableHDRHookBoolSetter(simStream, @"setEnableHDR:");
+        DKDisableHDRHookBoolGetter(simStream, @"hdrEnabled");
+        DKDisableHDRHookBoolSetter(simStream, @"setHdrEnabled:");
+        DKDisableHDRHookBoolGetter(simStream, @"hdrPlaybackEnabled");
+        DKDisableHDRHookBoolGetter(simStream, @"isHDRVideo");
+        DKDisableHDRHookBoolSetter(simStream, @"setIsHDRVideo:");
+    }
+    Class videoConfig = NSClassFromString(@"AWEDPlayerVideoConfig");
+    if (videoConfig) {
+        DKDisableHDRHookBoolGetter(videoConfig, @"enableMetalRenderHDR");
+        DKDisableHDRHookBoolSetter(videoConfig, @"setEnableMetalRenderHDR:");
+    }
+    Class optState = NSClassFromString(@"AWEDPlayerVideoDisplayOptState");
+    if (optState) {
+        DKDisableHDRHookBoolGetter(optState, @"enableHDR");
+        DKDisableHDRHookBoolSetter(optState, @"setEnableHDR:");
+        DKDisableHDRHookBoolGetter(optState, @"hdrEnabled");
+        DKDisableHDRHookBoolSetter(optState, @"setHdrEnabled:");
+        DKDisableHDRHookBoolGetter(optState, @"isHDRVideo");
+        DKDisableHDRHookBoolSetter(optState, @"setIsHDRVideo:");
+    }
+    Class videoController = NSClassFromString(@"AWEDPlayerVideoController");
+    if (videoController) {
+        DKDisableHDRHookVoidMethod(videoController, @"setEnablePlayHDRModeIfNeeded");
+        DKDisableHDRHookVoidMethod(videoController, @"configEnableMetalRenderHDRIfNeeded");
+    }
+    Class mergeVideoController = NSClassFromString(@"AWEDPlayerVideoController_Merge");
+    if (mergeVideoController) {
+        DKDisableHDRHookBoolGetter(mergeVideoController, @"enableHDR");
+        DKDisableHDRHookBoolSetter(mergeVideoController, @"setEnableHDR:");
+        DKDisableHDRHookBoolGetter(mergeVideoController, @"hdrEnabled");
+        DKDisableHDRHookBoolSetter(mergeVideoController, @"setHdrEnabled:");
+        DKDisableHDRHookBoolGetter(mergeVideoController, @"isHDRVideo");
+        DKDisableHDRHookBoolSetter(mergeVideoController, @"setIsHDRVideo:");
+        DKDisableHDRHookVoidMethod(mergeVideoController, @"setEnablePlayHDRModeIfNeeded");
+        DKDisableHDRHookVoidMethod(mergeVideoController, @"configEnableMetalRenderHDRIfNeeded");
+    }
+    Class ttOwnPlayer = NSClassFromString(@"TTVideoEngineOwnPlayer");
+    if (ttOwnPlayer) {
+        DKDisableHDRHookBoolGetter(ttOwnPlayer, @"enableHDR10");
+        DKDisableHDRHookBoolSetter(ttOwnPlayer, @"setEnableHDR10:");
+        DKDisableHDRHookBoolGetterWithObjectArg(ttOwnPlayer, @"isHDR10Video:");
+    }
+    Class brightness = NSClassFromString(@"AWEVideoPlayerScreenBrightnessManager");
+    if (brightness) {
+        DKDisableHDRHookBoolGetter(brightness, @"isHDRVideo");
+        DKDisableHDRHookBoolSetter(brightness, @"setIsHDRVideo:");
+    }
+    Class hdrImage = NSClassFromString(@"HDRMTUIImageView");
+    if (hdrImage) {
+        DKDisableHDRHookBoolGetter(hdrImage, @"hdrEnabled");
+        DKDisableHDRHookBoolSetter(hdrImage, @"setHdrEnabled:");
     }
     DKDisableHDRInstallRenderHooks();
 }
