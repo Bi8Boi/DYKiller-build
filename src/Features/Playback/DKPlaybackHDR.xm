@@ -90,9 +90,9 @@ static void DKDisableHDRHookBoolGetter(Class cls, NSString *selectorName) {
     method_getReturnType(method, returnType, sizeof(returnType));
     if (!DKDisableHDRIsBoolType(returnType)) return;
     IMP original = method_getImplementation(method);
-    id block = ^BOOL(id self, SEL _cmd) {
+    id block = ^BOOL(id self) {
         if (DKDisableHDRPref()) return NO;
-        return ((BOOL (*)(id, SEL))original)(self, _cmd);
+        return ((BOOL (*)(id, SEL))original)(self, sel);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
     [hooked addObject:token];
@@ -114,9 +114,9 @@ static void DKDisableHDRHookBoolSetter(Class cls, NSString *selectorName) {
     method_getArgumentType(method, 2, argType, sizeof(argType));
     if (!DKDisableHDRIsBoolType(argType)) return;
     IMP original = method_getImplementation(method);
-    id block = ^(id self, SEL _cmd, BOOL value) {
+    id block = ^(id self, BOOL value) {
         if (DKDisableHDRPref()) value = NO;
-        ((void (*)(id, SEL, BOOL))original)(self, _cmd, value);
+        ((void (*)(id, SEL, BOOL))original)(self, sel, value);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
     [hooked addObject:token];
@@ -135,9 +135,9 @@ static void DKDisableHDRHookVoidMethod(Class cls, NSString *selectorName) {
     method_getReturnType(method, returnType, sizeof(returnType));
     if (!DKDisableHDRIsVoidType(returnType)) return;
     IMP original = method_getImplementation(method);
-    id block = ^(id self, SEL _cmd) {
+    id block = ^(id self) {
         if (DKDisableHDRPref()) return;
-        ((void (*)(id, SEL))original)(self, _cmd);
+        ((void (*)(id, SEL))original)(self, sel);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
     [hooked addObject:token];
@@ -159,9 +159,9 @@ static void DKDisableHDRHookObjectSetter(Class cls, NSString *selectorName) {
     method_getArgumentType(method, 2, argType, sizeof(argType));
     if (*DKDisableHDRStrippedType(argType) != '@') return;
     IMP original = method_getImplementation(method);
-    id block = ^(id self, SEL _cmd, id value) {
+    id block = ^(id self, id value) {
         if (DKDisableHDRPref()) return;
-        ((void (*)(id, SEL, id))original)(self, _cmd, value);
+        ((void (*)(id, SEL, id))original)(self, sel, value);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
     [hooked addObject:token];
@@ -180,9 +180,9 @@ static void DKDisableHDRHookVoidPointerMethod(Class cls, NSString *selectorName)
     method_getReturnType(method, returnType, sizeof(returnType));
     if (!DKDisableHDRIsVoidType(returnType)) return;
     IMP original = method_getImplementation(method);
-    id block = ^(id self, SEL _cmd, void *arg) {
+    id block = ^(id self, void *arg) {
         if (DKDisableHDRPref()) return;
-        ((void (*)(id, SEL, void *))original)(self, _cmd, arg);
+        ((void (*)(id, SEL, void *))original)(self, sel, arg);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
     [hooked addObject:token];
@@ -201,9 +201,9 @@ static void DKDisableHDRHookObjectGetterNil(Class cls, NSString *selectorName) {
     method_getReturnType(method, returnType, sizeof(returnType));
     if (*DKDisableHDRStrippedType(returnType) != '@') return;
     IMP original = method_getImplementation(method);
-    id block = ^id(id self, SEL _cmd) {
+    id block = ^id(id self) {
         if (DKDisableHDRPref()) return nil;
-        return ((id (*)(id, SEL))original)(self, _cmd);
+        return ((id (*)(id, SEL))original)(self, sel);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
     [hooked addObject:token];
@@ -225,9 +225,9 @@ static void DKDisableHDRHookObjectSetterForceNil(Class cls, NSString *selectorNa
     method_getArgumentType(method, 2, argType, sizeof(argType));
     if (*DKDisableHDRStrippedType(argType) != '@') return;
     IMP original = method_getImplementation(method);
-    id block = ^(id self, SEL _cmd, id value) {
+    id block = ^(id self, id value) {
         if (DKDisableHDRPref()) value = nil;
-        ((void (*)(id, SEL, id))original)(self, _cmd, value);
+        ((void (*)(id, SEL, id))original)(self, sel, value);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
     [hooked addObject:token];
@@ -275,12 +275,12 @@ static void DKDisableHDRInstallPreferredDynamicRangeHooks(void) {
             NSString *token = [NSString stringWithFormat:@"%s|%@|setONil", class_getName(layer), @"setPreferredDynamicRange:"];
             if (![DKDisableHDRHookedSet() containsObject:token]) {
                 IMP original = method_getImplementation(setMethod);
-                id block = ^(id self, SEL _cmd, id value) {
+                id block = ^(id self, id value) {
                     if (DKDisableHDRPref()) {
                         NSString *standard = DKDisableHDRStandardDynamicRange();
                         if (standard) value = standard;
                     }
-                    ((void (*)(id, SEL, id))original)(self, _cmd, value);
+                    ((void (*)(id, SEL, id))original)(self, sel, value);
                 };
                 DKDisableHDRInstallReplacement(layer, setSel, setMethod, imp_implementationWithBlock(block));
                 [DKDisableHDRHookedSet() addObject:token];
@@ -346,8 +346,8 @@ static void DKDisableHDRHookRenderViewLifecycle(Class cls, NSString *selectorNam
     method_getReturnType(method, returnType, sizeof(returnType));
     if (!DKDisableHDRIsVoidType(returnType)) return;
     IMP original = method_getImplementation(method);
-    id block = ^(id self, SEL _cmd) {
-        ((void (*)(id, SEL))original)(self, _cmd);
+    id block = ^(id self) {
+        ((void (*)(id, SEL))original)(self, sel);
         if (DKDisableHDRPref()) DKDisableHDRApplyToMetalView(self);
     };
     DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
