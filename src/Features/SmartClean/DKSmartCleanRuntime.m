@@ -539,6 +539,7 @@ static BOOL DKSmartCleanPageHasActiveOverlay(DKSmartCleanPageSession *session) {
 - (void)refreshLabel;
 - (void)placeAtSavedPosition;
 - (void)applyToPage:(UIViewController *)page;
+- (void)toggleClearScreen;
 @end
 
 static char kDKClearButtonKey;
@@ -690,6 +691,41 @@ BOOL DKSmartCleanIsQuickClearActiveForPage(UIViewController *page) {
     UIWindow *window = page.viewIfLoaded.window;
     DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
     return button.cleared && button.page == page;
+}
+
+BOOL DKSmartCleanQuickClearActiveInWindow(UIWindow *window) {
+    if (!window || !NSThread.isMainThread) return NO;
+    DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
+    return button != nil && button.cleared;
+}
+
+BOOL DKSmartCleanQuickClearHidesDockInWindow(UIWindow *window) {
+    if (!window || !NSThread.isMainThread) return NO;
+    if (DKPrefBool(DKKeyPlaybackClearKeepDock)) return NO;
+    DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
+    if (!button || !button.cleared) return NO;
+    // 快速滑动换作品时 context.playback/button.page 会短暂交接，这里用 feedOwner 兜底，
+    // 避免清屏期间底栏被短暂判定为“非清屏”而闪回。
+    DKSmartCleanWindowContext *context = [gSmartCleanWindows objectForKey:window];
+    UIViewController *owner = button.feedOwner ?: context.feedOwner;
+    if (!owner && button.page) owner = DKSmartCleanAncestor(button.page, @"AWEFeedTableViewController");
+    if (!owner) owner = DKSmartCleanAncestor(DKSmartCleanPlaybackPageInWindow(window), @"AWEFeedTableViewController");
+    if (!owner) return NO;
+    if (owner.viewIfLoaded.window != window) return NO;
+    if (!DKSmartCleanControllerSelected(owner)) return NO;
+    if (!DKSmartCleanVisible(owner.viewIfLoaded)) return NO;
+    return YES;
+}
+
+void DKSmartCleanQuickClearToggleInWindow(UIWindow *window) {
+    if (!window || !NSThread.isMainThread) return;
+    if (!DKPrefBool(DKKeyPlaybackClearButton)) return;
+    DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
+    if (!button) {
+        DKClearButtonRefreshInWindow(window);
+        button = objc_getAssociatedObject(window, &kDKClearButtonKey);
+    }
+    [button toggleClearScreen];
 }
 
 @implementation DKClearScreenButton

@@ -119,6 +119,8 @@ static void DKChromeSetHidden(UIView *view, BOOL hide) {
         fade.fromValue = @(shown ? shown.opacity - layer.opacity : (hide ? 0.0 : -layer.opacity));
         fade.toValue = hide ? @(-1.0) : @0.0;
         fade.duration = UIView.inheritedAnimationDuration;
+        // 清屏模式隐藏底栏必须瞬时完成，避免快速滑动布局动画中先淡出再隐藏造成闪回。
+        if (hide && DKSmartCleanQuickClearHidesDockInWindow(view.window)) fade.duration = 0;
         if (hide && fade.duration == 0) fade.fromValue = fade.toValue;
         fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
         fade.fillMode = kCAFillModeForwards;
@@ -172,9 +174,9 @@ static void DKChromeReconcile(UIView *view, BOOL mounting) {
     BOOL belongs = DKChromeBelongsToPage(view, page);
     BOOL immersive = DKSmartCleanIsImmersiveCoreActiveForPage(page);
     BOOL quickClear = DKSmartCleanIsQuickClearActiveForPage(page);
+    BOOL dock = [view isKindOfClass:%c(AWENormalModeTabBar)];
     BOOL hide = immersive && belongs;
     if (quickClear && belongs) {
-        BOOL dock = [view isKindOfClass:%c(AWENormalModeTabBar)];
         if (dock) {
             // 一键清屏默认隐藏底栏；开启“清屏时保留底栏”后保持底栏可见。
             hide = !DKPrefBool(DKKeyPlaybackClearKeepDock);
@@ -185,6 +187,9 @@ static void DKChromeReconcile(UIView *view, BOOL mounting) {
             hide = NO;
         }
     }
+    // 快速滑动换作品期间 page/context.playback 会短暂交接，底栏单独用清屏状态兜底，
+    // 避免已经隐藏的底栏在交接帧被重新显示再隐藏而闪一下。
+    if (dock && DKSmartCleanQuickClearHidesDockInWindow(view.window)) hide = YES;
     DKChromeSetHidden(view, hide);
 }
 

@@ -19,6 +19,7 @@
 #import "DKInstagramRuntimeBridge.h"
 #import "DKInteractionAppearance.h"
 #import "DKProgressOffset.h"
+#import "DKSmartClean.h"
 #import "DKUtils.h"
 #import "DKKeys.h"
 #import "DKVideoFeedTable.h"
@@ -632,6 +633,11 @@ static NSInteger DKInsMoreSheetEffectiveStyle(void) {
         sheet.onTapDuet = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerDuet(sVC); };
         sheet.onTapListenDouyin = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerListenDouyin(sVC); };
         sheet.onTapSaveMedia = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerSaveMedia(sVC); };
+        sheet.onTapClearScreen = ^{
+            UIViewController *sVC = weakVC;
+            UIWindow *host = sVC.viewIfLoaded.window;
+            if (host) DKSmartCleanQuickClearToggleInWindow(host);
+        };
         sheet.onTapMoreNative = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerNativeLongPressPanel(sVC); };
         sheet.onTapDislike = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerDislike(sVC); };
         sheet.onTapReport = ^{ UIViewController *sVC = weakVC; if (sVC) DKInsTriggerReport(sVC); };

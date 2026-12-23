@@ -10,6 +10,7 @@
 #import "DKGlassGuard.h"
 #import "DKKeys.h"
 #import "DKLongPressMenu.h"
+#import "DKSmartClean.h"
 #import "DKUtils.h"
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
@@ -19,6 +20,7 @@ NSString *const DKInsSheetItemShootSame = @"shootSame";
 NSString *const DKInsSheetItemDuet     = @"duet";
 NSString *const DKInsSheetItemListen   = @"listen";
 NSString *const DKInsSheetItemSave     = @"save";
+NSString *const DKInsSheetItemClearScreen = @"clearScreen";
 NSString *const DKInsSheetItemPlayback = @"playback";
 NSString *const DKInsSheetItemDislike  = @"dislike";
 NSString *const DKInsSheetItemReport   = @"report";
@@ -30,6 +32,7 @@ typedef NS_ENUM(NSInteger, DKInsSheetGlyphKind) {
     DKInsSheetGlyphDuet,
     DKInsSheetGlyphListen,
     DKInsSheetGlyphSave,
+    DKInsSheetGlyphClearScreen,
     DKInsSheetGlyphPlayback,
     DKInsSheetGlyphDislike,
     DKInsSheetGlyphReport,
@@ -134,6 +137,17 @@ static UIImage *DKInsRenderSheetGlyph(DKInsSheetGlyphKind kind, UIColor *color, 
                     [tray addArcWithCenter:CGPointMake(17.3, 17.8) radius:2.2 startAngle:(CGFloat)M_PI_2 endAngle:0.0 clockwise:NO];
                     [tray addLineToPoint:CGPointMake(19.5, 15.4)];
                     CGContextAddPath(c, tray.CGPath);
+                    CGContextStrokePath(c);
+                    break;
+                }
+                case DKInsSheetGlyphClearScreen: {
+                    // 清屏：矩形屏幕 + 斜线
+                    UIBezierPath *screen = [UIBezierPath bezierPathWithRoundedRect:CGRectMake(3.8, 5.2, 16.4, 13.6)
+                                                                       cornerRadius:3.0];
+                    CGContextAddPath(c, screen.CGPath);
+                    CGContextStrokePath(c);
+                    CGContextMoveToPoint(c, 5.0, 19.0);
+                    CGContextAddLineToPoint(c, 19.0, 5.0);
                     CGContextStrokePath(c);
                     break;
                 }
@@ -253,6 +267,7 @@ static __weak DKInstagramMoreSheetView *gActiveMoreSheet = nil;
     BOOL _glassActive;
     UIUserInterfaceStyle _themeStyle;
     BOOL _observingStyle;
+    __weak UIWindow *_hostWindow;
 }
 
 // 把面板全部操作项并入 INS 更多菜单目录（DKLongPressMenuInsSheet），设置页据此列出移除开关。
@@ -270,6 +285,7 @@ void DKInsMoreSheetCatalogRecord(void) {
         @{ @"id": DKInsSheetItemDuet,     @"title": @"合拍和拼接" },
         @{ @"id": DKInsSheetItemListen,   @"title": @"听抖音" },
         @{ @"id": DKInsSheetItemSave,     @"title": @"保存视频" },
+        @{ @"id": DKInsSheetItemClearScreen, @"title": @"一键清屏" },
         @{ @"id": DKInsSheetItemPlayback, @"title": @"播放与更多选项" },
         @{ @"id": DKInsSheetItemDislike,  @"title": @"不感兴趣" },
         @{ @"id": DKInsSheetItemReport,   @"title": @"举报" },
@@ -314,6 +330,7 @@ void DKInsMoreSheetCatalogRecord(void) {
     if ((self = [super initWithFrame:frame])) {
         self.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
         self.backgroundColor = UIColor.clearColor;
+        _hostWindow = window;
         _audioTitle = audioTitle.length ? [audioTitle copy] : @"原创音频";
         _audioSubtitle = audioSubtitle.length ? [audioSubtitle copy] : @"音频 · 去听音乐";
         _coverImage = coverImage;
@@ -612,6 +629,7 @@ void DKInsMoreSheetCatalogRecord(void) {
                     @[ DKInsSheetItemDuet, @403, @50.0 ] ] ],
         @[ @302, @[ @[ DKInsSheetItemListen, @404, @50.0 ],
                     @[ DKInsSheetItemSave, @405, @50.0 ],
+                    @[ DKInsSheetItemClearScreen, @409, @50.0 ],
                     @[ DKInsSheetItemPlayback, @406, @50.0 ] ] ],
         @[ @303, @[ @[ DKInsSheetItemDislike, @407, @50.0 ],
                     @[ DKInsSheetItemReport, @408, @50.0 ] ] ],
@@ -641,6 +659,13 @@ void DKInsMoreSheetCatalogRecord(void) {
     if ([itemID isEqualToString:DKInsSheetItemSave]) {
         return [self makeActionRowWithGlyph:DKInsSheetGlyphSave title:@"保存视频" destructive:NO
             actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapSaveMedia; }];
+    }
+    if ([itemID isEqualToString:DKInsSheetItemClearScreen]) {
+        // 清屏模式需要保留悬浮清屏按钮作为退出入口；关闭「一键清屏按钮」时不显示此项。
+        if (!DKPrefBool(DKKeyPlaybackClearButton)) return nil;
+        BOOL active = DKSmartCleanQuickClearActiveInWindow(_hostWindow ?: self.window);
+        return [self makeActionRowWithGlyph:DKInsSheetGlyphClearScreen title:(active ? @"退出清屏" : @"一键清屏") destructive:NO
+            actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapClearScreen; }];
     }
     if ([itemID isEqualToString:DKInsSheetItemPlayback]) {
         return [self makeActionRowWithGlyph:DKInsSheetGlyphPlayback title:@"播放与更多选项" destructive:NO
