@@ -1,6 +1,6 @@
 //
 //  DKInstagramSettings.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  「Instagram风」设置项注册：原生 / Instagram风 一键切换与 9 个独立子功能开关（无需重启即时生效）。
 //

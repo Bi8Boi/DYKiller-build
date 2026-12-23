@@ -1,6 +1,6 @@
 //
 //  DKLiveInfo.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  直播信息公共接口：房间字段读取、液态玻璃胶囊与刷新入口。
 //

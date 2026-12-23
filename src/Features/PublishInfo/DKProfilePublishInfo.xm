@@ -519,7 +519,7 @@ static NSURLSession *DKWorkCoverURLSession(void) {
         cfg.timeoutIntervalForResource = 12.0;
         cfg.HTTPMaximumConnectionsPerHost = 6;
         NSOperationQueue *bgQueue = [[NSOperationQueue alloc] init];
-        bgQueue.name = @"com.hierarch.dye.workcover";
+        bgQueue.name = @"com.hierarch.dyveil.workcover";
         bgQueue.maxConcurrentOperationCount = 6;
         bgQueue.qualityOfService = NSQualityOfServiceUserInitiated;
         session = [NSURLSession sessionWithConfiguration:cfg delegate:nil delegateQueue:bgQueue];

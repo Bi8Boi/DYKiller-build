@@ -180,7 +180,7 @@ static void DownloadTests(NSString *base) {
           origin.port.integerValue > 0 && origin.port.integerValue <= 65535,
           @"real localhost HTTP fixture must supply its bound port");
     NSHTTPCookie *cookie = [NSHTTPCookie cookieWithProperties:@{NSHTTPCookieDomain: origin.host,
-        NSHTTPCookiePath: @"/", NSHTTPCookieName: @"DYe-test-cookie", NSHTTPCookieValue: @"do-not-transmit"}];
+        NSHTTPCookiePath: @"/", NSHTTPCookieName: @"DYveil-test-cookie", NSHTTPCookieValue: @"do-not-transmit"}];
     [NSHTTPCookieStorage.sharedHTTPCookieStorage setCookie:cookie];
     NSURL *directory = Directory();
     DKMediaDownloader *downloader = [[DKMediaDownloader alloc] initWithDirectory:directory];

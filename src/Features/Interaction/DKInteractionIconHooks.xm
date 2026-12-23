@@ -1,6 +1,6 @@
 //
 //  DKInteractionIconHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  短视频右侧互动按钮图标替换与原生/自定义图标接入：
 //  - 自动同步点赞/收藏真实业务状态及网络回滚，区分 Cell 复用切换与真实交互；

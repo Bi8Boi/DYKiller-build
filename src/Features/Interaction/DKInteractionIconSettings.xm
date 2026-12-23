@@ -43,7 +43,7 @@ static void DKRegisterInteractionStyle(DKInteractionIconSlot slot, NSString *tit
 }
 
 %ctor {
-    // 旧版默认 Naloia 已移除：旧存值 0=Naloia / 1=原生 / 2/3=内置 / 4=自定义，
+    // 旧版默认图标已移除：旧存值 0=旧默认 / 1=原生 / 2/3=内置 / 4=自定义，
     // 迁移到 0=原生 / 1/2=内置 / 3=自定义。
     NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
     NSString *migratedKey = @"DYKillerInteractionIconStyleMigratedV2";

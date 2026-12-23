@@ -1,6 +1,6 @@
 //
 //  DKMessageSkinSettings.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  消息页美化的设置项：总开关、背景图、筛选胶囊、壁纸压暗与卡片玻璃材质。
 //

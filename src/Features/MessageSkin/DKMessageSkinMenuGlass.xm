@@ -1,6 +1,6 @@
 //
 //  DKMessageSkinMenuGlass.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  消息页美化：把会话长按弹出的原生 AWEPopoverActionSheet 卡片改为液态玻璃材质。
 //

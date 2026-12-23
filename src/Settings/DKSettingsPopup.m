@@ -372,8 +372,7 @@ static NSString *DKVeilCleanText(NSString *text) {
     if (!text.length) return text ?: @"";
     NSArray<NSArray<NSString *> *> *pairs = @[
         @[@"DYKiller", @"DYveil"], @[@"DYins", @"DYveil"], @[@"DY778", @"DYveil"],
-        @[@"dyyytest", @"DYveil"], @[@"DYe", @"DYveil"], @[@"Dye", @"DYveil"],
-        @[@"SOLHK", @"@bi8boa"], @[@"Naloiafeed", @"DYveil"],
+        @[@"dyyytest", @"DYveil"], @[@"SOLHK", @"@bi8boa"],
     ];
     for (NSArray<NSString *> *pair in pairs) {
         text = [text stringByReplacingOccurrencesOfString:pair[0] withString:pair[1]];

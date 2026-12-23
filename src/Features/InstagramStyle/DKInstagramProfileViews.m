@@ -1,6 +1,6 @@
 //
 //  DKInstagramProfileViews.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  1:1 复刻 Instagram 个人主页（图五）顶栏、头像+黑底白加号角标+便签云朵、
 //  三列数据（篇帖子 / 位粉丝 / 关注）、双圆角按钮+线框添加好友矢量图标、

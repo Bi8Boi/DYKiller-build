@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-build_dir="${RUNNER_TEMP}/dye-refresh-rate-test"
-results="${RUNNER_TEMP}/dye-ui-results"
-app="${build_dir}/DyeRefreshRateTests.app"
+build_dir="${RUNNER_TEMP}/dyveil-refresh-rate-test"
+results="${RUNNER_TEMP}/dyveil-ui-results"
+app="${build_dir}/DYveilRefreshRateTests.app"
 mkdir -p "$app" "$results"
 
 # 1. Pure C11 policy, classification, intent, and ring-buffer tests.
@@ -45,15 +45,15 @@ xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios26.0-simulator" 
     src/Features/RefreshRate/DKRefreshRateCoordinator.m \
     "$build_dir/fishhook.o" \
     -framework UIKit -framework Foundation -framework QuartzCore -framework AVFoundation -framework CoreFoundation \
-    -o "$app/DyeRefreshRateTests"
+    -o "$app/DYveilRefreshRateTests"
 
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.dye.refresh-rate-tests</string>
-<key>CFBundleExecutable</key><string>DyeRefreshRateTests</string>
-<key>CFBundleName</key><string>DyeRefreshRateTests</string>
+<key>CFBundleIdentifier</key><string>dev.dyveil.refresh-rate-tests</string>
+<key>CFBundleExecutable</key><string>DYveilRefreshRateTests</string>
+<key>CFBundleName</key><string>DYveilRefreshRateTests</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -82,10 +82,10 @@ state=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; id
 if [[ "$state" != "Booted" ]]; then xcrun simctl boot "$device"; fi
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-xcrun simctl terminate "$device" dev.dye.refresh-rate-tests 2>/dev/null || true
-container=$(xcrun simctl get_app_container "$device" dev.dye.refresh-rate-tests data)
+xcrun simctl terminate "$device" dev.dyveil.refresh-rate-tests 2>/dev/null || true
+container=$(xcrun simctl get_app_container "$device" dev.dyveil.refresh-rate-tests data)
 rm -f "$container/Documents/refresh-rate-result.txt" "$results/refresh-rate-result.txt"
-xcrun simctl launch "$device" dev.dye.refresh-rate-tests
+xcrun simctl launch "$device" dev.dyveil.refresh-rate-tests
 for attempt in {1..60}; do
     if [[ -f "$container/Documents/refresh-rate-result.txt" ]]; then break; fi
     sleep 1

@@ -1,12 +1,12 @@
 //
 //  DKInstagramAuthorHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  第五阶段：Instagram Reels 风格左下角作者信息区挂载与真实数据/交互绑定：
 //   - 实时读取真实作者头像、用户名、关注状态（0/1/2）、当前视频真实音乐与视频文案；
 //   - 真实接入点击头像/作者名跳转原生主页、点击关注/取消关注执行真实原生关注链路并回读同步、
 //     点击音乐跳转真实原生音乐详情页、点击文案两行折叠/展开；
-//   - 仅通过合成层加法透明抑制（DYe.insAuthorLeftHold）与穿透标记静默原生左栈，不改原生逻辑 alpha，
+//   - 仅通过合成层加法透明抑制（DYveil.insAuthorLeftHold）与穿透标记静默原生左栈，不改原生逻辑 alpha，
 //     彻底杜绝二倍速文案重叠与打开/关闭评论区时原生昵称/文案一闪而过；
 //   - 底部直接对齐 DKProgressOffset 的对称间距基准（与进度条上下等距 8pt）；
 //   - 关闭开关或切回「原生」后彻底移除叠加视图并无损还原原生左栈，零残留约束。
@@ -39,8 +39,8 @@
 
 static NSString *const kDKInsAuthorOwner = @"ins.author";
 static NSString *const kDKInsRelatedOwner = @"ins.related";
-static NSString *const kDKInsLeftStackOpacityHoldKey = @"DYe.insAuthorLeftHold";
-static NSString *const kDKInsRelatedOpacityHoldKey = @"DYe.insRelatedHold";
+static NSString *const kDKInsLeftStackOpacityHoldKey = @"DYveil.insAuthorLeftHold";
+static NSString *const kDKInsRelatedOpacityHoldKey = @"DYveil.insRelatedHold";
 static char kDKInsAuthorViewKey;
 static char kDKInsAuthorProgressAnchorKey;
 static char kDKInsAuthorExpandedAnchorKey;

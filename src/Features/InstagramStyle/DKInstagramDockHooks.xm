@@ -1,6 +1,6 @@
 //
 //  DKInstagramDockHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 液态玻璃五栏底栏挂载、全真实页面路由、实时未读角标镜像，
 //  统一双轴 120Hz 物理引擎（左右微拉 / 快速横推 / 斜向拖动 / 边角受力 / 动画中断无瞬移接管）

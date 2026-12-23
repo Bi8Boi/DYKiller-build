@@ -1,6 +1,6 @@
 //
 //  DKLivePreview.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  功能：各页面直播预览卡片上的直播信息 —— 液态玻璃「已开播」与「N 人在线」胶囊。
 //  参考 DY778（MIT）的 DY778LivePreview 与 dyyytest 的直播信息实现。

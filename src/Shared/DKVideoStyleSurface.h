@@ -1,6 +1,6 @@
 //
 //  DKVideoStyleSurface.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  视频同款「柔性粉雾」（#F5F2F6 哑光雾白）、「粉雾玻璃」（透明液态玻璃 + 视频同款樱粉微光与珍珠粉雾底色）
 //  以及选中色（左上角 #EEB1C2 樱粉微光渐隐至 #E7E5E8 珍珠雾灰）共享视觉组件。

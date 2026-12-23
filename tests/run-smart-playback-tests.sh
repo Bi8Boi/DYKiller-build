@@ -5,7 +5,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
     echo "SKIP: Smart Playback Foundation tests require macOS" >&2
     exit 77
 fi
-build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dye-smart-playback-tests"
+build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dyveil-smart-playback-tests"
 mkdir -p "$build_dir"
 xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Wextra -Werror \
     -I src/Features/SmartPlayback -I src/Shared -I src/Settings \

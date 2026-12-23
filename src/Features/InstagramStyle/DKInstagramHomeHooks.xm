@@ -1,6 +1,6 @@
 //
 //  DKInstagramHomeHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram 首页信息流（第一栏）挂载、生命周期管理与底层 Reels 播放器静音隔离：
 //   - 挂载于 AWEFeedContainerViewController.view 内（位于 UINavigationController 根页面中，

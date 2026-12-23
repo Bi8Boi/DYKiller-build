@@ -1,6 +1,6 @@
 //
 //  DKInstagramVariableBlurView.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  可复用的 iOS 原生渐进高斯模糊视图（CAFilter("variableBlur") + 平滑 C2 羽化梯度图 + 零色偏 backdrop 净化）。
 //  同时服务于 Reels 底部无缝渐进模糊遮罩，以及 INS 首页/消息页顶部渐进模糊导航背景。

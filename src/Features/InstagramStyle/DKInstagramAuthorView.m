@@ -1,6 +1,6 @@
 //
 //  DKInstagramAuthorView.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 风格左下角作者信息区实现：
 //   - 真实头像 + 作者名 + 关注/取消关注按钮；

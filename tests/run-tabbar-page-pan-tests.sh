@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-build_dir="${RUNNER_TEMP}/dye-page-pan-test"
-results="${RUNNER_TEMP}/dye-ui-results"
-app="${build_dir}/DyePagePanTests.app"
+build_dir="${RUNNER_TEMP}/dyveil-page-pan-test"
+results="${RUNNER_TEMP}/dyveil-ui-results"
+app="${build_dir}/DYveilPagePanTests.app"
 mkdir -p "$app" "$results"
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-path)
 xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios26.0-simulator" \
@@ -11,14 +11,14 @@ xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios26.0-simulator" 
     -I src/Features/TabBar -I src/Features/Progress -I src/Shared \
     tests/tabbar_page_pan_test.m src/Features/TabBar/DKTabBarPagePan.m \
     tests/feed_dock_text_layout_test.m src/Features/Progress/DKFeedDockTextLayout.m src/Shared/DKViewAdjust.m \
-    -framework UIKit -framework Foundation -framework CoreGraphics -framework CoreText -framework QuartzCore -o "$app/DyePagePanTests"
+    -framework UIKit -framework Foundation -framework CoreGraphics -framework CoreText -framework QuartzCore -o "$app/DYveilPagePanTests"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.dye.page-pan-tests</string>
-<key>CFBundleExecutable</key><string>DyePagePanTests</string>
-<key>CFBundleName</key><string>DyePagePanTests</string>
+<key>CFBundleIdentifier</key><string>dev.dyveil.page-pan-tests</string>
+<key>CFBundleExecutable</key><string>DYveilPagePanTests</string>
+<key>CFBundleName</key><string>DYveilPagePanTests</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -46,11 +46,11 @@ state=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; id
 if [[ "$state" != "Booted" ]]; then xcrun simctl boot "$device"; fi
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-xcrun simctl terminate "$device" dev.dye.page-pan-tests 2>/dev/null || true
-container=$(xcrun simctl get_app_container "$device" dev.dye.page-pan-tests data)
+xcrun simctl terminate "$device" dev.dyveil.page-pan-tests 2>/dev/null || true
+container=$(xcrun simctl get_app_container "$device" dev.dyveil.page-pan-tests data)
 rm -f "$container/Documents/page-pan-result.txt" "$container/Documents/feed-dock-text-result.txt" \
     "$container/Documents/"feed-dock-text-*.png "$results/feed-dock-text-result.txt"
-xcrun simctl launch "$device" dev.dye.page-pan-tests
+xcrun simctl launch "$device" dev.dyveil.page-pan-tests
 for attempt in {1..60}; do
     if [[ -f "$container/Documents/page-pan-result.txt" ]]; then break; fi
     sleep 1

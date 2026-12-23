@@ -1,6 +1,6 @@
 //
 //  DKInstagramHomeFeed.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram 风格首页信息流（第一栏）：
 //   - 顶部渐进模糊导航栏（+ 发布 / Instagram 频道切换 / 通知红心）

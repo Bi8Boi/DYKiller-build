@@ -1,6 +1,6 @@
 //
 //  DKSideBarMallDarkTheme.h
-//  Dye
+//  DYveil
 //
 //  侧边抽屉栏（首页左抽屉 / 个人主页右抽屉 AWELeftSideBarViewController）与
 //  商城页（顶栏商城 / 底栏商城 AWEECMallBaseViewController / IESECMallCoreViewController）

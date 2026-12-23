@@ -1,6 +1,6 @@
 //
 //  DKInstagramHDR.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  iOS 26+ 原生 HDR / EDR 高亮清晰白字与图标辅助工具（兼容 iOS 14–25 无降级崩溃）：
 //   - 在暗景/黑底视频下自动提升顶部导航、右侧图标计数、左下角作者文案的 HDR 线性曝光（linearExposure）

@@ -1,6 +1,6 @@
 //
 //  DKInstagramRepostHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram 风格真实转发（推荐给朋友 / 转发到日常）自动化接入：
 //   - 当用户点击 INS 右侧转发按钮（或首页卡片转发按钮）且直接推荐入口不可用时，

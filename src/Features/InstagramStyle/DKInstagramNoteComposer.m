@@ -1,6 +1,6 @@
 //
 //  DKInstagramNoteComposer.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 
 #import "DKInstagramPalette.h"

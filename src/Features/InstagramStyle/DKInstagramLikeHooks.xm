@@ -1,6 +1,6 @@
 //
 //  DKInstagramLikeHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram 风格双击渐变红心动画接入与原生抖音点赞 Lottie 屏蔽（仅开启 Instagram风 生效，原生模式零侵入）：
 //   - 记录双击落点坐标（不阻断触摸流），在 AWEPlayInteractionViewController / AFDStoryPlayInteractionViewController

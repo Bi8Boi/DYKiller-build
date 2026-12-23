@@ -5,7 +5,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
     echo "SKIP: Media & Work Info Export Foundation/AVFoundation tests require macOS" >&2
     exit 77
 fi
-build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dye-media-info-export-tests"
+build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dyveil-media-info-export-tests"
 mkdir -p "$build_dir"
 xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Wextra -Werror -Wno-deprecated-declarations \
     -I src/Features/MediaInfoExport -I src/Features/VideoQuality -I src/Shared -I src/Settings \

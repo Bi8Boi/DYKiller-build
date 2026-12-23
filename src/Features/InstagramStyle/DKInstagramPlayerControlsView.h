@@ -1,6 +1,6 @@
 //
 //  DKInstagramPlayerControlsView.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 风格中央半透明玻璃播放按钮 + 上方独立圆形静音按钮视图。
 //  严格解耦播放与静音点击区域，绝不拦截视频其余区域手势。

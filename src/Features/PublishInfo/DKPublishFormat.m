@@ -1,6 +1,6 @@
 //
 //  DKPublishFormat.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Ins 播放页「时间与属地」格式解析、着色、位置 / 缩放 / 透明度与天气查询。
 //

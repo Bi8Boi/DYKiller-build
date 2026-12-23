@@ -1,6 +1,6 @@
 //
 //  DKInstagramRuntimeBridge.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  所有 Instagram Reels 按钮的真实原生路由与功能桥接实现（严格禁止空壳按钮与伪交互）。
 //
@@ -676,7 +676,7 @@ static BOOL DKInsTrySwitchXTabSubchannel(UIViewController *xtab, NSString *targe
             const char *a2 = [sig getArgumentTypeAtIndex:2];
             const char *a3 = [sig getArgumentTypeAtIndex:3];
             if (!a2 || a2[0] != '@' || !a3 || a3[0] != '@') continue;
-            id arg3 = [selName containsString:@"callerId"] ? (id)@"dye.ins.home" : (id)nil;
+            id arg3 = [selName containsString:@"callerId"] ? (id)@"dyveil.ins.home" : (id)nil;
             ((void (*)(id, SEL, id, id))objc_msgSend)(recv, sel, targetTabID, arg3);
             return YES;
         }
@@ -766,7 +766,7 @@ static BOOL DKInsEnsureXTabDoubleColumnSquare(AWEFeedContainerViewController *fe
     // 4. 兜底：部分版本把 homepage_square 放为顶层频道，直接尝试 hpSwitchToTab:callerId:。
     SEL switchSel = NSSelectorFromString(@"hpSwitchToTab:callerId:");
     if ([feed respondsToSelector:switchSel]) {
-        ((void (*)(id, SEL, id, id))objc_msgSend)(feed, switchSel, @"homepage_square", @"dye.ins.home");
+        ((void (*)(id, SEL, id, id))objc_msgSend)(feed, switchSel, @"homepage_square", @"dyveil.ins.home");
         if (DKInsIsShowingDoubleColumnInFeed(feed)) {
             gInsLastHomeSource = @"AWEFeedNewDoubleColumnViewController(hpSwitchToTab)";
             return YES;
@@ -816,7 +816,7 @@ static void DKInsEnsureXTabSingleColumnHot(AWEFeedContainerViewController *feed)
     }
     SEL switchSel = NSSelectorFromString(@"hpSwitchToTab:callerId:");
     if ([feed respondsToSelector:switchSel]) {
-        ((void (*)(id, SEL, id, id))objc_msgSend)(feed, switchSel, @"homepage_hot", @"dye.ins.reels");
+        ((void (*)(id, SEL, id, id))objc_msgSend)(feed, switchSel, @"homepage_hot", @"dyveil.ins.reels");
     }
     if (!DKInsIsShowingDoubleColumnInFeed(feed)) {
         DKInsScheduleHomeThemeResync(feed, NO);
@@ -852,7 +852,7 @@ static BOOL DKInsSwitchFeedChannel(AWEFeedContainerViewController *feed,
     //    绕过可能被遮罩/禁交互的 segmentControl，且绝不因 homepage_hot vs homepage_hot_container 命名差异失配。
     SEL switchIdxSel = NSSelectorFromString(@"hpSwitchToTabWithIndex:callerId:");
     if (targetIndex != NSNotFound && [feed respondsToSelector:switchIdxSel]) {
-        ((void (*)(id, SEL, long long, id))objc_msgSend)(feed, switchIdxSel, (long long)targetIndex, @"dye.ins");
+        ((void (*)(id, SEL, long long, id))objc_msgSend)(feed, switchIdxSel, (long long)targetIndex, @"dyveil.ins");
         if (feed.currentIndex == (long long)targetIndex) return YES;
     }
 
@@ -865,7 +865,7 @@ static BOOL DKInsSwitchFeedChannel(AWEFeedContainerViewController *feed,
             if (cid.length && ![tryIDs containsObject:cid]) [tryIDs addObject:cid];
         }
         for (NSString *cid in tryIDs) {
-            ((void (*)(id, SEL, id, id))objc_msgSend)(feed, switchSel, cid, @"dye.ins");
+            ((void (*)(id, SEL, id, id))objc_msgSend)(feed, switchSel, cid, @"dyveil.ins");
             NSString *now = DKInsCurrentFeedChannelID(feed);
             if (now.length && ([now isEqualToString:cid] || (targetIndex != NSNotFound && feed.currentIndex == (long long)targetIndex))) {
                 return YES;
@@ -1292,7 +1292,7 @@ static BOOL DKInsRouteToCustomHomeTarget(DKInsHomeTabTarget target) {
             return NO;
     }
 
-    // 融合 Dye 顶部频道扫描目录中的真实 channelID（特别是同城显示为城市名时仍能精确还原）
+    // 融合 DYveil 顶部频道扫描目录中的真实 channelID（特别是同城显示为城市名时仍能精确还原）
     DKInsCollectCatalogChannelIDsForTitles(titles, channelIDs);
 
     BOOL alreadyHomeTab = [DKInsCurrentSelectedBottomTabID() isEqualToString:@"homepage_home"];
@@ -1329,7 +1329,7 @@ static BOOL DKInsRouteToCustomHomeTarget(DKInsHomeTabTarget target) {
     if (targetIdx != NSNotFound) {
         SEL switchIdxSel = NSSelectorFromString(@"hpSwitchToTabWithIndex:callerId:");
         if ([feed respondsToSelector:switchIdxSel]) {
-            ((void (*)(id, SEL, long long, id))objc_msgSend)(feed, switchIdxSel, (long long)targetIdx, @"dye.ins.home");
+            ((void (*)(id, SEL, long long, id))objc_msgSend)(feed, switchIdxSel, (long long)targetIdx, @"dyveil.ins.home");
             switched = (feed.currentIndex == (long long)targetIdx);
         }
     }

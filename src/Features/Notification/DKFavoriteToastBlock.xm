@@ -1,6 +1,6 @@
 //
 //  DKFavoriteToastBlock.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  功能：全局「显示收藏提示」开关（DKKeyHideFavoriteSuccessToast，反向存值，默认开启）。
 //  关闭后在所有界面风格（原生 / Instagram风）与所有 iOS 版本下均同时屏蔽收藏与取消收藏提示：

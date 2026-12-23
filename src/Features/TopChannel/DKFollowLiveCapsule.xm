@@ -1,6 +1,6 @@
 //
 //  DKFollowLiveCapsule.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  功能：单独隐藏关注页顶部下方的「N 个直播 ▾」悬浮胶囊（AWEConcernSkylightCapsuleView）。
 //  开启后阻止该胶囊展示并隐藏已挂载实例；关闭后实时恢复，不影响其他页面与原生天窗逻辑。

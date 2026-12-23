@@ -1,6 +1,6 @@
 //
 //  DKInstagramTopBar.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 风格顶部导航与方向识别显隐控制器：
 //   - 严格 LTR 居中「Reels · 好友」真实切换导航 + 左上角「+」真实发布入口；

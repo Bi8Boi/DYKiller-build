@@ -1,6 +1,6 @@
 //
 //  DKTabBarHaptic.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  功能：关闭底栏点击震动（DKKeyTabBarDisableHaptic）。
 //  覆盖范围：

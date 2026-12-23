@@ -1,6 +1,6 @@
 //
 //  DKMessageSkinView.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  消息页美化的界面：液态玻璃胶囊、筛选胶囊、分组卡片与会话行。
 //

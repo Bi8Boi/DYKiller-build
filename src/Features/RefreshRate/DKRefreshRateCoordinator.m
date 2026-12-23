@@ -1,6 +1,6 @@
 //
 //  DKRefreshRateCoordinator.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  全局 120Hz（强制高刷）统一协调器。
 //  仅使用项目既有的 Objective-C 运行时 Hook（method_setImplementation、原始 IMP 保存与调用）
@@ -25,8 +25,8 @@
 
 @interface DKTrackedDisplayLinkState : NSObject
 @property (nonatomic) DKDisplayLinkClass linkClass;
-@property (nonatomic) BOOL isDyeClient;
-@property (nonatomic) DKRefreshRateClient dyeClient;
+@property (nonatomic) BOOL isDYveilClient;
+@property (nonatomic) DKRefreshRateClient dyveilClient;
 @property (nonatomic) DKDisplayLinkHostIntent hostIntent;
 @property (nonatomic) BOOL overrideApplied;
 @property (nonatomic) BOOL invalidated;
@@ -1025,7 +1025,7 @@ static void DKRefreshProbeBoosterOnMain(void) {
                       sample.length ? sample : @"无"];
 }
 
-static NSString *const kDKBoosterHintToken = @"dye.promotion.120hz";
+static NSString *const kDKBoosterHintToken = @"dyveil.promotion.120hz";
 static const NSInteger kDKBoosterHintInt = 0x445945;
 
 static void DKRefreshInvokeBoosterOnceOnMain(int targetFPS, double duration) {
@@ -1248,9 +1248,9 @@ static void DKRefreshUpdateAppRequestLinkOnMain(BOOL active, int hwMaxFPS) {
                                                                     "DKRefreshRateAppLinkProxy",
                                                                     "onAppRefreshTick:",
                                                                     YES);
-        st.linkClass = DKDisplayLinkClassDyeOwned;
-        st.isDyeClient = YES;
-        st.dyeClient = DKRefreshRateClientAppRequest;
+        st.linkClass = DKDisplayLinkClassDYveilOwned;
+        st.isDYveilClient = YES;
+        st.dyveilClient = DKRefreshRateClientAppRequest;
         os_unfair_lock_unlock(&gRefreshLock);
         gAppRequestLink.paused = YES;
         [gAppRequestLink addToRunLoop:NSRunLoop.mainRunLoop forMode:NSRunLoopCommonModes];
@@ -1364,8 +1364,8 @@ static void DKRefreshApplyAllTrackedLinksOnMain(BOOL active, int hwMaxFPS) {
     for (CADisplayLink *link in snapshot) {
         if (!link) continue;
         DKDisplayLinkClass linkClass = DKDisplayLinkClassUIEligible;
-        BOOL isDyeClient = NO;
-        DKRefreshRateClient dyeClient = DKRefreshRateClientUIOverride;
+        BOOL isDYveilClient = NO;
+        DKRefreshRateClient dyveilClient = DKRefreshRateClientUIOverride;
         BOOL wasOverridden = NO;
         BOOL invalidated = NO;
         DKDisplayLinkHostIntent intent = DKDisplayLinkIntentDefaultValue();
@@ -1376,8 +1376,8 @@ static void DKRefreshApplyAllTrackedLinksOnMain(BOOL active, int hwMaxFPS) {
             invalidated = YES;
         } else {
             linkClass = state.linkClass;
-            isDyeClient = state.isDyeClient;
-            dyeClient = state.dyeClient;
+            isDYveilClient = state.isDYveilClient;
+            dyveilClient = state.dyveilClient;
             wasOverridden = state.overrideApplied;
             intent = state.hostIntent;
             if (linkClass == DKDisplayLinkClassUIEligible) {
@@ -1389,8 +1389,8 @@ static void DKRefreshApplyAllTrackedLinksOnMain(BOOL active, int hwMaxFPS) {
         if (invalidated) continue;
         if (link == gAppRequestLink) continue;
 
-        if (isDyeClient) {
-            DKRefreshRange r = DKRefreshRateRangeForClient(dyeClient, prefEnabled ? 1 : 0,
+        if (isDYveilClient) {
+            DKRefreshRange r = DKRefreshRateRangeForClient(dyveilClient, prefEnabled ? 1 : 0,
                                                            foreground ? 1 : 0, hwMaxFPS);
             DKRefreshWriteRangeDirect(link, r, hwMaxFPS);
             continue;
@@ -1424,9 +1424,9 @@ void DKRefreshRateConfigureDisplayLink(CADisplayLink * _Nullable link,
     os_unfair_lock_lock(&gRefreshLock);
     DKTrackedDisplayLinkState *state = DKRefreshRegisterLinkLocked(link, "DKRefreshRateClient", "configure", YES);
     if (state && !state.invalidated) {
-        state.linkClass = DKDisplayLinkClassDyeOwned;
-        state.isDyeClient = YES;
-        state.dyeClient = client;
+        state.linkClass = DKDisplayLinkClassDYveilOwned;
+        state.isDYveilClient = YES;
+        state.dyveilClient = client;
         state.overrideApplied = NO;
     }
     os_unfair_lock_unlock(&gRefreshLock);
@@ -1678,7 +1678,7 @@ NSString *DKRefreshRateDiagnostics(void) {
     int targetFPS = DKRefreshRateTargetFPS(hwMax);
     NSProcessInfo *proc = NSProcessInfo.processInfo;
 
-    NSUInteger uiCount = 0, uiOverridden = 0, dyeCount = 0, mediaCount = 0, diagCount = 0;
+    NSUInteger uiCount = 0, uiOverridden = 0, dyveilCount = 0, mediaCount = 0, diagCount = 0;
     NSMutableSet<NSString *> *uiClasses = [NSMutableSet set];
     NSMutableSet<NSString *> *excludedClasses = [NSMutableSet set];
 
@@ -1693,8 +1693,8 @@ NSString *DKRefreshRateDiagnostics(void) {
                 if (st.overrideApplied) uiOverridden++;
                 if (uiClasses.count < 8 && st.targetClassName.length) [uiClasses addObject:st.targetClassName];
                 break;
-            case DKDisplayLinkClassDyeOwned:
-                dyeCount++;
+            case DKDisplayLinkClassDYveilOwned:
+                dyveilCount++;
                 break;
             case DKDisplayLinkClassMediaExcluded:
                 mediaCount++;
@@ -1745,7 +1745,7 @@ NSString *DKRefreshRateDiagnostics(void) {
      DKRefreshThermalName(proc.thermalState)];
 
     [out appendFormat:@"[3. 链路覆盖] 追踪DisplayLink: UI可协调=%lu(已接管=%lu) DYveil 自有=%lu 音视频/渲染排除=%lu 诊断排除=%lu · 累计创建=%llu 还原=%llu\n",
-     (unsigned long)uiCount, (unsigned long)uiOverridden, (unsigned long)dyeCount,
+     (unsigned long)uiCount, (unsigned long)uiOverridden, (unsigned long)dyveilCount,
      (unsigned long)mediaCount, (unsigned long)diagCount,
      (unsigned long long)atomic_load_explicit(&gDisplayLinkCreatedCount, memory_order_relaxed),
      (unsigned long long)atomic_load_explicit(&gDisplayLinkRestoredCount, memory_order_relaxed)];
@@ -1778,7 +1778,7 @@ NSString *DKRefreshRateDiagnostics(void) {
          (unsigned long long)updateStats.hitchCount, (unsigned long long)updateStats.severeHitchCount];
     }
 
-    [out appendFormat:@"  DYveil 真实UI动画回调(Dock/TopBar/Naloia/Viz): 样本=%u 总回调=%llu p50=%.2fms(%.1fHz) p95=%.2fms max=%.2fms hitch=%llu severe=%llu\n",
+    [out appendFormat:@"  DYveil 真实UI动画回调(Dock/TopBar/Viz): 样本=%u 总回调=%llu p50=%.2fms(%.1fHz) p95=%.2fms max=%.2fms hitch=%llu severe=%llu\n",
      uiStats.sampleCount, (unsigned long long)uiStats.totalCallbacks,
      uiStats.p50Ms, uiStats.estimatedHz, uiStats.p95Ms, uiStats.maxMs,
      (unsigned long long)uiStats.hitchCount, (unsigned long long)uiStats.severeHitchCount];

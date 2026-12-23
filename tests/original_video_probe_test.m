@@ -83,7 +83,7 @@ static DKVideoQualityProfile *probe(NSURL *URL, BOOL full, NSString **failure) {
     if (failure) *failure = reason; return profile;
 }
 static void testActualTracks(void) {
-    NSString *directory = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"dye-probe-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    NSString *directory = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"dyveil-probe-" stringByAppendingString:NSUUID.UUID.UUIDString]];
     expect([NSFileManager.defaultManager createDirectoryAtPath:directory withIntermediateDirectories:YES attributes:nil error:NULL], @"temporary fixture directory created");
     NSData *bytes = fixtureBytes(@"original-probe-fixture.mp4.base64");
     NSURL *file = [NSURL fileURLWithPath:[directory stringByAppendingPathComponent:@"complete.mp4"]];

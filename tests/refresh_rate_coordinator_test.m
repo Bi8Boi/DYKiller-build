@@ -185,7 +185,7 @@ static void runRefreshRateRuntimeTests(void) {
     expect(DKRefreshRateDeviceSupportsHighRefresh(), @"120Hz screen reports high refresh supported");
     expect(!DKRefreshRateIsActive(), @"coordinator stays inactive when switch is OFF on 120Hz");
 
-    // 3. Create existing links BEFORE turning ON: UI A (scalar 30fps), UI B (default), Media M, Diagnostic D, DYe Dock.
+    // 3. Create existing links BEFORE turning ON: UI A (scalar 30fps), UI B (default), Media M, Diagnostic D, DYveil Dock.
     CADisplayLink *uiA = [CADisplayLink displayLinkWithTarget:uiTarget selector:@selector(tick:)];
     uiA.preferredFramesPerSecond = 30;
     CADisplayLink *uiB = [CADisplayLink displayLinkWithTarget:uiTarget selector:@selector(tick:)];
@@ -203,7 +203,7 @@ static void runRefreshRateRuntimeTests(void) {
     CADisplayLink *dockLink = [CADisplayLink displayLinkWithTarget:uiTarget selector:@selector(tick:)];
     DKRefreshRateConfigureDisplayLink(dockLink, DKRefreshRateClientDock, nil);
     expect(dockLink.preferredFrameRateRange.minimum == 60.0f && dockLink.preferredFrameRateRange.maximum == 120.0f,
-           @"DYe Dock retains native 60-120Hz policy on ProMotion when Global 120Hz is OFF");
+           @"DYveil Dock retains native 60-120Hz policy on ProMotion when Global 120Hz is OFF");
 
     // 4. Turn Global 120Hz ON (simulating switch / backup restore path through gRegisteredOnChange).
     [defaults setBool:YES forKey:DKKeyGlobalHighRefreshRate];
@@ -255,7 +255,7 @@ static void runRefreshRateRuntimeTests(void) {
         expect(rNew == kDKHighFrameRateReasonUIKit,
                [NSString stringWithFormat:@"new UI DisplayLink receives QuartzCore highFrameRateReason (got=0x%x)", rNew]);
         expect(rDock == kDKHighFrameRateReasonUIKit,
-               [NSString stringWithFormat:@"DYe Dock DisplayLink receives QuartzCore highFrameRateReason (got=0x%x)", rDock]);
+               [NSString stringWithFormat:@"DYveil Dock DisplayLink receives QuartzCore highFrameRateReason (got=0x%x)", rDock]);
         // Host writes its own reason while active -> stays UIKit ProMotion reason while active, remembered for OFF.
         ((void (*)(id, SEL, uint32_t))objc_msgSend)(uiA, setReasonSel, 0x00100001u);
         uint32_t rAfterHost = ((uint32_t (*)(id, SEL))objc_msgSend)(uiA, getReasonSel);
@@ -345,7 +345,7 @@ static void runRefreshRateRuntimeTests(void) {
     }
     expect(weakTarget == nil, @"coordinator retains zero strong references to DisplayLink targets");
 
-    // 12. Toggle OFF (backup reset / undo / manual OFF) -> exact latest host intent restored, DYe Dock keeps 120Hz!
+    // 12. Toggle OFF (backup reset / undo / manual OFF) -> exact latest host intent restored, DYveil Dock keeps 120Hz!
     [defaults setBool:NO forKey:DKKeyGlobalHighRefreshRate];
     gRegisteredOnChange();
     expect(!DKRefreshRateIsActive(), @"Global 120Hz deactivates on toggle OFF");
@@ -358,7 +358,7 @@ static void runRefreshRateRuntimeTests(void) {
     expect(uiC.preferredFramesPerSecond == 24,
            @"UI link C restores recorded scalar preferredFramesPerSecond (24)");
     expect(dockLink.preferredFrameRateRange.minimum == 60.0f && dockLink.preferredFrameRateRange.maximum == 120.0f,
-           @"toggling OFF preserves DYe Dock's native 60-120Hz policy instead of forcing 60Hz");
+           @"toggling OFF preserves DYveil Dock's native 60-120Hz policy instead of forcing 60Hz");
     if (linkStoresReasonSPI) {
         uint32_t restoredA = ((uint32_t (*)(id, SEL))objc_msgSend)(uiA, getReasonSel);
         uint32_t restoredB = ((uint32_t (*)(id, SEL))objc_msgSend)(uiB, getReasonSel);
@@ -368,7 +368,7 @@ static void runRefreshRateRuntimeTests(void) {
         expect(restoredB == 0u,
                [NSString stringWithFormat:@"UI link B restores default 0 highFrameRateReason on toggle OFF (got=0x%x)", restoredB]);
         expect(dockOffReason == kDKHighFrameRateReasonUIKit,
-               [NSString stringWithFormat:@"DYe Dock retains highFrameRateReason on ProMotion when Global 120Hz is OFF (got=0x%x)", dockOffReason]);
+               [NSString stringWithFormat:@"DYveil Dock retains highFrameRateReason on ProMotion when Global 120Hz is OFF (got=0x%x)", dockOffReason]);
     }
     expect(gMockDegradeDisabled == NO,
            @"AWEDisplayLinkDegradeManager restores host's latest disableDegradeOperation intent (NO)");

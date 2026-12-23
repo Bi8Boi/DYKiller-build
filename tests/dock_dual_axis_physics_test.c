@@ -1,6 +1,6 @@
 //
 //  dock_dual_axis_physics_test.c
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  全域双轴 Dock 物理引擎与三套风格（INS / TikTok / SiriAI）量化验收测试：
 //   1. 非线性橡皮筋 C1 连续性与安全边界天花板

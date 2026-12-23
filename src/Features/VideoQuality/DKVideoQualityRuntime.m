@@ -258,11 +258,11 @@ NSDictionary *DKVideoQualityCreatePlaybackBundle(DKOriginalVideoCandidate *candi
     NSData *identity = [[candidate.urls componentsJoinedByString:@"\n"] dataUsingEncoding:NSUTF8StringEncoding];
     unsigned char digest[CC_SHA256_DIGEST_LENGTH];
     CC_SHA256(identity.bytes, (CC_LONG)identity.length, digest);
-    NSMutableString *key = [NSMutableString stringWithString:@"dye_verified_"];
+    NSMutableString *key = [NSMutableString stringWithString:@"dyveil_verified_"];
     for (NSUInteger i = 0; i < sizeof(digest); i++) [key appendFormat:@"%02x", digest[i]];
     NSString *codec = p.codec == 1 ? @"bytevc1" : @"h264";
     [key appendFormat:@"_%@_%ld_%ld", codec, (long)p.width, (long)p.height];
-    NSString *gearName = [NSString stringWithFormat:@"dye_verified_%ld_%ld", (long)MIN(p.width, p.height), (long)p.codec];
+    NSString *gearName = [NSString stringWithFormat:@"dyveil_verified_%ld_%ld", (long)MIN(p.width, p.height), (long)p.codec];
     id addr = nil, gear = nil;
     @try {
         addr = [[[nativeAddr class] alloc] init];

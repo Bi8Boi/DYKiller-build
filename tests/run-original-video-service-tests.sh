@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dye-original-service-tests"
+build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dyveil-original-service-tests"
 mkdir -p "$build_dir"
 xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Wextra -Werror \
   -I src/Features/VideoQuality -I src/Shared \

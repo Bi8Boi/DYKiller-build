@@ -1,6 +1,6 @@
 //
 //  DKRefreshRatePolicy.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Pure C11 refresh-rate policy, DisplayLink classification, host-intent
 //  recording, and bounded ring-buffer frame-interval statistics.
@@ -25,7 +25,6 @@ typedef enum {
     DKRefreshRateClientAppRequest = 0,
     DKRefreshRateClientUIOverride = 1,
     DKRefreshRateClientDock = 2,
-    DKRefreshRateClientNaloia = 3,
     DKRefreshRateClientAudioVizActive = 4,
     DKRefreshRateClientAudioVizSettled = 5,
     DKRefreshRateClientTopBar = 6,
@@ -38,7 +37,7 @@ static const uint32_t kDKHighFrameRateReasonUIKit = 0x0010002Bu;
 
 typedef enum {
     DKDisplayLinkClassUIEligible = 0,
-    DKDisplayLinkClassDyeOwned = 1,
+    DKDisplayLinkClassDYveilOwned = 1,
     DKDisplayLinkClassMediaExcluded = 2,
     DKDisplayLinkClassDiagnosticExcluded = 3,
 } DKDisplayLinkClass;
@@ -119,7 +118,6 @@ static inline DKRefreshRange DKRefreshRateRangeForClient(DKRefreshRateClient cli
 
         case DKRefreshRateClientDock:
         case DKRefreshRateClientTopBar:
-        case DKRefreshRateClientNaloia:
             if (globalActive) {
                 return DKRefreshRateClampRange((float)highCap, (float)highCap, (float)highCap, hw);
             }
@@ -188,13 +186,13 @@ static inline DKDisplayLinkClass DKRefreshRateClassifyDisplayLink(const char *ta
     const char *cls = targetClassName ? targetClassName : "";
     const char *sel = selectorName ? selectorName : "";
 
-    static const char *const kDyeTokens[] = {
+    static const char *const kDYveilTokens[] = {
         "DKFeedDock", "DKTopBarMotion", "DKInsDock", "DKInsTopBar",
-        "DKNaloia", "DKAudioVisualizer", "DKRefreshRate", "DKVideoSwitch",
+        "DKAudioVisualizer", "DKRefreshRate", "DKVideoSwitch",
     };
-    for (size_t i = 0; i < sizeof(kDyeTokens) / sizeof(kDyeTokens[0]); ++i) {
-        if (DKRefreshASCIIContainsFold(cls, kDyeTokens[i])) {
-            return DKDisplayLinkClassDyeOwned;
+    for (size_t i = 0; i < sizeof(kDYveilTokens) / sizeof(kDYveilTokens[0]); ++i) {
+        if (DKRefreshASCIIContainsFold(cls, kDYveilTokens[i])) {
+            return DKDisplayLinkClassDYveilOwned;
         }
     }
 

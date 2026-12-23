@@ -112,7 +112,7 @@ void DKDebugSessionSetEnabled(BOOL enabled) {
         if (!gCurrentSession) {
             NSFileManager *files = NSFileManager.defaultManager;
             NSURL *support = [files URLsForDirectory:NSApplicationSupportDirectory inDomains:NSUserDomainMask].firstObject;
-            gSessionDirectory = [support URLByAppendingPathComponent:@"DYe/DebugSession" isDirectory:YES];
+            gSessionDirectory = [support URLByAppendingPathComponent:@"DYveil/DebugSession" isDirectory:YES];
             if (gSessionDirectory) {
                 [files createDirectoryAtURL:gSessionDirectory withIntermediateDirectories:YES attributes:nil error:NULL];
             }

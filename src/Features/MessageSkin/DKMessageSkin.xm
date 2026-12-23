@@ -1,6 +1,6 @@
 //
 //  DKMessageSkin.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  消息页美化：在原生消息列表上方叠加壁纸 + 玻璃胶囊 + 筛选胶囊 + 分组卡片。
 //  数据从原生会话列表模型转换；点击卡片行时转交原生 tableView 的选中代理打开会话。

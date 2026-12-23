@@ -1,6 +1,6 @@
 //
 //  DKInstagramStyle.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 风格完整状态、开关判定、顶栏/底栏/视频全屏/作者卡/右侧五键联动与运行时控制接口。
 //

@@ -1,6 +1,6 @@
 //
 //  DKMessageSkin.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  消息页美化：壁纸背景、顶部玻璃「消息」胶囊、筛选胶囊与分组玻璃卡片。
 //  设置页与消息页 Hook 共用。

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 set -euo pipefail
-build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dye-original-probe-tests"
+build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dyveil-original-probe-tests"
 mkdir -p "$build_dir"
 # Production supports iOS 14. The asynchronous ObjC AVFoundation accessors used
 # for that deployment target are deprecated by newer SDKs, not removed.

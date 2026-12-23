@@ -266,7 +266,7 @@ DKOriginalVideoRequest *DKOriginalFetchPublicLinkWithQuality(
     void (^completion)(NSData * _Nullable, NSInteger, NSString * _Nullable)
 ) {
     DKOriginalVideoRequest *token = [DKOriginalVideoRequest new];
-    dispatch_queue_t queue = dispatch_queue_create("com.dye.original.https", DISPATCH_QUEUE_SERIAL);
+    dispatch_queue_t queue = dispatch_queue_create("com.dyveil.original.https", DISPATCH_QUEUE_SERIAL);
 
     BOOL qualityValid = NO;
     (void)DKOriginalNormalizeQualityParam(quality, &qualityValid);
@@ -320,7 +320,7 @@ DKOriginalVideoRequest *DKOriginalFetchPublicLinkWithQuality(
     request.HTTPShouldHandleCookies = NO;
     [request setValue:@"application/json" forHTTPHeaderField:@"Accept"];
     [request setValue:@"identity" forHTTPHeaderField:@"Accept-Encoding"];
-    [request setValue:@"DYe-OriginalResolver/2" forHTTPHeaderField:@"User-Agent"];
+    [request setValue:@"DYveil-OriginalResolver/2" forHTTPHeaderField:@"User-Agent"];
     client.task = [client.session dataTaskWithRequest:request];
 
     __weak DKOriginalHTTPSClient *weakClient = client;

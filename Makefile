@@ -1,5 +1,5 @@
 #
-#  Dye —— 抖音 UI 增强插件（模块化 hook 框架）
+#  DYveil —— 抖音 UI 增强插件（模块化 hook 框架）
 #
 
 TARGET = iphone:clang:latest:14.0
@@ -28,77 +28,36 @@ $(error Unsupported DYKILLER_PACKAGE_SCHEME: $(DYKILLER_PACKAGE_SCHEME))
 endif
 
 # Capture the explicit request before Theos defines its default DEBUG value.
-Dye_ENABLE_DIAGNOSTICS := $(if $(filter test,$(GITHUB_REF_NAME)),1,$(if $(filter 1,$(DEBUG)),1,0))
-ifeq ($(Dye_ENABLE_DIAGNOSTICS),0)
+DYveil_ENABLE_DIAGNOSTICS := $(if $(filter test,$(GITHUB_REF_NAME)),1,$(if $(filter 1,$(DEBUG)),1,0))
+ifeq ($(DYveil_ENABLE_DIAGNOSTICS),0)
 # Page and audio export are local tools. The external provider remains test-only.
-Dye_SOURCE_EXCLUSIONS = -path src/Debug/DKFlexKingDebugProvider.xm -prune -o
+DYveil_SOURCE_EXCLUSIONS = -path src/Debug/DKFlexKingDebugProvider.xm -prune -o
 endif
-
-# test3: exclude pre-existing DYKiller-only files left in branch tree (not part of DYe)
-Dye_TEST3_EXCLUSIONS = \
-	-path src/Features/ChatInput/DKChatMessageMenuGlass.h -prune -o \
-	-path src/Features/ChatInput/DKChatMessageMenuGlass.xm -prune -o \
-	-path src/Features/Comment/DKCommentHeaderCatalog.h -prune -o \
-	-path src/Features/Comment/DKCommentHeaderCatalog.m -prune -o \
-	-path src/Features/Comment/DKCommentHeaderSettings.xm -prune -o \
-	-path src/Features/InstagramStyle/DKInsMoreMenuProbe.h -prune -o \
-	-path src/Features/InstagramStyle/DKInsMoreMenuProbe.m -prune -o \
-	-path src/Features/InstagramStyle/DKInstagramPurifiedStubs.m -prune -o \
-	-path src/Features/InstagramStyle/DKInstagramStyle.m -prune -o \
-	-path src/Features/InstagramStyle/DKInstagramSystemThemeSync.h -prune -o \
-	-path src/Features/InstagramStyle/DKInstagramSystemThemeSync.xm -prune -o \
-	-path src/Features/Interaction/DKAvatarRing.xm -prune -o \
-	-path src/Features/NoteDetail/DKNoteSingleTabTopBar.xm -prune -o \
-	-path src/Features/NoteDetail/DKNoteTopBarCompose.xm -prune -o \
-	-path src/Features/NoteDetail/DKNoteTopBarGlass.h -prune -o \
-	-path src/Features/NoteDetail/DKNoteTopBarGlass.m -prune -o \
-	-path src/Features/NoteDetail/DKNoteTopBarModel.h -prune -o \
-	-path src/Features/NoteDetail/DKNoteTopBarModel.m -prune -o \
-	-path src/Features/NoteDetail/DKNoteTopBarNative.xm -prune -o \
-	-path src/Features/Playback/DKAutoPlay.xm -prune -o \
-	-path src/Features/Playback/DKPlaybackSpeed.h -prune -o \
-	-path src/Features/Playback/DKPlaybackSpeed.xm -prune -o \
-	-path src/Features/Playback/DKSpeedFloatButton.h -prune -o \
-	-path src/Features/Playback/DKSpeedFloatButton.m -prune -o \
-	-path src/Features/Playback/DKSpeedFloatIcon.h -prune -o \
-	-path src/Features/Playback/DKSpeedFloatIcon.m -prune -o \
-	-path src/Features/Playback/DKSpeedFloatSettings.xm -prune -o \
-	-path src/Settings/Catalog/DKCatalog.h -prune -o \
-	-path src/Settings/Catalog/DKCatalog.m -prune -o \
-	-path src/Settings/Catalog/DKCatalogSettings.h -prune -o \
-	-path src/Settings/Catalog/DKCatalogSettings.m -prune -o \
-	-path src/Settings/List/DKSettingsList.xm -prune -o \
-	-path src/Settings/List/DKSettingsListCard.xm -prune -o \
-	-path src/Settings/List/DKSettingsListCell.m -prune -o \
-	-path src/Settings/List/DKSettingsListDrag.xm -prune -o \
-	-path src/Settings/List/DKSettingsListInternal.h -prune -o \
-	-path src/Shared/DKLayoutVariant.h -prune -o \
-	-path src/Shared/DKLayoutVariant.m -prune -o
 
 include $(THEOS)/makefiles/common.mk
 
-TWEAK_NAME = Dye
-Dye_FILES = $(shell find src $(Dye_SOURCE_EXCLUSIONS) $(Dye_TEST3_EXCLUSIONS) -type f \( -name '*.m' -o -name '*.mm' -o -name '*.x' -o -name '*.xm' -o -name '*.c' -o -name '*.cc' -o -name '*.cpp' \) -print | sort)
-Dye_INCLUDE_DIRS = $(shell find src -type d | sort)
-Dye_CFLAGS = -fobjc-arc -w -Os -fvisibility=hidden -ffunction-sections -fdata-sections \
+TWEAK_NAME = DYveil
+DYveil_FILES = $(shell find src $(DYveil_SOURCE_EXCLUSIONS) -type f \( -name '*.m' -o -name '*.mm' -o -name '*.x' -o -name '*.xm' -o -name '*.c' -o -name '*.cc' -o -name '*.cpp' \) -print | sort)
+DYveil_INCLUDE_DIRS = $(shell find src -type d | sort)
+DYveil_CFLAGS = -fobjc-arc -w -Os -fvisibility=hidden -ffunction-sections -fdata-sections \
 	-fmodules-cache-path=$(CURDIR)/debug/details/cache/module-cache \
-	$(addprefix -I,$(Dye_INCLUDE_DIRS)) -DDK_VERSION=@\"$(DK_VERSION)\" -DDK_ENABLE_DIAGNOSTICS=$(Dye_ENABLE_DIAGNOSTICS)
+	$(addprefix -I,$(DYveil_INCLUDE_DIRS)) -DDK_VERSION=@\"$(DK_VERSION)\" -DDK_ENABLE_DIAGNOSTICS=$(DYveil_ENABLE_DIAGNOSTICS)
 
 ifeq ($(GITHUB_REF_NAME),test)
-Dye_CFLAGS += -DDK_TEST_BUILD=1
+DYveil_CFLAGS += -DDK_TEST_BUILD=1
 endif
 
-Dye_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics CoreText Photos PhotosUI ImageIO UniformTypeIdentifiers AudioToolbox MediaPlayer AVFAudio AVFoundation CoreMedia CoreVideo MediaToolbox Accelerate Network MetricKit
-Dye_LDFLAGS += -lz -Wl,-dead_strip -Wl,-x
-Dye_LOGOS_DEFAULT_GENERATOR = internal
+DYveil_FRAMEWORKS = UIKit Foundation QuartzCore CoreGraphics CoreText Photos PhotosUI ImageIO UniformTypeIdentifiers AudioToolbox MediaPlayer AVFAudio AVFoundation CoreMedia CoreVideo MediaToolbox Accelerate Network MetricKit
+DYveil_LDFLAGS += -lz -Wl,-dead_strip -Wl,-x
+DYveil_LOGOS_DEFAULT_GENERATOR = internal
 
 ifneq ($(DYKILLER_SELFSIGN_ARCH),)
-Dye_INSTALL_PATH = @rpath
-Dye_LDFLAGS += -Wl,-headerpad,0x400
+DYveil_INSTALL_PATH = @rpath
+DYveil_LDFLAGS += -Wl,-headerpad,0x400
 ifeq ($(DYKILLER_SELFSIGN_ARCH),arm64)
-Dye_LDFLAGS += -Wl,-no_fixup_chains
+DYveil_LDFLAGS += -Wl,-no_fixup_chains
 else
-Dye_LDFLAGS += -Wl,-fixup_chains
+DYveil_LDFLAGS += -Wl,-fixup_chains
 endif
 endif
 

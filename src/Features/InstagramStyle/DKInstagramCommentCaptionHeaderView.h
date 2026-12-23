@@ -1,6 +1,6 @@
 //
 //  DKInstagramCommentCaptionHeaderView.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 图四统一展开文案 + 发布日期评论头视图（纯 UIKit 复用组件）：
 //   - 挂载于抖音真实原生评论列表顶部，随评论流自然滚动：

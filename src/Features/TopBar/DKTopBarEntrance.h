@@ -1,6 +1,6 @@
 //
 //  DKTopBarEntrance.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  首页顶栏左右入口（左侧栏 ≡ 与右上角搜索）显隐刷新接口。
 //

@@ -107,7 +107,7 @@ static const void *kDKProgressPersistQueueKey = &kDKProgressPersistQueueKey;
         _capacity = 500;
         _persistCoalesceInterval = 1.5;
         _records = [NSMutableDictionary dictionary];
-        _persistQueue = dispatch_queue_create("com.dye.smartplayback.progress", DISPATCH_QUEUE_SERIAL);
+        _persistQueue = dispatch_queue_create("com.dyveil.smartplayback.progress", DISPATCH_QUEUE_SERIAL);
         dispatch_queue_set_specific(_persistQueue, kDKProgressPersistQueueKey, (__bridge void *)self, NULL);
     }
     return self;

@@ -1,6 +1,6 @@
 //
 //  DKTopBarMotionController.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  顶栏三体动态交互（TikTok / SiriAI / 跟随底栏）运行时驱动器。
 //

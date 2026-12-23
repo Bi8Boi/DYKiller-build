@@ -1,6 +1,6 @@
 //
 //  DKInstagramCommentCaptionHeaderView.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 
 #import "DKInstagramCommentCaptionHeaderView.h"

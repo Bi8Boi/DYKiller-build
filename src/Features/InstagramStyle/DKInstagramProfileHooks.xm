@@ -1,12 +1,12 @@
 //
 //  DKInstagramProfileHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram 风格个人主页（我的 AWEUserHomeViewControllerV2 & 作者主页 AWEUserDetailViewControllerV2）：
-//   - 顶部导航替换为 Instagram 风格（本人：+ / 用户名▾ / Dye 设置 + ≡；作者：< / 用户名 / 搜索 + •••）；
+//   - 顶部导航替换为 Instagram 风格（本人：+ / 用户名▾ / DYveil 设置 + ≡；作者：< / 用户名 / 搜索 + •••）；
 //   - 主页头部卡替换为 Instagram 风格（84pt 圆形头像 + 共享便签气泡 + 姓名 + 三列数据 + 简介 + 圆角双按钮），
 //     并同步调整 headerHeight / headerViewHeight，消除抖音原生背景横幅、功能区和服务卡片杂乱占位；
-//   - 所有按钮全部真实桥接至抖音原生主页操作（发布/编辑资料/分享主页/侧边栏/关注/私信/粉丝关注列表）以及 Dye 设置；
+//   - 所有按钮全部真实桥接至抖音原生主页操作（发布/编辑资料/分享主页/侧边栏/关注/私信/粉丝关注列表）以及 DYveil 设置；
 //   - 作品标签栏（AWERLSegmentItemView）切换为 Instagram 纯图标风格；
 //   - 严格限定仅在开启 Instagram风 + 个人主页子开关时生效，关闭后即时无损还原。
 //
@@ -4360,7 +4360,7 @@ static void DKInsStyleProfileMoreMenu(UIView *popover, NSString *entry,
 %end
 %end
 
-// ins4：他人主页「···」菜单未必是 DUXPopover（DYe 只用它做排序小气泡）。
+// ins4：他人主页「···」菜单未必是 DUXPopover（DYveil 只用它做排序小气泡）。
 // 多入口扫描：任何 VC 被 present、DUXContentSheet 呈现时都扫一遍菜单文字，
 // 命中 >=3 项才套样式；INS 主页关时直接返回，零副作用。
 @interface DKInsDUXContentSheet : UIViewController

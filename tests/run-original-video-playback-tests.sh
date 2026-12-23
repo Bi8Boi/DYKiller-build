@@ -3,7 +3,7 @@ set -euo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 cd "$root"
-work="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dye-original-playback-tests"
+work="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dyveil-original-playback-tests"
 mkdir -p "$work"
 cc -std=c11 -Wall -Wextra -Werror -pedantic tests/original_video_playback_state_test.c -lm -o "$work/playback-state-test"
 "$work/playback-state-test"

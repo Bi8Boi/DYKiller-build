@@ -1,6 +1,6 @@
 //
 //  DKProfileSwipeWorksPolicy.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  「左滑进入主页默认作品页」纯 C11 路由来源识别与一次性令牌策略：
 //   严格区分 5 种入口：

@@ -7,7 +7,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 # Compile before starting the HTTP fixture. Do not keep a readiness/port file in
 # macOS TMPDIR across compiler subprocesses, and never pass an empty port to the test.
-output=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dye-media-tests.XXXXXX")
+output=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dyveil-media-tests.XXXXXX")
 cleanup() { rm -rf "$output"; }
 trap cleanup EXIT
 version=$(awk -F': *' '$1 == "Version" { print $2; exit }' control)

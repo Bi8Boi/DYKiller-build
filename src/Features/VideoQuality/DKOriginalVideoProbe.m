@@ -131,7 +131,7 @@ long long DKOriginalResponseSize(NSHTTPURLResponse *response, BOOL rangeRequest)
 static DKOriginalVideoRequest *DKRemoteMediaSize(NSURL *URL, void (^completion)(long long, NSString *)) {
     DKOriginalMediaSizeRequest *client = [DKOriginalMediaSizeRequest new];
     client.token = [DKOriginalVideoRequest new];
-    client.queue = dispatch_queue_create("com.dye.original.media-size", DISPATCH_QUEUE_SERIAL);
+    client.queue = dispatch_queue_create("com.dyveil.original.media-size", DISPATCH_QUEUE_SERIAL);
     client.completion = completion; client.deadline = NSProcessInfo.processInfo.systemUptime + 5;
     NSOperationQueue *delegateQueue = [NSOperationQueue new];
     delegateQueue.maxConcurrentOperationCount = 1; delegateQueue.underlyingQueue = client.queue;
@@ -375,7 +375,7 @@ static DKVideoQualityProfile *DKProfileFromAsset(AVAsset *asset, NSString **fail
 
 DKOriginalVideoRequest *DKOriginalProbeURL(NSURL *URL, BOOL fullFile, void (^completion)(DKVideoQualityProfile *, NSString *)) {
     DKOriginalVideoRequest *token = [DKOriginalVideoRequest new];
-    dispatch_queue_t queue = dispatch_queue_create("com.dye.original.probe", DISPATCH_QUEUE_SERIAL);
+    dispatch_queue_t queue = dispatch_queue_create("com.dyveil.original.probe", DISPATCH_QUEUE_SERIAL);
     if (!URL || !DKProbeHostAllowed(URL) || (fullFile && !URL.isFileURL)) {
         dispatch_async(queue, ^{ if (!token.isCancelled) completion(nil, @"probe_origin_rejected"); }); return token;
     }

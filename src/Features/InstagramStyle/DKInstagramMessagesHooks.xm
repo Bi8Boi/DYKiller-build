@@ -1,6 +1,6 @@
 //
 //  DKInstagramMessagesHooks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Direct 风格消息页（第三栏，1:1 复刻 Instagram Direct）：
 //   - 顶部纯色自适应导航栏（居中用户名 + 极细下拉矢量箭头 + 右侧极简新建消息矢量按钮）；

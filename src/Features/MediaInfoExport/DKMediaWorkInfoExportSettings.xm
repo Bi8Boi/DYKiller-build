@@ -1,6 +1,6 @@
 //
 //  DKMediaWorkInfoExportSettings.xm
-//  复制视频信息与复制作品数据设置页（整合入「功能增强」子页，支持 DYe 备份与恢复）。
+//  复制视频信息与复制作品数据设置页（整合入「功能增强」子页，支持 DYveil 备份与恢复）。
 //
 
 #import "DKMediaWorkInfoExport.h"

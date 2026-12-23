@@ -1,6 +1,6 @@
 //
 //  DKPublishInsEditor.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Ins 播放页「时间与属地」编辑页：实时预览、自定义格式与快捷元素、文字颜色、播放页实时调节。
 //

@@ -1,6 +1,6 @@
 //
 //  DKTopBarMotionController.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  顶栏三体对称（左圆钮 + 中间频道胶囊 + 右圆钮）TikTok / SiriAI 动态交互运行时驱动器。
 //  特点：
@@ -27,7 +27,7 @@
 #import <math.h>
 
 static NSString *const kDKTopBarAlphaOwner = @"topbar.motion";
-static NSString *const kDKTopBarSiriaiBreathKey = @"DYe.topBarSiriaiBreath";
+static NSString *const kDKTopBarSiriaiBreathKey = @"DYveil.topBarSiriaiBreath";
 
 static __weak UIView *gTopContainer = nil;
 static __weak UIView *gTopLeftItem = nil;

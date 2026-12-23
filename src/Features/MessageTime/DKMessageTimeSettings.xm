@@ -1,6 +1,6 @@
 //
 //  DKMessageTimeSettings.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  时间标签自定义设置页（卡片风格参考直播信息 / 缓存管理页，内容对照 DY778 时间标签页）。
 //

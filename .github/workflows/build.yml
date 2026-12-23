@@ -1,4 +1,4 @@
-name: build DYKiller packages
+name: build DYveil packages
 
 on:
   push:
@@ -10,7 +10,7 @@ on:
       - 'src/**'
       - 'Makefile'
       - 'control'
-      - 'DYKiller.plist'
+      - 'DYveil.plist'
       - '.github/**'
   workflow_dispatch:
 
@@ -34,7 +34,7 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Resolve DYKiller version
+      - name: Resolve DYveil version
         id: package
         run: |
           version=$(awk -F': *' '$1 == "Version" { print $2; exit }' control)
@@ -50,7 +50,7 @@ jobs:
           sdks_head=$(git ls-remote https://github.com/theos/sdks HEAD | cut -f 1)
           echo "THEOS_CACHE_KEY=${{ runner.os }}-${{ runner.arch }}-${theos_head}-${sdks_head}-logos-${THEOS_LOGOS_REV}" >> "$GITHUB_ENV"
 
-      - name: Cache DYKiller Theos toolchain
+      - name: Cache DYveil Theos toolchain
         uses: actions/cache@v4
         with:
           path: ${{ github.workspace }}/theos
@@ -74,7 +74,7 @@ jobs:
             /usr/local/bin/ldid
           key: ${{ runner.os }}-${{ runner.arch }}-brew-ldid-make-v2
 
-      - name: Setup DYKiller Theos toolchain
+      - name: Setup DYveil Theos toolchain
         run: bash .github/scripts/setup-theos.sh
 
       - name: Save Homebrew toolchain cache
@@ -95,15 +95,15 @@ jobs:
             /usr/local/bin/ldid
           key: ${{ runner.os }}-${{ runner.arch }}-brew-ldid-make-v2
 
-      - name: Build DYKiller release assets
+      - name: Build DYveil release assets
         run: bash .github/scripts/build-packages.sh
 
-      - name: Verify DYKiller release assets
+      - name: Verify DYveil release assets
         run: bash .github/scripts/verify-assets.sh
 
-      - name: Upload DYKiller artifacts
+      - name: Upload DYveil artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: DYKiller-${{ steps.package.outputs.version }}-${{ github.run_number }}
+          name: DYveil-${{ steps.package.outputs.version }}-${{ github.run_number }}
           path: |
             packages/*.dylib

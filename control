@@ -1,10 +1,10 @@
 Package: com.hierarch.dykiller
-Name: Dye
-Version: 2.8.3
+Name: DYveil
+Version: 1.0
 Architecture: iphoneos-arm
-Description: 抖音 UI 增强插件（模块化 hook 框架）
+Description: DYveil 1.0 — 抖音 UI 增强插件（适配抖音 41.5）
 Section: Tweaks
 Depends: firmware (>= 14.0), mobilesubstrate
-Maintainer: hierarch
-Author: hierarch
+Maintainer: bi8boa
+Author: bi8boa
 Priority: optional

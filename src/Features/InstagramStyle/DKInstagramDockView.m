@@ -1,6 +1,6 @@
 //
 //  DKInstagramDockView.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels iOS 26/27 真实液态玻璃五栏导航栏（原生 _UILiquidLensView 点击透镜 + 统一双轴 120Hz 物理引擎）：
 //   - iOS 26+ 内置原生 UITabBar + _UITabBarPlatterView(UIGlassEffectStyleClear) + _UILiquidLensView，
@@ -2236,11 +2236,11 @@ static CGRect DKInsResolveTabIconFrameInSelf(UIView *selfView,
         CALayer *layer = target.layer;
         CALayer *pres = layer.presentationLayer;
         CATransform3D live = CATransform3DIdentity;
-        if (pres && ([layer animationForKey:@"dye.interaction.dockHover"]
+        if (pres && ([layer animationForKey:@"dyveil.interaction.dockHover"]
                      || [layer animationForKey:@"dk.insTabGlyphPulse"])) {
             live = CATransform3DConcat(pres.transform, CATransform3DInvert(layer.transform));
         }
-        [layer removeAnimationForKey:@"dye.interaction.dockHover"];
+        [layer removeAnimationForKey:@"dyveil.interaction.dockHover"];
         [layer removeAnimationForKey:@"dk.insTabGlyphPulse"];
         CATransform3D p0 = CATransform3DIsIdentity(live)
             ? CATransform3DMakeScale(0.95, 0.94, 1.0)

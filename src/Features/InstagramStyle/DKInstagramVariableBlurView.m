@@ -1,6 +1,6 @@
 //
 //  DKInstagramVariableBlurView.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  纯光学渐进高斯模糊：
 //  - 优先采用 CAFilter("variableBlur") 注入 _UIVisualEffectBackdropView.layer.filters，

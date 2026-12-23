@@ -1,6 +1,6 @@
 //
 //  DKLiveInfoSettings.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  直播信息自定义设置页（卡片风格参考缓存管理页）。
 //

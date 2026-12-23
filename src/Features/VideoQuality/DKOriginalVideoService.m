@@ -68,7 +68,7 @@
 }
 - (instancetype)init {
     if ((self = [super init])) {
-        _queue = dispatch_queue_create("com.dye.original.resolver", DISPATCH_QUEUE_SERIAL);
+        _queue = dispatch_queue_create("com.dyveil.original.resolver", DISPATCH_QUEUE_SERIAL);
         _works = [NSMutableDictionary dictionary]; _pending = [NSMutableArray array];
         _cache = [NSMutableDictionary dictionary]; _probeCache = [NSMutableDictionary dictionary];
         _probeFlights = [NSMutableDictionary dictionary];

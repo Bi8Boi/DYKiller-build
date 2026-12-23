@@ -1,13 +1,26 @@
+# DYveil
+
+DYveil 1.0 —— 抖音 UI 增强插件，适配抖音 41.5，支持 iOS 14+、arm64 / arm64e，以及 rootful / rootless / roothide。
+
+## 主要功能
+
+- **界面与外观**：DYveil 设置中心、INS 风播放页与个人主页、液态玻璃与自定义透明度、底栏与 Dock 外观、消息页美化。
+- **播放与精简**：播放页精简、清屏播放、自动连播、直播停留、自动跳过广告章节、倍速与画质选择、内容过滤、智能纯净。
+- **交互与工具**：互动按钮图标自定义（默认抖音原生）、点赞 / 收藏 / 关注二次确认、直播信息胶囊、媒体保存、聊天时间标签、主页发布时间与地区、缓存管理、设置备份与恢复、复制视频与作品数据。
+
+## 构建产物
+
+CI 构建完成后生成：
+
+- `DYveil_1.0_arm64.dylib`
+- `DYveil_1.0_arm64e.dylib`
+- GitHub Actions 产物名：`DYveil-1.0-<构建号>`
 
 ## 致谢
 
 ### 作者
 
-- @huami1314
-- @pxx917144686
-- @Wtrwx
-- @嘉嘉
-- @VexCove
+- @bi8boa
 
 ### 参考项目
 
@@ -27,10 +40,4 @@
 
 本项目基于 [MIT License](LICENSE) 开源。
 
-Copyright (c) 2026 Hierarch
-
-
-> 上游发布频道 https://t.me/DYKiller
-
-
-上游赞助：[赞助入口](https://github.com/HierarchThurs/DYKiller/wiki/donate)
+Copyright (c) 2026 bi8boa

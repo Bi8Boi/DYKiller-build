@@ -1,10 +1,10 @@
 //
 //  DKRefreshRateCoordinator.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  全局 120Hz（强制高刷）统一刷新率协调器：
 //  - 独立于悬浮玻璃底栏与 iOS 26 玻璃能力门；
-//  - 协调 CADisplayLink、CALayer 动画、ProMotion Info.plist 作用域读取、宿主降帧入口与 DYe 自有动画；
+//  - 协调 CADisplayLink、CALayer 动画、ProMotion Info.plist 作用域读取、宿主降帧入口与 DYveil 自有动画；
 //  - 严格排除音视频解码/渲染/同步/录制/编码与性能监控链路。
 //
 
@@ -31,19 +31,19 @@ BOOL DKRefreshRateIsActive(void);
 /// 统一对账入口：设置变更、备份恢复/撤销/重置、前后台切换、屏幕变化后统一收敛运行时状态。
 void DKRefreshRateReconcile(void);
 
-/// 供 DYe 自有动画（Dock、Naloia 点赞、音频可视化）统一配置 CADisplayLink 合法刷新率范围。
+/// 供 DYveil 自有动画（Dock、顶栏、音频可视化）统一配置 CADisplayLink 合法刷新率范围。
 /// 会自动登记到弱引用表，在开关或屏幕变化时统一重新对账；关闭全局 120Hz 时保留各自原生高刷策略。
 void DKRefreshRateConfigureDisplayLink(CADisplayLink * _Nullable link,
                                        DKRefreshRateClient client,
                                        UIScreen * _Nullable screen);
 
-/// 供 DYe 自有 CoreAnimation 动画配置 120Hz 刷新率范围与高刷门限解锁（兼容关闭全局 120Hz 场景）。
+/// 供 DYveil 自有 CoreAnimation 动画配置 120Hz 刷新率范围与高刷门限解锁（兼容关闭全局 120Hz 场景）。
 void DKRefreshRateConfigureAnimation(CAAnimation * _Nullable animation, UIScreen * _Nullable screen);
 
-/// 供 DYe 真实 UI 动画回调上报实际帧间隔（与 appRequestLink 严格分口径统计）。
+/// 供 DYveil 真实 UI 动画回调上报实际帧间隔（与 appRequestLink 严格分口径统计）。
 void DKRefreshRateRecordUIAnimationTimestamp(CFTimeInterval timestamp, NSInteger expectedFPS);
 
-/// 供 DYe 真实 UI 动画在暂停/重启时重置时钟基线，避免恢复首帧误计为卡顿。
+/// 供 DYveil 真实 UI 动画在暂停/重启时重置时钟基线，避免恢复首帧误计为卡顿。
 void DKRefreshRateResetUIAnimationClock(void);
 
 /// 懒格式化多行诊断报告，供调试导出 DKTabBarProbeReport 附带，不产生逐帧日志或浮窗。

@@ -1,6 +1,6 @@
 //
 //  DKInstagramVideoLayout.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  第三阶段：Instagram Reels 视频全屏、横屏模糊背景填充、实时 GPU 渐进底部模糊遮罩与暗景 HDR 亮度估算：
 //   - 竖屏全屏模式：视频铺满至底部安全区；
@@ -295,7 +295,7 @@ static UIImage *DKInsAmbientImage(UIImage *cover, CGSize size) {
     dispatch_once(&once, ^{
         cache = [NSCache new];
         cache.countLimit = 24;
-        queue = dispatch_queue_create("com.dye.reels.ambient", DISPATCH_QUEUE_SERIAL);
+        queue = dispatch_queue_create("com.dyveil.reels.ambient", DISPATCH_QUEUE_SERIAL);
     });
     [_request cancel];
     _request = nil;
@@ -769,7 +769,7 @@ static void DKInsUpdateSceneExposureForVideoVC(AWEPlayVideoViewController *vc, U
 
     static dispatch_queue_t queue;
     static dispatch_once_t once;
-    dispatch_once(&once, ^{ queue = dispatch_queue_create("com.dye.reels.luminance", DISPATCH_QUEUE_SERIAL); });
+    dispatch_once(&once, ^{ queue = dispatch_queue_create("com.dyveil.reels.luminance", DISPATCH_QUEUE_SERIAL); });
     objc_setAssociatedObject(vc, &kDKInsPendingExposureKey, key, OBJC_ASSOCIATION_COPY_NONATOMIC);
     __weak AWEPlayVideoViewController *weakVC = vc;
     __weak AWEAwemeModel *weakModel = current;

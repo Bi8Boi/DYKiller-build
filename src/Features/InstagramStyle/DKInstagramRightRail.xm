@@ -1,6 +1,6 @@
 //
 //  DKInstagramRightRail.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  第四阶段：右侧五键 Instagram Reels 互动栏（严格顺序：Like → Comment → Repost → Share → Save）：
 //   - 保留原生 Like / Comment / Share / Save 的 AWEFeedVideoButton 真实点击、网络请求与错误回滚；

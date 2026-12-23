@@ -1,6 +1,6 @@
 //
 //  DKProfileSwipeWorks.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  独立开关「左滑进入主页默认作品页」（默认关闭）：
 //   - 仅当用户在视频页通过左滑手势进入他人主页时，在默认 Tab 确定阶段定位至「作品」(profileTabType == 0)

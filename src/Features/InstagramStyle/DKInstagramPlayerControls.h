@@ -1,6 +1,6 @@
 //
 //  DKInstagramPlayerControls.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  INS 中央玻璃播放按钮 + 独立静音按钮 + 统一播放器静音状态管理中枢。
 //  通过既有 DKSmartCleanRecall / DKSmartPlayback 生命周期事件驱动，零重复播放器 Hook。

@@ -63,7 +63,7 @@ static void test_client_policies(void) {
     DKRefreshRange r60 = DKRefreshRateRangeForClient(DKRefreshRateClientUIOverride, 1, 1, 60);
     CHECK(DKRefreshRateRangeIsDefault(r60));
 
-    // Global 120Hz OFF on 120Hz screen -> Dock, TopBar and Naloia PRESERVE 120Hz native policy!
+    // Global 120Hz OFF on 120Hz screen -> Dock and TopBar PRESERVE 120Hz native policy!
     DKRefreshRange dockOff = DKRefreshRateRangeForClient(DKRefreshRateClientDock, 0, 1, 120);
     CHECK(dockOff.minimum == 60.0f && dockOff.maximum == 120.0f && dockOff.preferred == 120.0f);
     DKRefreshRange topOff = DKRefreshRateRangeForClient(DKRefreshRateClientTopBar, 0, 1, 120);
@@ -72,14 +72,6 @@ static void test_client_policies(void) {
     CHECK(topOn.minimum == 120.0f && topOn.maximum == 120.0f && topOn.preferred == 120.0f);
     DKRefreshRange top60 = DKRefreshRateRangeForClient(DKRefreshRateClientTopBar, 1, 1, 60);
     CHECK(DKRefreshRateRangeIsLegal(top60, 60) && top60.maximum == 60.0f);
-    DKRefreshRange naloiaOff = DKRefreshRateRangeForClient(DKRefreshRateClientNaloia, 0, 1, 120);
-    CHECK(naloiaOff.minimum == 60.0f && naloiaOff.maximum == 120.0f && naloiaOff.preferred == 120.0f);
-
-    // Dock & Naloia on 60Hz screen -> strictly legal 60/60/60 (fixes hardcoded 60/120/120)
-    DKRefreshRange naloia60 = DKRefreshRateRangeForClient(DKRefreshRateClientNaloia, 0, 1, 60);
-    CHECK(DKRefreshRateRangeIsLegal(naloia60, 60));
-    CHECK(naloia60.minimum == 60.0f && naloia60.maximum == 60.0f && naloia60.preferred == 60.0f);
-
     // AudioVisualizer active: 30..60 when OFF, 120 when ON on 120Hz, 30..60 on 60Hz
     DKRefreshRange vizOff = DKRefreshRateRangeForClient(DKRefreshRateClientAudioVizActive, 0, 1, 120);
     CHECK(vizOff.minimum == 30.0f && vizOff.maximum == 60.0f && vizOff.preferred == 60.0f);
@@ -122,13 +114,12 @@ static void test_host_intent_alternation(void) {
 }
 
 static void test_displaylink_classification(void) {
-    // DYe-owned
-    CHECK(DKRefreshRateClassifyDisplayLink("DKFeedDockSpring", "advance:") == DKDisplayLinkClassDyeOwned);
-    CHECK(DKRefreshRateClassifyDisplayLink("DKTopBarMotionDisplayTarget", "step:") == DKDisplayLinkClassDyeOwned);
-    CHECK(DKRefreshRateClassifyDisplayLink("DKNaloiaDisplayLinkProxy", "tick:") == DKDisplayLinkClassDyeOwned);
-    CHECK(DKRefreshRateClassifyDisplayLink("DKAudioVisualizerDriver", "tick:") == DKDisplayLinkClassDyeOwned);
-    CHECK(DKRefreshRateClassifyDisplayLink("DKRefreshRateAppLinkProxy", "onAppRefreshTick:") == DKDisplayLinkClassDyeOwned);
-    CHECK(DKRefreshRateClassifyDisplayLink("DKVideoSwitchDisplayLinkProxy", "onTick:") == DKDisplayLinkClassDyeOwned);
+    // DYveil-owned
+    CHECK(DKRefreshRateClassifyDisplayLink("DKFeedDockSpring", "advance:") == DKDisplayLinkClassDYveilOwned);
+    CHECK(DKRefreshRateClassifyDisplayLink("DKTopBarMotionDisplayTarget", "step:") == DKDisplayLinkClassDYveilOwned);
+    CHECK(DKRefreshRateClassifyDisplayLink("DKAudioVisualizerDriver", "tick:") == DKDisplayLinkClassDYveilOwned);
+    CHECK(DKRefreshRateClassifyDisplayLink("DKRefreshRateAppLinkProxy", "onAppRefreshTick:") == DKDisplayLinkClassDYveilOwned);
+    CHECK(DKRefreshRateClassifyDisplayLink("DKVideoSwitchDisplayLinkProxy", "onTick:") == DKDisplayLinkClassDYveilOwned);
 
     // Media / Video / Audio / Camera / Live encoder / Metal excluded
     const char *mediaClasses[] = {

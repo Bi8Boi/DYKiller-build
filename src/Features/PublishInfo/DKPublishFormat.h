@@ -1,6 +1,6 @@
 //
 //  DKPublishFormat.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Ins 播放页「时间与属地」：自定义格式（yyyy / yy / MM / dd / HH / mm / ss / {rel} / {ip} / {city} /
 //  {region} / {weather}）、四种文字颜色（默认 / 纯色 / 双色渐变 / 分项配色）与位置 / 缩放 / 透明度。

@@ -1,6 +1,6 @@
 //
 //  DKInstagramProfileViews.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram 风格个人主页（我的 & 作者主页）顶栏、头部信息卡与作品标签栏矢量图标视图。
 //

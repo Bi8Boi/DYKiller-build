@@ -1,6 +1,6 @@
 //
 //  DKFeedHorizontalWake.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  纯 C11、帧率无关的核心算法与状态机：
 //  1. 横向拉动 / 微横拉唤醒状态机（TikTok / SiriAI 底栏与顶栏 + Instagram 顶栏）；

@@ -111,7 +111,7 @@ BOOL DKAdjustLeafIsHeldHidden(UIView *view) {
 void DKAdjustHoldLeafHidden(UIView *view, BOOL hold) {
     BOOL held = DKAdjustLeafIsHeldHidden(view);
     if (!hold && !held) return;
-    NSString *key = @"DYe.cleanLeafOpacity";
+    NSString *key = @"DYveil.cleanLeafOpacity";
     if (hold && ![view.layer animationForKey:key]) {
         CABasicAnimation *opacity = [CABasicAnimation animationWithKeyPath:@"opacity"];
         opacity.additive = YES;

@@ -1,6 +1,6 @@
 //
 //  DKInstagramPlayerControls.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  INS 播放器控制升级与统一播放器静音管理器实现：
 //   - 中央半透明玻璃播放按钮：严格基于「当前 cell 真实用户暂停态」（pauseBySingleClick / isPausedByUserClick / pauseIcon.isStatePaused），
@@ -32,7 +32,7 @@
 #import <objc/runtime.h>
 
 static NSString *const kDKInsNativePauseOwner = @"ins.native.pause";
-static NSString *const kDKInsPauseIconHoldAnimKey = @"DYe.insPauseIconHold";
+static NSString *const kDKInsPauseIconHoldAnimKey = @"DYveil.insPauseIconHold";
 static char kDKInsControlsViewKey;
 static char kDKInsOriginalVolumeKey;
 static char kDKInsSuppressedPauseViewsKey;

@@ -87,7 +87,7 @@ static BOOL DKPBSetRateOnObject(id target, double rate, NSString **usedSelectorO
 }
 
 // Keep ownership per leaf/work/decoder. A verified setter is a capability,
-// not evidence that DYe owns the current rate on a different video.
+// not evidence that DYveil owns the current rate on a different video.
 @interface DKPBSpeedBinding : NSObject
 @property (nonatomic, copy) NSString *workID;
 @property (nonatomic, weak) id decoder;

@@ -1,6 +1,6 @@
 //
 //  DKProfileSwipeWorks.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  「左滑进入主页默认作品页」实现。
 //

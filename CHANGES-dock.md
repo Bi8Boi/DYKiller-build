@@ -24,7 +24,7 @@
 
 - 用户截图证实原生菜单是底部半屏 sheet（顶部昵称+抖音号复制、四宫格分享名片/发私信/举报/拉黑、列表行设置备注/不让她看/加朋友/关注），无单独复制抖音号行。识别到该 sheet 后覆盖自绘深色毛玻璃菜单（右上悬浮卡、截图 9 项顺序、左侧线性图标、举报红色），点击转发原生按钮 target/action，复制抖音号解析顶部标签文本写剪贴板；原生缺对应按钮的项不出现并在调试日志标明。
 
-- ins3 只 hook DUXPopover 识别主页更多菜单，用户实测样式未生效。DYe 证据：DUXPopover 在 DYe 里只用于作品栏「最新/最热」排序小气泡，他人主页「···」菜单并非该类（抖音弹层另有 DUXContentSheet）。
+- ins3 只 hook DUXPopover 识别主页更多菜单，用户实测样式未生效。DYveil 证据：DUXPopover 在 DYveil 里只用于作品栏「最新/最热」排序小气泡，他人主页「···」菜单并非该类（抖音弹层另有 DUXContentSheet）。
 - 改多入口扫描：UIViewController present、DUXContentSheet viewDidAppear/layout、DUXPopover 三路都扫菜单文字；识别放宽为截图 9 项命中 >=3 项（覆盖不让他看/不让她看等变体），不再要求举报/复制抖音号精确命中。
 - 新增「更多菜单调试日志」开关（默认关）：开启后菜单呈现时 NSLog 打印根视图类名、命中数与全部标签文字，方便定位。
 - INS 主页关时全部入口直接返回，零副作用不变。
@@ -41,15 +41,15 @@
 
 ## 0.7.7-ins2（2026-12-16）：只留 INS 主页，移除播放页 + 修启动黑屏
 
-- 用户实测 ins1 进抖音黑屏卡死（INS 默认关）。根因嫌疑：① SystemThemeSync 的 isLightTheme hook 无条件劫持且 stub 语义错误（DKSystemInterfaceStyle(nil) 返回 Unspecified、DKAppearanceFollowsDouyin 恒 NO），抖音被恒判深色；② DKProfileSurfaceThemeActive 因 stub 恒真，暗色面机器在原生模式全开，UITableView/UICollectionView layoutSubviews hook 全局跑；③ DKAdjustPresentationAlphaForOwner stub 直接写 view.alpha，与 DYe 的 owner 叠乘语义不符，可把宿主视图打到 0；④ 播放页 hook（Author setModel/willDisplay、TopBar、PlayerControls）INS 关闭时仍执行。
+- 用户实测 ins1 进抖音黑屏卡死（INS 默认关）。根因嫌疑：① SystemThemeSync 的 isLightTheme hook 无条件劫持且 stub 语义错误（DKSystemInterfaceStyle(nil) 返回 Unspecified、DKAppearanceFollowsDouyin 恒 NO），抖音被恒判深色；② DKProfileSurfaceThemeActive 因 stub 恒真，暗色面机器在原生模式全开，UITableView/UICollectionView layoutSubviews hook 全局跑；③ DKAdjustPresentationAlphaForOwner stub 直接写 view.alpha，与 DYveil 的 owner 叠乘语义不符，可把宿主视图打到 0；④ 播放页 hook（Author setModel/willDisplay、TopBar、PlayerControls）INS 关闭时仍执行。
 - 按用户决定只要主页：播放页 13 个实现文件整体墓碑化（VideoLayout/RightRail/AuthorHooks/AuthorView/PlayerControls/PlayerControlsView/LikeHooks/LikeAnimation/TopBar/MoreSheetView/CommentCaptionHeaderView/IconView/VariableBlurView），判定/刷新接口在 DKInstagramStyle.m 恒关空实现；设置注册与设置页只留主页相关 9 项。
 - 门控：isLightTheme/UIWindow/主题通知全部加 DKInstagramStyleEnabled() 门；DKProfileSurfaceThemeActive 只认主页开关；UITableView/UICollectionView hook 原生模式直接 %orig 返回；stub 修正 DKSystemInterfaceStyle/DKPluginInterfaceStyle/DKAppearanceFollowsDouyin/DKNotifyPluginAppearanceDidChange 真实语义，DKAdjustPresentationAlphaForOwner 改空实现。
 - 保留：ProfileHooks/ProfileViews + RuntimeBridge/NoteComposer/ContextSearchRouter/SystemThemeSync/Palette/FeedHorizontalWake + 设置。
 - 同版追加「强制全局暗色」独立开关（默认关，与 INS 主页互相独立）：开启后全部 UIWindow overrideUserInterfaceStyle=Dark、isLightTheme 恒 NO、插件 trait 查询恒深色，切换即时生效；关闭恢复接管前原值。门控改为「INS 开启或强制暗色开启」，双关时全部入口走 %orig/直接返回零副作用。全局 trait/window 层实现，Lynx 页（商城/搜索）逐页适配待实测反馈。
 
-## test2 提纯（2026-12-16）：合并 DYe 2.6.8 的 Instagram 风格播放页 + 主页
+## test2 提纯（2026-12-16）：合并 DYveil 2.6.8 的 Instagram 风格播放页 + 主页
 
-- 来源 SOLHK/DYe test 分支 2.6.8（commit 5f622d2，MIT 协议，与本项目同源）。
+- 来源 SOLHK/DYveil test 分支 2.6.8（commit 5f622d2，MIT 协议，与本项目同源）。
 - 只取播放页（VideoLayout/RightRail/Author/PlayerControls/LikeAnimation/TopBar）+ 主页（ProfileHooks/ProfileViews）+ 共用地基（RuntimeBridge/IconView/Palette/VariableBlur/HDR/NoteComposer/MoreSheet/CommentCaption/ContextSearch/SystemThemeSync）。
 - 砍掉 INS 底栏、首页信息流、消息页；对智能纯净/内容过滤/Dock 物理/刷新率/原画等模块的依赖改空实现 stub（DKInstagramPurifiedStubs.m）。
 - DKKeys 并入 41 个 INS 开关；设置页新增「Instagram 风格」页；总开关默认「原生」（关闭），需手动切「Instagram风」启用。

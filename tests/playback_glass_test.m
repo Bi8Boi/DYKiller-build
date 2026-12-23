@@ -1330,7 +1330,7 @@ static void runDynamicDockAntiJitterTests(UIViewController *host) {
 }
 
 static void runSmartCleanPolicyTests(void) {
-    NSString *suiteName = [@"dev.dye.clean-fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
+    NSString *suiteName = [@"dev.dyveil.clean-fixture." stringByAppendingString:NSUUID.UUID.UUIDString];
     NSUserDefaults *store = [[NSUserDefaults alloc] initWithSuiteName:suiteName];
     [store setInteger:35 forKey:DKKeyDescriptionAlpha];
     expect(DKSmartCleanResolveWithStore(store, DKSmartCleanSceneHome, @"feed.promotion").visibility
@@ -1686,12 +1686,12 @@ static void runLightweightPagingTests(FixtureSmartFeedOwner *owner, FixtureFeedT
     expect(!mixed.hidden && other.alpha == 1 && chip.alpha == 0,
            @"a mixed incoming row masks only the confirmed count chip");
     chip.alpha = 0.7;
-    CAPropertyAnimation *hold = (id)[chip.layer animationForKey:@"DYe.cleanLeafOpacity"];
+    CAPropertyAnimation *hold = (id)[chip.layer animationForKey:@"DYveil.cleanLeafOpacity"];
     expect(hold.isAdditive && !mixed.hidden && other.alpha == 1,
            @"native alpha writes cannot remove the presentation hold from a mixed chip");
     DKSmartCleanApplyModeSelection(NSUserDefaults.standardUserDefaults, DKSmartCleanModeImmersive);
     DKPlaybackCleanApplyStack(next.bottom);
-    expect(badge.hidden && [chip.layer animationForKey:@"DYe.cleanLeafOpacity"]
+    expect(badge.hidden && [chip.layer animationForKey:@"DYveil.cleanLeafOpacity"]
            && DKSmartCleanRuleForView(badge, @"feed.like").visibility == DKSmartCleanVisibilityInherit
            && DKSmartCleanRuleForView(badge, @"feed.caption").visibility == DKSmartCleanVisibilityInherit
            && !DKSmartCleanIsImmersiveCoreActiveForPage(next),
@@ -1726,7 +1726,7 @@ static void runLightweightPagingTests(FixtureSmartFeedOwner *owner, FixtureFeedT
            @"committed paging keeps outgoing and incoming row presentation while changing active ownership");
     count.text = @"朋友分享";
     title.text = @"作者置顶";
-    expect(!badge.hidden && !mixed.hidden && ![chip.layer animationForKey:@"DYe.cleanLeafOpacity"]
+    expect(!badge.hidden && !mixed.hidden && ![chip.layer animationForKey:@"DYveil.cleanLeafOpacity"]
            && near(chip.alpha, 0.7), @"legitimate label reuse restores the latest native chip value");
     ((FixtureSmartModel *)oldPage.model).referString = @"general_search";
     DKPlaybackCleanRowDidLayout(oldBadge);
@@ -2207,7 +2207,7 @@ static void runSmartCleanSceneTests(UIViewController *host) {
         DKSmartCleanPolicyInvalidate();
         expect(!DKSmartCleanEnabled() && [store integerForKey:DKKeyDescriptionAlpha] == 41
                && DKSmartCleanRuleForView(target, @"feed.promotion").visibility == DKSmartCleanVisibilityInherit,
-               @"reset all restores the native feed without resetting a separate DYe setting");
+               @"reset all restores the native feed without resetting a separate DYveil setting");
     } @finally {
         if (saved) [store setPersistentDomain:saved forName:domain];
         else [store removePersistentDomainForName:domain];

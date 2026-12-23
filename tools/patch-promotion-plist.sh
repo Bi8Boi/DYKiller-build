@@ -3,7 +3,7 @@
 # patch-promotion-plist.sh
 # Pre-sign helper for unpacked iOS host .app bundles (before IPA re-signing).
 # Sets, checks, or reverts CADisableMinimumFrameDurationOnPhone in the host
-# app's Info.plist without modifying Dye.plist or signed on-device bundles.
+# app's Info.plist without modifying DYveil.plist or signed on-device bundles.
 #
 # Usage:
 #   bash tools/patch-promotion-plist.sh --check  /path/to/Aweme.app

@@ -1,6 +1,6 @@
 //
 //  DKInstagramLikeAnimation.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 原生质感点赞渐变红心动画 + 转发悬浮提示条（已转发 | 撤销）。
 //  全矢量 GPU 渲染（零外部图片依赖），采用近临界丝滑曲线，无生硬 Q 弹抖动。

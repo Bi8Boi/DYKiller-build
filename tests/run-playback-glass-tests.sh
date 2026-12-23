@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-build_dir="${RUNNER_TEMP}/dye-ui-test"
-results="${RUNNER_TEMP}/dye-ui-results"
-app="${build_dir}/DyeLayoutTests.app"
+build_dir="${RUNNER_TEMP}/dyveil-ui-test"
+results="${RUNNER_TEMP}/dyveil-ui-results"
+app="${build_dir}/DYveilLayoutTests.app"
 mkdir -p "$app" "$results"
 cc -std=c11 -Wall -Wextra -Werror tests/smart_immersion_state_test.c -o "$build_dir/immersion-state"
 "$build_dir/immersion-state"
@@ -57,14 +57,14 @@ xcrun --sdk iphonesimulator clang -target "$(uname -m)-apple-ios26.0-simulator" 
     src/Settings/DKSettingsValue.m src/Shared/DKColorHex.m src/Shared/DKSVGImage.m \
     src/Shared/DKViewAdjust.m \
     -framework UIKit -framework Foundation -framework QuartzCore -framework CoreGraphics -framework CoreText -framework ImageIO \
-    -lc++ -o "$app/DyeLayoutTests"
+    -lc++ -o "$app/DYveilLayoutTests"
 cat > "$app/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.dye.layout-tests</string>
-<key>CFBundleExecutable</key><string>DyeLayoutTests</string>
-<key>CFBundleName</key><string>DyeLayoutTests</string>
+<key>CFBundleIdentifier</key><string>dev.dyveil.layout-tests</string>
+<key>CFBundleExecutable</key><string>DYveilLayoutTests</string>
+<key>CFBundleName</key><string>DYveilLayoutTests</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>CFBundleShortVersionString</key><string>1.0</string>
@@ -92,11 +92,11 @@ state=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; id
 if [[ "$state" != "Booted" ]]; then xcrun simctl boot "$device"; fi
 xcrun simctl bootstatus "$device" -b
 xcrun simctl install "$device" "$app"
-xcrun simctl terminate "$device" dev.dye.layout-tests 2>/dev/null || true
-container=$(xcrun simctl get_app_container "$device" dev.dye.layout-tests data)
+xcrun simctl terminate "$device" dev.dyveil.layout-tests 2>/dev/null || true
+container=$(xcrun simctl get_app_container "$device" dev.dyveil.layout-tests data)
 rm -f "$container/Documents/result.txt" "$container/Documents/playback-glass.png" \
     "$results/result.txt" "$results/playback-glass.png"
-xcrun simctl launch "$device" dev.dye.layout-tests
+xcrun simctl launch "$device" dev.dyveil.layout-tests
 for attempt in {1..60}; do
     if [[ -f "$container/Documents/result.txt" ]]; then break; fi
     sleep 1
@@ -113,9 +113,9 @@ cat "$results/result.txt"
 grep -q '^PASS ' "$results/result.txt"
 
 for stage in seed light immersive native; do
-    xcrun simctl terminate "$device" dev.dye.layout-tests
+    xcrun simctl terminate "$device" dev.dyveil.layout-tests
     rm -f "$container/Documents/result.txt"
-    xcrun simctl launch "$device" dev.dye.layout-tests --clean-relaunch "$stage"
+    xcrun simctl launch "$device" dev.dyveil.layout-tests --clean-relaunch "$stage"
     for attempt in {1..45}; do
         if [[ -f "$container/Documents/result.txt" ]]; then break; fi
         sleep 1

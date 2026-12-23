@@ -2,7 +2,7 @@
 //  media_work_info_export_test.m
 //  复制视频信息（媒体技术参数）与复制作品数据（公开元数据）自动化测试：
 //  - 验证两项独立作用域 + 可选完整信息作用域；
-//  - 验证纯文本与合法 JSON（schema_version: 1, source: "DYe", 字符串 aweme_id, 缺失字段显式 null）；
+//  - 验证纯文本与合法 JSON（schema_version: 1, source: "DYveil", 字符串 aweme_id, 缺失字段显式 null）；
 //  - 验证四级数据来源严格区分，并基于真实 MP4 样本跑完 AVFoundation 实测提取；
 //  - 验证严格脱敏（Cookie/Token/设备 ID/沙盒路径/带签名 CDN URL 零泄露，规范公开分享链接保留）。
 //
@@ -60,7 +60,7 @@ static DKVideoQualityProfile *ProbeRealFixture(void) {
                                               encoding:NSUTF8StringEncoding error:NULL];
     NSData *bytes = [[NSData alloc] initWithBase64EncodedString:b64 options:NSDataBase64DecodingIgnoreUnknownCharacters];
     DKAssert(bytes.length > 0, @"Real MP4 fixture decodes");
-    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"dye-export-probe-" stringByAppendingString:NSUUID.UUID.UUIDString]];
+    NSString *dir = [NSTemporaryDirectory() stringByAppendingPathComponent:[@"dyveil-export-probe-" stringByAppendingString:NSUUID.UUID.UUIDString]];
     [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
     NSURL *fileURL = [NSURL fileURLWithPath:[dir stringByAppendingPathComponent:@"sample.mp4"]];
     [bytes writeToURL:fileURL atomically:YES];
@@ -131,8 +131,8 @@ int main(void) {
         NSString *videoJSONText = DKMediaWorkInfoRender(work, media, DKMediaWorkInfoScopeVideoInfoOnly, DKMediaWorkInfoFormatJSON);
         NSDictionary *videoJSON = ParseJSON(videoJSONText);
         DKAssert(videoJSON != nil, @"VideoInfoOnly produces valid JSON");
-        DKAssert([videoJSON[@"schema_version"] integerValue] == 1 && [videoJSON[@"source"] isEqualToString:@"DYe"],
-                 @"JSON contains schema_version=1 and source=DYe");
+        DKAssert([videoJSON[@"schema_version"] integerValue] == 1 && [videoJSON[@"source"] isEqualToString:@"DYveil"],
+                 @"JSON contains schema_version=1 and source=DYveil");
         DKAssert([videoJSON[@"export_type"] isEqualToString:@"media_info"], @"VideoInfoOnly export_type=media_info");
         DKAssert(videoJSON[@"media"] != nil && videoJSON[@"work"] == nil, @"VideoInfoOnly has media and omits work");
         DKAssert([videoJSON[@"aweme_id"] isKindOfClass:NSString.class] && [videoJSON[@"aweme_id"] isEqualToString:longID],
@@ -214,14 +214,14 @@ int main(void) {
 
         // 5. 纯文本格式检查（两种独立作用域 + 完整信息，缺失字段显示 未知）。
         NSString *workPlain = DKMediaWorkInfoRender(work, nil, DKMediaWorkInfoScopeWorkDataOnly, DKMediaWorkInfoFormatPlainText);
-        DKAssert([workPlain containsString:@"=== 作品数据 (DYe) ==="]
-                 && ![workPlain containsString:@"=== 视频媒体技术信息 (DYe) ==="]
+        DKAssert([workPlain containsString:@"=== 作品数据 (DYveil) ==="]
+                 && ![workPlain containsString:@"=== 视频媒体技术信息 (DYveil) ==="]
                  && [workPlain containsString:@"播放=未知"]
                  && [workPlain containsString:@"https://www.douyin.com/video/7489123456789012345"],
                  @"WorkDataOnly plain text contains work section only, marks missing play_count as 未知, keeps public share_url");
         NSString *videoPlain = DKMediaWorkInfoRender(nil, media, DKMediaWorkInfoScopeVideoInfoOnly, DKMediaWorkInfoFormatPlainText);
-        DKAssert([videoPlain containsString:@"=== 视频媒体技术信息 (DYe) ==="]
-                 && ![videoPlain containsString:@"=== 作品数据 (DYe) ==="]
+        DKAssert([videoPlain containsString:@"=== 视频媒体技术信息 (DYveil) ==="]
+                 && ![videoPlain containsString:@"=== 作品数据 (DYveil) ==="]
                  && [videoPlain containsString:@"complete_file_probed"],
                  @"VideoInfoOnly plain text contains media section only with evidence tier");
 

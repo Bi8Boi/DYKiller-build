@@ -1,6 +1,6 @@
 //
 //  DKLiveInfo.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  功能：直播信息公共能力 —— 房间字段读取、液态玻璃胶囊、直播间浮层。
 //  参考 DY778（MIT）的 DY778LiveInfo / DY778LiveClock 与 dyyytest 的直播信息胶囊实现。

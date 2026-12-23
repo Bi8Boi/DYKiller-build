@@ -1,6 +1,6 @@
 //
 //  DKVideoStyleSurface.m
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  纯 CoreAnimation 实现视频同款「柔性粉雾」（#F5F2F6 哑光雾白）、「粉雾玻璃」（透明液态玻璃粉雾叠层）
 //  与左上角樱粉微光选中胶囊（#EEB1C2 → #E7E5E8）。

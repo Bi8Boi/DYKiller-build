@@ -1,6 +1,6 @@
 //
 //  DKInstagramAuthorView.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram Reels 风格左下角作者信息区域（纯 UIKit 复用视图）：
 //  - 第一行：真实圆形作者头像 + 作者用户名 + 真实关注/取消关注按钮；

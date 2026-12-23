@@ -5,7 +5,7 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
     echo "SKIP: Smart Modules Integration tests require macOS" >&2
     exit 77
 fi
-build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dye-smart-integration-tests"
+build_dir="${RUNNER_TEMP:-${TMPDIR:-/tmp}}/dyveil-smart-integration-tests"
 mkdir -p "$build_dir"
 xcrun --sdk macosx clang -fobjc-arc -fblocks -Wall -Wextra -Werror \
     -I src/Features/ContentFilter -I src/Features/SmartPlayback -I src/Features/MediaInfoExport \

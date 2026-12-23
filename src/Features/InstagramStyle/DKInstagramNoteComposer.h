@@ -1,6 +1,6 @@
 //
 //  DKInstagramNoteComposer.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  Instagram 共享状态便签（消息页好友动态首格 + 个人主页头像气泡共用）读写存储与编辑弹窗。
 //

@@ -1,6 +1,6 @@
 //
 //  DKSideBarMallDarkTheme.xm
-//  Dye
+//  DYveil
 //
 //  修复开启暗色模式时（含「跟随系统」暗色叠加抖音浅色，以及抖音深色下原生强制亮色的商城页）：
 //   1. 个人主页右侧抽屉菜单与首页左侧抽屉菜单（AWELeftSideBarNavigationController / AWELeftSideBarViewController）仍为白底黑字；

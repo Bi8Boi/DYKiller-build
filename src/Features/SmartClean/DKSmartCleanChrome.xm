@@ -104,7 +104,7 @@ static void DKChromeSetHidden(UIView *view, BOOL hide) {
     if (!hide && !baseline) return;
     BOOL dock = [view isKindOfClass:%c(AWENormalModeTabBar)];
     if (hide && baseline) {
-        if (dock ? [view.layer animationForKey:@"DYe.immersiveDockOpacity"] != nil : view.alpha == 0) return;
+        if (dock ? [view.layer animationForKey:@"DYveil.immersiveDockOpacity"] != nil : view.alpha == 0) return;
     }
     if (!hide || !baseline || !dock) {
         objc_setAssociatedObject(view, &sHostAlpha, hide ? @(view.alpha) : nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -123,8 +123,8 @@ static void DKChromeSetHidden(UIView *view, BOOL hide) {
         fade.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseInEaseOut];
         fade.fillMode = kCAFillModeForwards;
         fade.removedOnCompletion = !hide;
-        if (!hide && (!view.window || fade.duration == 0)) [layer removeAnimationForKey:@"DYe.immersiveDockOpacity"];
-        else [layer addAnimation:fade forKey:@"DYe.immersiveDockOpacity"];
+        if (!hide && (!view.window || fade.duration == 0)) [layer removeAnimationForKey:@"DYveil.immersiveDockOpacity"];
+        else [layer addAnimation:fade forKey:@"DYveil.immersiveDockOpacity"];
         return;
     }
     UIView *previous = sWritingAlpha;

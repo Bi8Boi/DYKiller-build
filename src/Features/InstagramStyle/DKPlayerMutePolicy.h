@@ -1,6 +1,6 @@
 //
 //  DKPlayerMutePolicy.h
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  播放器一键静音与播放控制统一状态机（纯 C11 可单测逻辑）：
 //   - 严格区分：当前播放器真实静音态 / 用户期望静音偏好 / 记忆静音开关 / 播放器实例切换 / 媒体类型
@@ -65,7 +65,7 @@ static inline void DKPlayerMuteStateInit(DKPlayerMuteState *s,
     s->tempAwakeUntil = 0.0;
 }
 
-/// 判定某种媒体内容类型是否允许 DYe 主动写入静音偏好（直播流默认隔离，避免影响直播连麦/音画状态）。
+/// 判定某种媒体内容类型是否允许 DYveil 主动写入静音偏好（直播流默认隔离，避免影响直播连麦/音画状态）。
 static inline int DKPlayerContentSupportsAutoMute(DKPlayerContentKind kind) {
     switch (kind) {
         case DKPlayerContentVideo:

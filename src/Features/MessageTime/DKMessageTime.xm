@@ -1,6 +1,6 @@
 //
 //  DKMessageTime.xm
-//  DYKiller / Dye
+//  DYKiller / DYveil
 //
 //  聊天消息自定义时间标签（参考 DY778 DY778MessageUI.m 的时间标签部分，MIT）。
 //  只在真实聊天消息上显示时间；支持随收发贴边 / 气泡下方 / 气泡上方，
