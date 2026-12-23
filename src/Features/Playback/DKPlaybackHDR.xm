@@ -11,6 +11,7 @@
 #import <AVFoundation/AVFoundation.h>
 #import <objc/runtime.h>
 #import <objc/message.h>
+#import <dlfcn.h>
 #import <string.h>
 
 static BOOL DKDisableHDRPref(void) {
@@ -166,6 +167,223 @@ static void DKDisableHDRHookObjectSetter(Class cls, NSString *selectorName) {
     [hooked addObject:token];
 }
 
+/// void 单指针参数方法：开启禁用 HDR 时直接跳过（如 TTMetalViewVP 的 EDR 元数据更新）。
+static void DKDisableHDRHookVoidPointerMethod(Class cls, NSString *selectorName) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|voidPtr", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method || method_getNumberOfArguments(method) != 3) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    if (!DKDisableHDRIsVoidType(returnType)) return;
+    IMP original = method_getImplementation(method);
+    id block = ^(id self, SEL _cmd, void *arg) {
+        if (DKDisableHDRPref()) return;
+        ((void (*)(id, SEL, void *))original)(self, _cmd, arg);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
+}
+
+/// 对象 getter：开启禁用 HDR 时固定返回 nil（如 CAMetalLayer.EDRMetadata）。
+static void DKDisableHDRHookObjectGetterNil(Class cls, NSString *selectorName) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|getO", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    if (*DKDisableHDRStrippedType(returnType) != '@') return;
+    IMP original = method_getImplementation(method);
+    id block = ^id(id self, SEL _cmd) {
+        if (DKDisableHDRPref()) return nil;
+        return ((id (*)(id, SEL))original)(self, _cmd);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
+}
+
+/// 对象 setter：开启禁用 HDR 时把写入值改成 nil 再调用原生 setter（清空 EDRMetadata）。
+static void DKDisableHDRHookObjectSetterForceNil(Class cls, NSString *selectorName) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|setONil", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method || method_getNumberOfArguments(method) != 3) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    if (!DKDisableHDRIsVoidType(returnType)) return;
+    char argType[32] = {0};
+    method_getArgumentType(method, 2, argType, sizeof(argType));
+    if (*DKDisableHDRStrippedType(argType) != '@') return;
+    IMP original = method_getImplementation(method);
+    id block = ^(id self, SEL _cmd, id value) {
+        if (DKDisableHDRPref()) value = nil;
+        ((void (*)(id, SEL, id))original)(self, _cmd, value);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
+}
+
+/// 抖音实际播放页用 TTMetalViewVP + CAMetalLayer 渲染（不是 AVPlayerLayer）。
+/// HDR 视频的 EDR 高亮由 CAMetalLayer.wantsExtendedDynamicRangeContent / EDRMetadata 控制，
+/// 这里从渲染层强制关闭，避免只改 AWE 标志但画面仍按 HDR/EDR 输出。
+static NSString *DKDisableHDRStandardDynamicRange(void) {
+    static NSString *value;
+    static dispatch_once_t onceToken;
+    dispatch_once(&onceToken, ^{
+        CFStringRef *sym = (CFStringRef *)dlsym(RTLD_DEFAULT, "CADynamicRangeStandard");
+        if (sym && *sym) value = (__bridge NSString *)(*sym);
+        if (!value) value = @"CADynamicRangeStandard";
+    });
+    return value;
+}
+
+/// iOS 26+ 的 CALayer.preferredDynamicRange（CADynamicRangeConstrainedHigh / Standard）：
+/// 开启禁用 HDR 时强制回落 Standard，避免系统/插件把图层或视频输出标记为高动态范围。
+static void DKDisableHDRInstallPreferredDynamicRangeHooks(void) {
+    Class layer = NSClassFromString(@"CALayer");
+    if (!layer) return;
+    SEL setSel = NSSelectorFromString(@"setPreferredDynamicRange:");
+    Method setMethod = class_getInstanceMethod(layer, setSel);
+    if (setMethod && method_getNumberOfArguments(setMethod) == 3) {
+        char returnType[32] = {0};
+        method_getReturnType(setMethod, returnType, sizeof(returnType));
+        char argType[32] = {0};
+        method_getArgumentType(setMethod, 2, argType, sizeof(argType));
+        if (DKDisableHDRIsVoidType(returnType) && *DKDisableHDRStrippedType(argType) == '@') {
+            NSString *token = [NSString stringWithFormat:@"%s|%@|setONil", class_getName(layer), @"setPreferredDynamicRange:"];
+            if (![DKDisableHDRHookedSet() containsObject:token]) {
+                IMP original = method_getImplementation(setMethod);
+                id block = ^(id self, SEL _cmd, id value) {
+                    if (DKDisableHDRPref()) value = DKDisableHDRStandardDynamicRange();
+                    ((void (*)(id, SEL, id))original)(self, _cmd, value);
+                };
+                DKDisableHDRInstallReplacement(layer, setSel, setMethod, imp_implementationWithBlock(block));
+                [DKDisableHDRHookedSet() addObject:token];
+            }
+        }
+    }
+    SEL getSel = NSSelectorFromString(@"preferredDynamicRange");
+    Method getMethod = class_getInstanceMethod(layer, getSel);
+    if (getMethod) {
+        char returnType[32] = {0};
+        method_getReturnType(getMethod, returnType, sizeof(returnType));
+        if (*DKDisableHDRStrippedType(returnType) == '@') {
+            NSString *token = [NSString stringWithFormat:@"%s|%@|getO", class_getName(layer), @"preferredDynamicRange"];
+            if (![DKDisableHDRHookedSet() containsObject:token]) {
+                IMP original = method_getImplementation(getMethod);
+                id block = ^id(id self, SEL _cmd) {
+                    if (DKDisableHDRPref()) return DKDisableHDRStandardDynamicRange();
+                    return ((id (*)(id, SEL))original)(self, _cmd);
+                };
+                DKDisableHDRInstallReplacement(layer, getSel, getMethod, imp_implementationWithBlock(block));
+                [DKDisableHDRHookedSet() addObject:token];
+            }
+        }
+    }
+}
+
+static void DKDisableHDRApplyToLayer(id layer) {
+    if (!layer) return;
+    if ([layer respondsToSelector:@selector(setWantsExtendedDynamicRangeContent:)]) {
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(layer, @selector(setWantsExtendedDynamicRangeContent:), NO);
+    }
+    if ([layer respondsToSelector:@selector(setEDRMetadata:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setEDRMetadata:), nil);
+    }
+    if ([layer respondsToSelector:@selector(setPreferredDynamicRange:)]) {
+        ((void (*)(id, SEL, id))objc_msgSend)(layer, @selector(setPreferredDynamicRange:), DKDisableHDRStandardDynamicRange());
+    }
+}
+
+static void DKDisableHDRApplyToMetalView(id view) {
+    if (!view) return;
+    id layer = ((id (*)(id, SEL))objc_msgSend)(view, @selector(layer));
+    DKDisableHDRApplyToLayer(layer);
+    if ([view respondsToSelector:@selector(getMetalLayer)]) {
+        id metalLayer = ((id (*)(id, SEL))objc_msgSend)(view, @selector(getMetalLayer));
+        DKDisableHDRApplyToLayer(metalLayer);
+    }
+}
+
+static void DKDisableHDRApplyToSubviews(UIView *view) {
+    if (!view) return;
+    Class metalCls = NSClassFromString(@"TTMetalViewVP");
+    if (metalCls && [view isKindOfClass:metalCls]) {
+        DKDisableHDRApplyToMetalView(view);
+    }
+    for (UIView *sub in view.subviews) {
+        DKDisableHDRApplyToSubviews(sub);
+    }
+}
+
+static void DKDisableHDRApplyToAllWindows(void) {
+    if (!DKDisableHDRPref()) return;
+    for (UIWindow *window in UIApplication.sharedApplication.windows) {
+        DKDisableHDRApplyToSubviews(window);
+    }
+}
+
+/// 在 TTMetalViewVP 布局/挂窗时再次强制关闭 EDR，覆盖开关切换前已创建的图层。
+static void DKDisableHDRHookRenderViewLifecycle(Class cls, NSString *selectorName) {
+    if (!cls || !selectorName.length) return;
+    NSString *token = [NSString stringWithFormat:@"%s|%@|lifecycle", class_getName(cls), selectorName];
+    NSMutableSet *hooked = DKDisableHDRHookedSet();
+    if ([hooked containsObject:token]) return;
+    SEL sel = NSSelectorFromString(selectorName);
+    Method method = sel ? class_getInstanceMethod(cls, sel) : NULL;
+    if (!method || method_getNumberOfArguments(method) != 2) return;
+    char returnType[32] = {0};
+    method_getReturnType(method, returnType, sizeof(returnType));
+    if (!DKDisableHDRIsVoidType(returnType)) return;
+    IMP original = method_getImplementation(method);
+    id block = ^(id self, SEL _cmd) {
+        ((void (*)(id, SEL))original)(self, _cmd);
+        if (DKDisableHDRPref()) DKDisableHDRApplyToMetalView(self);
+    };
+    DKDisableHDRInstallReplacement(cls, sel, method, imp_implementationWithBlock(block));
+    [hooked addObject:token];
+}
+
+static void DKDisableHDRInstallRenderHooks(void) {
+    Class metalView = NSClassFromString(@"TTMetalViewVP");
+    if (metalView) {
+        DKDisableHDRHookBoolSetter(metalView, @"setWantsExtendedDynamicRangeContent:");
+        DKDisableHDRHookBoolGetter(metalView, @"wantsExtendedDynamicRangeContent");
+        DKDisableHDRHookObjectSetterForceNil(metalView, @"setEDRMetadata:");
+        DKDisableHDRHookObjectGetterNil(metalView, @"EDRMetadata");
+        // HDR 视频的 EDR 颜色空间/传递函数元数据更新入口：开启禁用时不再写入。
+        DKDisableHDRHookVoidPointerMethod(metalView, @"checkAndUpdateColorSpaceTransFuncEDRMeataData:");
+        DKDisableHDRHookVoidPointerMethod(metalView, @"_checkAndUpdateColorSpaceTransFuncEDRMeataData:");
+        DKDisableHDRHookVoidPointerMethod(metalView, @"_checkAndUpdateColorSpaceTransFuncEDRMeataDataWait:");
+        DKDisableHDRHookRenderViewLifecycle(metalView, @"layoutSubviews");
+        DKDisableHDRHookRenderViewLifecycle(metalView, @"didMoveToWindow");
+    }
+    Class metalLayer = NSClassFromString(@"CAMetalLayer");
+    if (metalLayer) {
+        DKDisableHDRHookBoolSetter(metalLayer, @"setWantsExtendedDynamicRangeContent:");
+        DKDisableHDRHookBoolGetter(metalLayer, @"wantsExtendedDynamicRangeContent");
+        DKDisableHDRHookObjectSetterForceNil(metalLayer, @"setEDRMetadata:");
+        DKDisableHDRHookObjectGetterNil(metalLayer, @"EDRMetadata");
+    }
+    // 部分旧路径/普通图层也会设置该开关；一并关闭，保证全局禁用 HDR。
+    Class layer = NSClassFromString(@"CALayer");
+    if (layer) {
+        DKDisableHDRHookBoolSetter(layer, @"setWantsExtendedDynamicRangeContent:");
+        DKDisableHDRHookBoolGetter(layer, @"wantsExtendedDynamicRangeContent");
+    }
+    DKDisableHDRInstallPreferredDynamicRangeHooks();
+}
+
 static void DKDisableHDRInstallAppHooks(void) {
     Class videoModel = NSClassFromString(@"AWEVideoModel");
     if (videoModel) {
@@ -191,12 +409,14 @@ static void DKDisableHDRInstallAppHooks(void) {
         DKDisableHDRHookBoolGetter(mergedPlayer, @"enableHDR");
         DKDisableHDRHookBoolSetter(mergedPlayer, @"setEnableHDR:");
     }
+    DKDisableHDRInstallRenderHooks();
 }
 
 static void DKDisableHDRRetryInstall(NSInteger remaining) {
     DKDisableHDRInstallAppHooks();
-    BOOL ready = NSClassFromString(@"AWEVideoModel") != nil
-        && NSClassFromString(@"AWEPlayVideoViewController") != nil;
+    BOOL ready = NSClassFromString(@"AWEPlayVideoViewController") != nil
+        && NSClassFromString(@"TTMetalViewVP") != nil
+        && NSClassFromString(@"CAMetalLayer") != nil;
     if (ready || remaining <= 0) return;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)),
                    dispatch_get_main_queue(), ^{
@@ -222,6 +442,9 @@ static void DKDisableHDRRetryInstall(NSInteger remaining) {
             @"不按帧应用 HDR 显示元数据，并拦截 HDR 播放模式与 HDR 视频标志。开启后播放的视频按 SDR 处理，"
             @"下一段视频生效；关闭开关即恢复抖音原生 HDR 播放。"), ^{
                 DKInvalidatePreferences();
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    DKDisableHDRApplyToAllWindows();
+                });
             });
     });
 }
