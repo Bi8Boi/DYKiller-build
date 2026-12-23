@@ -22,7 +22,7 @@ static void DKRegisterTitle(NSString *key, NSString *name) {
         AWESettingItemModel *item = DKMakeTextInput(key, name, name, kDKTitleMaxWidth);
         DKSettingsOnChange(item, ^{ DKTabBarAppearanceRefresh(); });
         return DKSettingsWithInfo(item, [NSString stringWithFormat:
-            @"修改底栏「%@」显示的文字，最多 6 个汉字；留空为抖音默认。「图标+文字」样式下同样显示修改后的文字。", name]);
+            @"修改底栏「%@」显示的文字，最多 6 个汉字；留空为抖音默认。「图文」样式下同样显示修改后的文字。", name]);
     });
 }
 
@@ -89,7 +89,7 @@ static void DKTabIconSettingsCellApply(AWESettingsTableViewCell *cell) {
     DKInvalidatePreferences();
 
     DKSettingsRegister(DKKeyTabBarStyle, ^AWESettingItemModel *{
-        AWESettingItemModel *item = DKMakeChoice(DKKeyTabBarStyle, @"底栏样式", @[ @"默认", @"单图标", @"图标 + 文字" ]);
+        AWESettingItemModel *item = DKMakeChoice(DKKeyTabBarStyle, @"底栏样式", @[ @"默认", @"单图标", @"图文" ]);
         DKSettingsOnChange(item, ^{ DKTabBarAppearanceRefresh(); });
         return DKSettingsWithInfo(item,
             @"首页、朋友或商城、消息、我四项的显示方式：默认为抖音原样文字；单图标只显示图标；图标 + 文字在图标下方显示一行小字。"

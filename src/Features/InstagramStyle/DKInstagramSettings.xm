@@ -35,7 +35,7 @@ static AWESettingItemModel *DKInsSubSwitch(NSString *key, NSString *title, NSStr
 %ctor {
     DKSettingsRegister(DKKeyFeedStyleMode, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeyFeedStyleMode, @"刷视频界面风格",
-                                                 @[ @"原生", @"Instagram风" ]);
+                                                 @[ @"原生", @"INS风" ]);
         DKSettingsOnChange(item, ^{
             DKInstagramStyleRefresh();
         });

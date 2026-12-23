@@ -31,7 +31,7 @@ static UIColor *DKVeilTextColor(void)        { return DKVeilDynamicColor(0x11111
 static UIColor *DKVeilSecondaryColor(void)   { return DKVeilDynamicColor(0x6E6E73, 0x8E8E93, 1.0); }
 static UIColor *DKVeilTertiaryColor(void)    { return DKVeilDynamicColor(0xA1A1A6, 0x5A5A5E, 1.0); }
 static UIColor *DKVeilBorderColor(void)      { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
-static UIColor *DKVeilSeparatorColor(void)   { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.04); }
+static UIColor *DKVeilSeparatorColor(void)   { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.025); }
 static UIColor *DKVeilPillColor(void)        { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
 static UIColor *DKVeilButtonColor(void)      { return DKVeilDynamicColor(0xFFFFFF, 0x1C1C1E, 1.0); }
 static UIColor *DKVeilSegmentBgColor(void)   { return DKVeilDynamicColor(0xEEEFF0, 0x222226, 1.0); }
@@ -61,10 +61,11 @@ static void DKVeilHapticSelection(void) {
 }
 
 static NSString *DKVeilMappedSymbol(NSString *title, NSString *iconName) {
-    static NSDictionary<NSString *, NSString *> *map;
+    static NSDictionary<NSString *, NSString *> *exact;
+    static NSArray<NSArray<NSString *> *> *keywords;
     static dispatch_once_t once;
     dispatch_once(&once, ^{
-        map = @{
+        exact = @{
             @"Instagram 风格": @"sparkles",
             @"液态玻璃": @"drop",
             @"播放页外观": @"slider.horizontal.3",
@@ -107,45 +108,234 @@ static NSString *DKVeilMappedSymbol(NSString *title, NSString *iconName) {
             @"文字大小": @"textformat.size",
             @"文字颜色": @"paintpalette",
             @"胶囊背景": @"capsule",
-            @"标签不透明度": @"circle.lefthalf.filled",
+            @"标签不透明度": @"eye.slash",
             @"显示在线人数": @"person.2",
             @"人数格式": @"number",
             @"人数刷新间隔": @"arrow.clockwise",
             @"显示开播时长": @"timer",
-            @"胶囊不透明度": @"circle.lefthalf.filled",
+            @"胶囊不透明度": @"eye.slash",
             @"恢复默认位置": @"arrow.counterclockwise",
+            @"分享面板液态玻璃": @"square.and.arrow.up",
+            @"聊天页液态玻璃": @"bubble.left.and.bubble.right",
+            @"搜索返回键与搜索框材质": @"magnifyingglass",
+            @"搜索视频底部输入框": @"text.bubble",
+            @"图文详情页液态玻璃": @"photo",
+            @"听抖音液态玻璃": @"music.note",
+            @"长按菜单液态玻璃": @"hand.tap",
+            @"分享面板玻璃透明度": @"eye.slash",
+            @"聊天页玻璃透明度": @"eye.slash",
+            @"图文详情玻璃透明度": @"eye.slash",
+            @"听抖音玻璃透明度": @"eye.slash",
+            @"长按菜单玻璃透明度": @"eye.slash",
+            @"聊天页顶栏自定义": @"menubar.rectangle",
         };
+        keywords = @[
+            @[ @"热更新", @"arrow.triangle.2.circlepath" ],
+            @[ @"浏览记录", @"clock.arrow.circlepath" ],
+            @[ @"访客", @"person.crop.circle.badge.xmark" ],
+            @[ @"灵动岛", @"capsule" ],
+            @[ @"仅看一次", @"timer" ],
+            @[ @"续火花", @"flame" ],
+            @[ @"小火人", @"sparkles" ],
+            @[ @"防撤回", @"arrow.uturn.backward" ],
+            @[ @"已读", @"checkmark.circle" ],
+            @[ @"特别关注", @"star.circle" ],
+            @[ @"聊天时间", @"clock" ],
+            @[ @"好友大头像", @"person.crop.circle" ],
+            @[ @"搜索返回键", @"magnifyingglass" ],
+            @[ @"搜索视频", @"text.bubble" ],
+            @[ @"听抖音", @"music.note" ],
+            @[ @"长按菜单", @"hand.tap" ],
+            @[ @"分享面板", @"square.and.arrow.up" ],
+            @[ @"聊天页", @"bubble.left.and.bubble.right" ],
+            @[ @"图文详情", @"photo" ],
+            @[ @"透明度", @"eye.slash" ],
+            @[ @"不透明度", @"eye.slash" ],
+            @[ @"共享壁纸", @"photo.stack" ],
+            @[ @"分页面", @"square.grid.2x2" ],
+            @[ @"壁纸", @"photo.on.rectangle" ],
+            @[ @"星光", @"sparkles" ],
+            @[ @"粒子", @"sparkles" ],
+            @[ @"渐隐", @"circle.hexagongrid" ],
+            @[ @"模糊", @"drop.triangle" ],
+            @[ @"液态玻璃", @"drop" ],
+            @[ @"玻璃", @"drop" ],
+            @[ @"顶栏", @"menubar.rectangle" ],
+            @[ @"底栏", @"dock.rectangle" ],
+            @[ @"侧栏", @"sidebar.left" ],
+            @[ @"状态栏", @"statusbar" ],
+            @[ @"进度条", @"chart.bar" ],
+            @[ @"头像", @"person.crop.circle" ],
+            @[ @"昵称", @"person.text.rectangle" ],
+            @[ @"作者卡", @"person.crop.rectangle" ],
+            @[ @"文案", @"text.alignleft" ],
+            @[ @"文字", @"textformat" ],
+            @[ @"字体", @"textformat.size" ],
+            @[ @"颜色", @"paintpalette" ],
+            @[ @"标签", @"tag" ],
+            @[ @"话题", @"number" ],
+            @[ @"位置", @"mappin.and.ellipse" ],
+            @[ @"地区", @"mappin.and.ellipse" ],
+            @[ @"时间", @"clock" ],
+            @[ @"日期", @"calendar" ],
+            @[ @"定时", @"timer" ],
+            @[ @"时长", @"timer" ],
+            @[ @"倍速", @"speedometer" ],
+            @[ @"速度", @"speedometer" ],
+            @[ @"缩放", @"arrow.up.left.and.arrow.down.right" ],
+            @[ @"高度", @"arrow.up.and.down" ],
+            @[ @"长度", @"arrow.left.and.right" ],
+            @[ @"宽度", @"arrow.left.and.right" ],
+            @[ @"大小", @"arrow.up.left.and.arrow.down.right" ],
+            @[ @"静音", @"speaker.slash" ],
+            @[ @"音量", @"speaker.wave.2" ],
+            @[ @"原声", @"waveform" ],
+            @[ @"音乐", @"music.note" ],
+            @[ @"画质", @"sparkles.tv" ],
+            @[ @"全屏", @"arrow.up.left.and.arrow.down.right" ],
+            @[ @"横屏", @"rectangle.landscape.rotate" ],
+            @[ @"竖屏", @"rectangle.portrait" ],
+            @[ @"双击", @"hand.tap" ],
+            @[ @"长按", @"hand.point.up.left" ],
+            @[ @"手势", @"hand.tap" ],
+            @[ @"点赞", @"heart" ],
+            @[ @"喜欢", @"heart" ],
+            @[ @"收藏", @"star" ],
+            @[ @"转发", @"arrowshape.turn.up.right" ],
+            @[ @"分享", @"square.and.arrow.up" ],
+            @[ @"关注", @"person.badge.plus" ],
+            @[ @"评论", @"bubble.left.and.bubble.right" ],
+            @[ @"气泡", @"bubble.left" ],
+            @[ @"弹幕", @"text.bubble" ],
+            @[ @"输入框", @"text.cursor" ],
+            @[ @"表情", @"face.smiling" ],
+            @[ @"图片", @"photo" ],
+            @[ @"相册", @"photo.stack" ],
+            @[ @"视频", @"play.rectangle" ],
+            @[ @"直播", @"dot.radiowaves.left.and.right" ],
+            @[ @"广告", @"megaphone" ],
+            @[ @"商城", @"bag" ],
+            @[ @"团购", @"bag" ],
+            @[ @"同城", @"location" ],
+            @[ @"热点", @"flame" ],
+            @[ @"经验", @"book" ],
+            @[ @"搜索", @"magnifyingglass" ],
+            @[ @"首页", @"house" ],
+            @[ @"朋友", @"person.2" ],
+            @[ @"消息", @"message" ],
+            @[ @"主页", @"person.crop.circle" ],
+            @[ @"个人", @"person.crop.circle" ],
+            @[ @"净化", @"funnel" ],
+            @[ @"过滤", @"funnel" ],
+            @[ @"隐私", @"lock.shield" ],
+            @[ @"防护", @"checkmark.shield" ],
+            @[ @"安全", @"lock.shield" ],
+            @[ @"阻止", @"hand.raised" ],
+            @[ @"隐藏", @"eye.slash" ],
+            @[ @"显示", @"eye" ],
+            @[ @"移除", @"trash" ],
+            @[ @"删除", @"trash" ],
+            @[ @"清除", @"trash" ],
+            @[ @"关闭", @"xmark.circle" ],
+            @[ @"开启", @"power" ],
+            @[ @"恢复", @"arrow.counterclockwise" ],
+            @[ @"重置", @"arrow.counterclockwise" ],
+            @[ @"刷新", @"arrow.clockwise" ],
+            @[ @"更新", @"arrow.triangle.2.circlepath" ],
+            @[ @"缓存", @"internaldrive" ],
+            @[ @"存储", @"externaldrive" ],
+            @[ @"备份", @"tray.and.arrow.down" ],
+            @[ @"还原", @"arrow.uturn.backward" ],
+            @[ @"保存", @"arrow.down.to.line" ],
+            @[ @"下载", @"arrow.down.to.line" ],
+            @[ @"导出", @"square.and.arrow.up" ],
+            @[ @"导入", @"square.and.arrow.down" ],
+            @[ @"复制", @"doc.on.doc" ],
+            @[ @"链接", @"link" ],
+            @[ @"格式", @"textformat" ],
+            @[ @"样式", @"paintbrush" ],
+            @[ @"动画", @"wand.and.stars" ],
+            @[ @"特效", @"sparkles" ],
+            @[ @"滤镜", @"camera.filters" ],
+            @[ @"贴纸", @"face.smiling" ],
+            @[ @"布局", @"rectangle.3.group" ],
+            @[ @"卡片", @"rectangle.stack" ],
+            @[ @"列表", @"list.bullet" ],
+            @[ @"排序", @"arrow.up.arrow.down" ],
+            @[ @"快捷", @"bolt" ],
+            @[ @"增强", @"wand.and.stars" ],
+            @[ @"工具", @"wrench.and.screwdriver" ],
+            @[ @"调试", @"ant" ],
+            @[ @"高级", @"gearshape.2" ],
+            @[ @"数据", @"chart.bar" ],
+            @[ @"通知", @"bell" ],
+            @[ @"红点", @"circle.fill" ],
+            @[ @"角标", @"app.badge" ],
+            @[ @"震动", @"iphone.radiowaves.left.and.right" ],
+            @[ @"触感", @"hand.tap" ],
+            @[ @"声音", @"speaker.wave.2" ],
+            @[ @"清屏", @"rectangle.dashed" ],
+            @[ @"音频", @"waveform" ],
+            @[ @"定时", @"timer" ],
+            @[ @"键盘", @"keyboard" ],
+            @[ @"群", @"person.3" ],
+            @[ @"交流", @"bubble.left.and.bubble.right" ],
+            @[ @"支持", @"questionmark.circle" ],
+            @[ @"反馈", @"exclamationmark.bubble" ],
+            @[ @"赞助", @"heart" ],
+            @[ @"自定义", @"slider.horizontal.3" ],
+            @[ @"开关", @"switch.2" ],
+            @[ @"暗黑", @"moon" ],
+            @[ @"深色", @"moon" ],
+            @[ @"浅色", @"sun.max" ],
+            @[ @"外观", @"circle.lefthalf.filled" ],
+            @[ @"主题", @"paintpalette" ],
+            @[ @"权限", @"lock" ],
+            @[ @"网络", @"wifi" ],
+            @[ @"内存", @"memorychip" ],
+            @[ @"版本", @"info.circle" ],
+            @[ @"作者", @"person.crop.circle" ],
+            @[ @"关于", @"info.circle" ],
+            @[ @"拍摄", @"camera" ],
+            @[ @"发布", @"plus.circle" ],
+        ];
     });
-    NSString *symbol = map[title];
+    NSString *symbol = title.length ? exact[title] : nil;
     if (symbol.length) return symbol;
+    for (NSArray<NSString *> *pair in keywords) {
+        if ([title containsString:pair[0]]) return pair[1];
+    }
     NSString *lower = iconName.lowercaseString ?: @"";
-    if ([lower containsString:@"clock"] || [lower containsString:@"timer"]) return @"clock";
-    if ([lower containsString:@"magic"]) return @"sparkles";
-    if ([lower containsString:@"eye"]) return @"eye.slash";
-    if ([lower containsString:@"msg"] || [lower containsString:@"message"] || [lower containsString:@"comment"]) return @"message";
-    if ([lower containsString:@"video"] || [lower containsString:@"play"]) return @"play.rectangle";
-    if ([lower containsString:@"user"] || [lower containsString:@"person"]) return @"person.crop.circle";
-    if ([lower containsString:@"tv"]) return @"tv";
-    if ([lower containsString:@"star"]) return @"star";
-    if ([lower containsString:@"heart"]) return @"heart";
-    if ([lower containsString:@"share"]) return @"square.and.arrow.up";
-    if ([lower containsString:@"image"] || [lower containsString:@"photo"]) return @"photo";
-    if ([lower containsString:@"text"]) return @"text.alignleft";
-    if ([lower containsString:@"tag"]) return @"tag";
-    if ([lower containsString:@"location"]) return @"location";
-    if ([lower containsString:@"bell"]) return @"bell.slash";
-    if ([lower containsString:@"search"]) return @"magnifyingglass";
-    if ([lower containsString:@"funnel"] || [lower containsString:@"filter"]) return @"funnel";
-    if ([lower containsString:@"gear"]) return @"gearshape";
-    if ([lower containsString:@"box"] || [lower containsString:@"archive"] || [lower containsString:@"backup"]) return @"archivebox";
-    if ([lower containsString:@"switch"]) return @"switch.2";
-    if ([lower containsString:@"zoom"]) return @"arrow.up.left.and.arrow.down.right";
-    if ([lower containsString:@"fullscreen"]) return @"arrow.up.left.and.arrow.down.right";
-    if ([lower containsString:@"trash"]) return @"trash";
-    if ([lower containsString:@"plus"]) return @"plus.circle";
-    if ([lower containsString:@"xmark"] || [lower containsString:@"close"]) return @"xmark";
-    if ([lower containsString:@"quaver"] || [lower containsString:@"music"]) return @"music.note";
-    if ([lower containsString:@"arrow"]) return @"arrow.right";
+    if (lower.length) {
+        NSArray<NSArray<NSString *> *> *iconMap = @[
+            @[ @"eyeslash", @"eye.slash" ], @[ @"magic", @"wand.and.stars" ],
+            @[ @"text", @"text.alignleft" ], @[ @"userplus", @"person.badge.plus" ],
+            @[ @"personcircle", @"person.crop.circle" ], @[ @"msgheart", @"heart" ],
+            @[ @"msg", @"bubble.left.and.bubble.right" ], @[ @"comment", @"bubble.left.and.bubble.right" ],
+            @[ @"squaresplit", @"square.split.2x1" ], @[ @"clock", @"clock" ],
+            @[ @"switch", @"switch.2" ], @[ @"videosearch", @"magnifyingglass" ],
+            @[ @"doublearrowup", @"arrow.up.and.down" ], @[ @"video", @"play.rectangle" ],
+            @[ @"quaver", @"music.note" ], @[ @"star", @"star" ], @[ @"tag", @"tag" ],
+            @[ @"pensketch", @"pencil.tip" ], @[ @"location", @"mappin.and.ellipse" ],
+            @[ @"hamburger", @"line.3.horizontal" ], @[ @"fullscreen", @"arrow.up.left.and.arrow.down.right" ],
+            @[ @"image", @"photo" ], @[ @"bellslash", @"bell.slash" ], @[ @"playertime", @"timer" ],
+            @[ @"tv", @"tv" ], @[ @"pluscircle", @"plus.circle" ], @[ @"playerarrow", @"play.circle" ],
+            @[ @"gear", @"gearshape" ], @[ @"camera", @"camera" ], @[ @"trash", @"trash" ],
+            @[ @"zoomout", @"minus.magnifyingglass" ], @[ @"share", @"square.and.arrow.up" ],
+            @[ @"emoji", @"face.smiling" ], @[ @"boxarrowdown", @"arrow.down.to.line" ],
+            @[ @"airplane", @"paperplane" ], @[ @"collection", @"rectangle.stack" ],
+            @[ @"userswitch", @"person.2" ], @[ @"removeimage", @"photo.badge.minus" ],
+            @[ @"water", @"drop" ], @[ @"fire", @"flame" ], @[ @"bag", @"bag" ],
+            @[ @"arrowleft", @"arrow.left" ], @[ @"ad_", @"megaphone" ], @[ @"xmark", @"xmark" ],
+            @[ @"thumbsup", @"hand.thumbsup" ], @[ @"thumbsdown", @"hand.thumbsdown" ],
+            @[ @"sound", @"speaker.wave.2" ], @[ @"playsquarestack", @"play.square.stack" ],
+            @[ @"phone", @"phone" ], @[ @"funnel", @"funnel" ], @[ @"bubbletwo", @"bubble.left.and.bubble.right" ],
+            @[ @"bell", @"bell" ], @[ @"speed", @"speedometer" ], @[ @"module", @"square.grid.2x2" ],
+        ];
+        for (NSArray<NSString *> *pair in iconMap) {
+            if ([lower containsString:pair[0]]) return pair[1];
+        }
+    }
     return nil;
 }
 
@@ -860,22 +1050,27 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     return style == UIUserInterfaceStyleDark ? UIStatusBarStyleLightContent : UIStatusBarStyleDarkContent;
 }
 
+- (UIVisualEffect *)dk_topBarEffect {
+    UIUserInterfaceStyle style = self.overrideUserInterfaceStyle;
+    if (style == UIUserInterfaceStyleUnspecified) style = self.traitCollection.userInterfaceStyle;
+    if (@available(iOS 26.0, *)) {
+        UIGlassEffect *glass = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+        glass.interactive = NO;
+        glass.tintColor = DKGlassOpacityTint(nil, NO, style, 0.85);
+        return glass;
+    }
+    return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
+}
+
 - (void)viewDidLoad {
     [super viewDidLoad];
     self.navigationItem.hidesBackButton = YES;
     self.view.backgroundColor = DKVeilCanvasColor();
 
-    UIVisualEffect *barEffect = nil;
-    if (@available(iOS 26.0, *)) {
-        UIGlassEffect *glass = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
-        glass.interactive = NO;
-        barEffect = glass;
-    } else {
-        barEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
-    }
-    self.topBarBlur = [[UIVisualEffectView alloc] initWithEffect:barEffect];
+    self.topBarBlur = [[UIVisualEffectView alloc] initWithEffect:nil];
     self.topBarBlur.userInteractionEnabled = NO;
     self.topBarBlur.clipsToBounds = YES;
+    self.topBarBlur.alpha = 0.0;
     [self.view addSubview:self.topBarBlur];
 
     self.topBar = [[UIView alloc] init];
@@ -884,6 +1079,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     UIView *barLine = [[UIView alloc] init];
     barLine.tag = 8899;
     barLine.backgroundColor = DKVeilSeparatorColor();
+    barLine.alpha = 0.0;
     [self.topBar addSubview:barLine];
 
     self.backButton = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -1049,6 +1245,9 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
         self.overrideUserInterfaceStyle = style;
     }
     self.view.backgroundColor = DKVeilCanvasColor();
+    if (self.topBarBlur.effect && CGRectGetWidth(self.topBarBlur.bounds) > 8.0) {
+        self.topBarBlur.effect = [self dk_topBarEffect];
+    }
     self.backButton.layer.borderColor = DKVeilBorderColor().CGColor;
     self.wrenchButton.layer.borderColor = DKVeilBorderColor().CGColor;
     self.searchField.layer.borderColor = DKVeilBorderColor().CGColor;
@@ -1068,6 +1267,9 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     CGFloat safeTop = self.view.safeAreaInsets.top;
     CGFloat barH = 44.0;
     self.topBarBlur.frame = CGRectMake(0.0, 0.0, w, safeTop + barH);
+    if (!self.topBarBlur.effect && w > 8.0 && safeTop + barH > 8.0) {
+        self.topBarBlur.effect = [self dk_topBarEffect];
+    }
     self.topBar.frame = CGRectMake(0.0, safeTop, w, barH);
     self.backButton.frame = CGRectMake(16.0, (barH - 36.0) * 0.5, 36.0, 36.0);
     self.wrenchButton.frame = CGRectMake(w - 16.0 - 36.0, (barH - 36.0) * 0.5, 36.0, 36.0);
@@ -1289,6 +1491,12 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
 #pragma mark - 滚动与按钮
 
 - (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    CGFloat offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
+    CGFloat progress = MIN(1.0, MAX(0.0, offset / 28.0));
+    progress = progress * progress * (3.0 - 2.0 * progress);
+    self.topBarBlur.alpha = progress;
+    UIView *barLine = [self.topBar viewWithTag:8899];
+    barLine.alpha = progress * 0.55;
 }
 
 - (void)dk_backTapped {

@@ -416,7 +416,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyBottomBar, @"ic_module_outlined_20"),
             DKRow(DKKeyTabBarStyle, @"ic_module_outlined_20"),
             DKPage(@"底栏图标样式", @"ic_squaresplit_outlined_20", @[
-                DKSectionWithFooter(@"各分页图标", @"切换底栏各分页显示的图标（单图标、图标+文字及动态收缩模式均生效），左侧实时预览当前选中样式。", @[
+                DKSectionWithFooter(@"各分页图标", @"切换底栏各分页显示的图标（单图标、图文及动态收缩模式均生效），左侧实时预览当前选中样式。", @[
                     DKRow(DKKeyTabIconHome, @"ic_module_outlined_20"),
                     DKRow(DKKeyTabIconFriends, @"ic_user_outlined_20"),
                     DKRow(DKKeyTabIconNotification, @"ic_msg_outlined_20"),

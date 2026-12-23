@@ -476,7 +476,7 @@ static void DKApplyDetailBarTransparency(AWECommentInputBackgroundView *bar) {
 
     DKSettingsRegister(DKKeySearchVideoInputStyle, ^AWESettingItemModel *{
         AWESettingItemModel *item = DKMakeChoice(DKKeySearchVideoInputStyle, @"搜索视频底部输入框",
-            @[ @"透明", @"悬浮液态玻璃", @"悬浮模糊玻璃" ]);
+            @[ @"透明", @"悬浮液态", @"悬浮模糊" ]);
         DKSettingsOnChange(item, ^{
             DKVideoFeedTableRefresh();
             for (AWECommentInputBackgroundView *bar in gDetailInputs.allObjects) [bar setNeedsLayout];
