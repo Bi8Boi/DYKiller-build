@@ -139,10 +139,11 @@ static void DKFeedFrameApplyCell(UIView *cell) {
     if (!cell || ![cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) return;
     if (!DKFeedFrameCellAllowed(cell)) return;
 
+    UITableViewCell *tableCell = (UITableViewCell *)cell;
     AWELongPressPanelSettingCell *row = (AWELongPressPanelSettingCell *)cell;
     UIView *card = [row respondsToSelector:@selector(sectionBackgroundView)] ? row.sectionBackgroundView : nil;
     UIView *separator = [row respondsToSelector:@selector(sectionSeparatorView)] ? row.sectionSeparatorView : nil;
-    UIView *host = cell.contentView;
+    UIView *host = tableCell.contentView;
     if (!host || CGRectIsEmpty(host.bounds)) return;
 
     DKFeedFrameCellState *state = DKFeedFrameStateForCell(cell);
@@ -182,7 +183,7 @@ static void DKFeedFrameApplyCell(UIView *cell) {
     CGFloat height = MAX(0.0, host.bounds.size.height - kDKFeedFrameVerticalInset * 2.0);
     frameView.frame = CGRectMake(kDKFeedFrameHorizontalInset, kDKFeedFrameVerticalInset, width, height);
     frameView.hidden = NO;
-    DKFeedMenuFrameApplyView(frameView, cell, cell.isHighlighted);
+    DKFeedMenuFrameApplyView(frameView, cell, tableCell.isHighlighted);
 }
 
 %group DKFeedMenuFrameHooks
