@@ -105,7 +105,7 @@ static BOOL DKFeedFrameClassNameContains(id object, NSString *needle) {
 
 static BOOL DKFeedFrameCellAllowed(UIView *cell) {
     // 宫格里的原生行（DKFeedGridTile 内嵌）不单独加框，由外层格子统一处理。
-    if ([cell.superview isKindOfClass:UIControl.class]) return NO;
+    if (DKFeedFrameClassNameContains(cell.superview, @"DKFeedGridTile")) return NO;
     SEL ancestorSel = NSSelectorFromString(@"_viewControllerForAncestor");
     // 弹幕设置面板复用同一套长按行 cell，但不是作品长按面板。
     for (UIView *view = cell; view; view = view.superview) {
@@ -195,6 +195,14 @@ void DKFeedMenuFrameCenterCellContent(UIView *cell, UIView *host, CGRect targetR
     DKFeedFrameCenterViews(@[ icon, title ], host, targetRect);
 }
 
+void DKFeedMenuFrameCenterHorizontalCellContent(UIView *cell, UIView *host, CGRect targetRect) {
+    if (!cell || !host) return;
+    UIView *icon = DKFeedFrameValue(cell, @"buttonIcon");
+    UIView *label = DKFeedFrameValue(cell, @"buttonLabel");
+    if (![icon isKindOfClass:UIView.class] || ![label isKindOfClass:UIView.class]) return;
+    DKFeedFrameCenterViews(@[ icon, label ], host, targetRect);
+}
+
 static void DKFeedFrameApplySettingCell(UIView *cell) {
     if (!cell || ![cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) return;
     if (!DKFeedFrameCellAllowed(cell)) return;
@@ -231,11 +239,13 @@ static void DKFeedFrameApplySettingCell(UIView *cell) {
 
     if (frameView.superview != host) {
         if (card && card.superview == host) [host insertSubview:frameView aboveSubview:card];
-        else [host insertSubview:frameView atIndex:0];
+        else [host addSubview:frameView];
     } else if (card && card.superview == host) {
         NSInteger frameIndex = [host.subviews indexOfObjectIdenticalTo:frameView];
         NSInteger cardIndex = [host.subviews indexOfObjectIdenticalTo:card];
         if (frameIndex < cardIndex) [host insertSubview:frameView aboveSubview:card];
+    } else if (frameView != host.subviews.lastObject) {
+        [host bringSubviewToFront:frameView];
     }
     CGFloat width = MAX(0.0, host.bounds.size.width - kDKFeedFrameHorizontalInset * 2.0);
     CGFloat height = MAX(0.0, host.bounds.size.height - kDKFeedFrameVerticalInset * 2.0);
@@ -254,12 +264,21 @@ static BOOL DKFeedFrameContainsHorizontalCell(UIView *view) {
     return NO;
 }
 
+static UIView *DKFeedFrameFirstHorizontalCell(UIView *view) {
+    Class cls = NSClassFromString(@"AWEModernLongPressHorizontalSettingItemCell");
+    if (cls && [view isKindOfClass:cls]) return view;
+    for (UIView *subview in view.subviews) {
+        UIView *found = DKFeedFrameFirstHorizontalCell(subview);
+        if (found) return found;
+    }
+    return nil;
+}
+
 // 兜底：1 列模式或新版面板若改用其它 UITableViewCell，仍给每个功能行加框。
 static void DKFeedFrameApplyGenericCell(UIView *cell) {
     if (![cell isKindOfClass:UITableViewCell.class]) return;
     if ([cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) return;
     if (DKFeedFrameClassNameContains(cell, @"DKFeedGrid")) return;
-    if (DKFeedFrameContainsHorizontalCell(cell)) return;
     if (!DKFeedFrameCellAllowed(cell)) return;
 
     UITableViewCell *tableCell = (UITableViewCell *)cell;
@@ -272,16 +291,27 @@ static void DKFeedFrameApplyGenericCell(UIView *cell) {
     }
     if (!state.frameView) state.frameView = DKFeedMenuFrameMakeView();
     UIView *frameView = state.frameView;
-    if (frameView.superview != tableCell) [tableCell insertSubview:frameView aboveSubview:host];
+    if (frameView.superview != tableCell) [tableCell addSubview:frameView];
+    else if (frameView != tableCell.subviews.lastObject) [tableCell bringSubviewToFront:frameView];
     CGFloat width = MAX(0.0, tableCell.bounds.size.width - kDKFeedFrameHorizontalInset * 2.0);
     CGFloat height = MAX(0.0, tableCell.bounds.size.height - kDKFeedFrameVerticalInset * 2.0);
     frameView.frame = CGRectMake(kDKFeedFrameHorizontalInset, kDKFeedFrameVerticalInset, width, height);
     frameView.hidden = NO;
     DKFeedMenuFrameApplyView(frameView, tableCell, tableCell.isHighlighted);
+    // 1 列模式下原生可能用横向格子包在普通 cell 里：把图标与文字也居中到框内。
+    UIView *horizontal = DKFeedFrameFirstHorizontalCell(tableCell);
+    if (horizontal) {
+        [horizontal layoutIfNeeded];
+        DKFeedMenuFrameCenterHorizontalCellContent(horizontal, tableCell, frameView.frame);
+    }
 }
 
 static void DKFeedFrameApplyHorizontalCell(UIView *cell) {
-    if (!cell || [cell.superview isKindOfClass:UIControl.class]) return;
+    if (!cell || DKFeedFrameClassNameContains(cell.superview, @"DKFeedGridTile")) return;
+    // 外层已经是 UITableViewCell 时由外层统一加框，避免套两层。
+    for (UIView *ancestor = cell.superview; ancestor; ancestor = ancestor.superview) {
+        if ([ancestor isKindOfClass:UITableViewCell.class]) return;
+    }
     if (!DKFeedFrameCellAllowed(cell)) return;
     UICollectionViewCell *collectionCell = (UICollectionViewCell *)cell;
     UIView *host = collectionCell.contentView;
@@ -293,7 +323,8 @@ static void DKFeedFrameApplyHorizontalCell(UIView *cell) {
     }
     if (!state.frameView) state.frameView = DKFeedMenuFrameMakeView();
     UIView *frameView = state.frameView;
-    if (frameView.superview != host) [host insertSubview:frameView atIndex:0];
+    if (frameView.superview != host) [host addSubview:frameView];
+    else if (frameView != host.subviews.lastObject) [host bringSubviewToFront:frameView];
     CGRect card = CGRectInset(cell.bounds, 3.0, 2.0);
     frameView.frame = [host convertRect:card fromView:cell];
     frameView.hidden = NO;
@@ -301,11 +332,7 @@ static void DKFeedFrameApplyHorizontalCell(UIView *cell) {
     if ([cell respondsToSelector:@selector(setSeparatorHidden:)]) {
         ((void (*)(id, SEL, BOOL))objc_msgSend)(cell, @selector(setSeparatorHidden:), YES);
     }
-    UIView *icon = [cell respondsToSelector:@selector(buttonIcon)] ? ((id (*)(id, SEL))objc_msgSend)(cell, @selector(buttonIcon)) : nil;
-    UIView *label = [cell respondsToSelector:@selector(buttonLabel)] ? ((id (*)(id, SEL))objc_msgSend)(cell, @selector(buttonLabel)) : nil;
-    if ([icon isKindOfClass:UIView.class] && [label isKindOfClass:UIView.class]) {
-        DKFeedFrameCenterViews(@[ icon, label ], cell, card);
-    }
+    DKFeedMenuFrameCenterHorizontalCellContent(cell, cell, card);
 }
 
 static void DKFeedFrameApplyCell(UIView *cell) {
@@ -370,6 +397,14 @@ static void DKFeedFrameApplyCell(UIView *cell) {
 
 %end
 
+static void DKFeedMenuFrameInstallHorizontalHooks(void) {
+    static BOOL installed = NO;
+    if (installed) return;
+    if (!NSClassFromString(@"AWEModernLongPressHorizontalSettingItemCell")) return;
+    installed = YES;
+    %init(DKFeedMenuHorizontalFrameHooks);
+}
+
 %ctor {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{ DKKeyFeedMenuFrame: @YES }];
     DKInvalidatePreferences();
@@ -382,7 +417,9 @@ static void DKFeedFrameApplyCell(UIView *cell) {
     if (NSClassFromString(@"AWELongPressPanelSettingCell")) {
         %init(DKFeedMenuFrameHooks);
     }
-    if (NSClassFromString(@"AWEModernLongPressHorizontalSettingItemCell")) {
-        %init(DKFeedMenuHorizontalFrameHooks);
-    }
+    DKFeedMenuFrameInstallHorizontalHooks();
+    // 抖音的现代面板类可能在插件构造后才加载，稍后重试安装。
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        DKFeedMenuFrameInstallHorizontalHooks();
+    });
 }

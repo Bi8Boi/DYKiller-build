@@ -264,9 +264,10 @@ static UIColor *DKFeedHighlightColor(void) {
     self.frameView.frame = card;
     if (framed) DKFeedMenuFrameApplyView(self.frameView, self, self.isHighlighted);
     [self dk_adjustContent];
-    if (framed && self.columns == 2 && self.content) {
+    if (framed && self.content) {
         [self.content layoutIfNeeded];
         DKFeedMenuFrameCenterCellContent(self.content, self, self.frameView.frame);
+        DKFeedMenuFrameCenterHorizontalCellContent(self.content, self, self.frameView.frame);
     }
 }
 
@@ -325,10 +326,22 @@ static UIColor *DKFeedHighlightColor(void) {
     [super layoutSubviews];
     CGRect bounds = self.contentView.bounds;
     NSInteger columns = MAX(1, self.columns);
-    // 格子在卡片宽度内等分，卡片与原生行一样左右各缩 16pt。
-    CGFloat width = (CGRectGetWidth(bounds) - kDKFeedCardInset * 2.0) / columns;
-    for (NSUInteger i = 0; i < self.tiles.count; i++) {
-        self.tiles[i].frame = CGRectMake(kDKFeedCardInset + width * i, 0.0, width, CGRectGetHeight(bounds));
+    NSInteger visible = 0;
+    for (DKFeedGridTile *tile in self.tiles) {
+        if (!tile.hidden) visible++;
+    }
+    // 最后一行不足 columns 个时，把可见格子等分整行宽度（2/3/4 列都铺满）。
+    NSInteger slots = MAX(1, MIN(columns, visible));
+    CGFloat available = MAX(0.0, CGRectGetWidth(bounds) - kDKFeedCardInset * 2.0);
+    CGFloat width = available / slots;
+    NSInteger slot = 0;
+    for (DKFeedGridTile *tile in self.tiles) {
+        if (tile.hidden) {
+            tile.frame = CGRectZero;
+            continue;
+        }
+        tile.frame = CGRectMake(kDKFeedCardInset + width * slot, 0.0, width, CGRectGetHeight(bounds));
+        slot++;
     }
 }
 

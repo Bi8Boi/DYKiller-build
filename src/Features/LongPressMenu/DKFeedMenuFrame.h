@@ -24,6 +24,9 @@ void DKFeedMenuFrameApplyView(UIView *frameView, UIView *referenceView, BOOL hig
 /// 把原生长按行里的图标与标题作为一组居中到 targetRect（host 坐标系）；有右侧控件/整行控件时跳过。
 void DKFeedMenuFrameCenterCellContent(UIView *cell, UIView *host, CGRect targetRect);
 
+/// 把横向格子（AWEModernLongPressHorizontalSettingItemCell）的图标与文字作为一组居中到 targetRect。
+void DKFeedMenuFrameCenterHorizontalCellContent(UIView *cell, UIView *host, CGRect targetRect);
+
 #ifdef __cplusplus
 }
 #endif
