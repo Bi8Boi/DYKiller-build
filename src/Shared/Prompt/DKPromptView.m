@@ -674,12 +674,10 @@ static CGFloat DKPromptTextHeight(UILabel *label, CGFloat width, CGFloat lineHei
     BOOL capsule = content.capsule;
     self.titleLabel.font = [UIFont systemFontOfSize:capsule ? 16.5 : 13.0 weight:UIFontWeightSemibold];
     self.subtitleLabel.font = [UIFont systemFontOfSize:capsule ? 10.5 : 11.0 weight:UIFontWeightRegular];
-    self.titleLabel.textAlignment = capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter;
-    self.subtitleLabel.textAlignment = capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter;
-    DKPromptSetTextAligned(self.titleLabel, content.title, capsule ? 21.0 : 18.0,
-                           capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter);
-    DKPromptSetTextAligned(self.subtitleLabel, content.subtitle, capsule ? 14.0 : 15.0,
-                           capsule ? NSTextAlignmentLeft : NSTextAlignmentCenter);
+    self.titleLabel.textAlignment = NSTextAlignmentCenter;
+    self.subtitleLabel.textAlignment = NSTextAlignmentCenter;
+    DKPromptSetTextAligned(self.titleLabel, content.title, capsule ? 21.0 : 18.0, NSTextAlignmentCenter);
+    DKPromptSetTextAligned(self.subtitleLabel, content.subtitle, capsule ? 14.0 : 15.0, NSTextAlignmentCenter);
     DKPromptSetText(self.progressLabel, content.progressText, 15.0);
     if (!entering && animate && iconChanged && !contentTransition) {
         [UIView transitionWithView:self.glyph duration:0.2

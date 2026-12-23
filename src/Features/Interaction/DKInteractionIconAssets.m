@@ -72,7 +72,7 @@ UIImage *DKInteractionIconCustom(DKInteractionIconSlot slot, CGSize size, CGFloa
 }
 
 UIImage *DKInteractionIconImage(DKInteractionIconSlot slot, NSInteger style, CGSize size, CGFloat scale, BOOL light) {
-    if (style == DKInteractionIconStyleNative || style < DKInteractionIconStyleNaloia || style > DKInteractionIconStyleCustom
+    if (style == DKInteractionIconStyleNative || style < DKInteractionIconStyleClassic1 || style > DKInteractionIconStyleCustom
         || !isfinite(size.width) || !isfinite(size.height) || !isfinite(scale)
         || size.width <= 0 || size.height <= 0 || scale <= 0 || MAX(size.width, size.height) * scale > 2048) return nil;
     NSString *key = [NSString stringWithFormat:@"%ld/%ld/%g/%g/%g/%d", (long)slot, (long)style, size.width, size.height, scale, light];
@@ -81,17 +81,6 @@ UIImage *DKInteractionIconImage(DKInteractionIconSlot slot, NSInteger style, CGS
     if (style == DKInteractionIconStyleCustom) {
         NSData *data = DKInteractionIconData(slot);
         if (data) image = DKIconRenderData(data, size, scale);
-    } else if (style == DKInteractionIconStyleNaloia) {
-        // Naloia 严格无额外阴影/描边/高光。
-        UIGraphicsImageRendererFormat *format = UIGraphicsImageRendererFormat.preferredFormat;
-        format.opaque = NO;
-        format.scale = scale;
-        UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size format:format];
-        CGFloat side = MIN(size.width, size.height);
-        image = [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
-            DKInteractionIconDraw(context.CGContext, slot, style,
-                                  CGRectMake((size.width - side) / 2, (size.height - side) / 2, side, side));
-        }];
     } else {
         UIGraphicsImageRendererFormat *format = UIGraphicsImageRendererFormat.preferredFormat;
         format.opaque = NO;

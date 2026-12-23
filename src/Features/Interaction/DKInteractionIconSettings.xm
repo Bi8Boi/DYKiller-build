@@ -2,6 +2,7 @@
 #import "DKInteractionIconPicker.h"
 #import "DKInteractionIcons.h"
 #import "DKSettings.h"
+#import "DKUtils.h"
 
 static void DKIconSettingsRefreshDetails(UIViewController *presenter) {
     if (![presenter respondsToSelector:@selector(viewModel)]) return;
@@ -41,6 +42,21 @@ static void DKRegisterInteractionStyle(DKInteractionIconSlot slot, NSString *tit
 }
 
 %ctor {
+    // 旧版默认 Naloia 已移除：旧存值 0=Naloia / 1=原生 / 2/3=内置 / 4=自定义，
+    // 迁移到 0=原生 / 1/2=内置 / 3=自定义。
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    NSString *migratedKey = @"DYKillerInteractionIconStyleMigratedV2";
+    if (![defaults boolForKey:migratedKey]) {
+        NSArray<NSString *> *keys = @[ DKKeyInteractionLikeStyle, DKKeyInteractionCommentStyle,
+                                       DKKeyInteractionFavoriteStyle, DKKeyInteractionShareStyle ];
+        for (NSString *key in keys) {
+            if (![defaults objectForKey:key]) continue;
+            NSInteger old = [defaults integerForKey:key];
+            [defaults setInteger:old >= 1 ? old - 1 : 0 forKey:key];
+        }
+        [defaults setBool:YES forKey:migratedKey];
+        DKInvalidatePreferences();
+    }
     DKRegisterInteractionStyle(DKInteractionIconLikeBefore, @"点赞");
     DKRegisterInteractionStyle(DKInteractionIconComment, @"评论");
     DKRegisterInteractionStyle(DKInteractionIconFavoriteBefore, @"收藏");

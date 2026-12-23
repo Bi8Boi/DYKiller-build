@@ -1,17 +1,6 @@
 // 内置互动图标：24×24 网格、圆角线条及激活态渐变。
 #import "DKInteractionIconDraw.h"
-#import "DKNaloiaIconView.h"
 #import "DKTabBarIconDraw.h"
-
-static DKNaloiaIconKind DKNaloiaKindForSlot(DKInteractionIconSlot slot) {
-    switch (slot) {
-        case DKInteractionIconLikeBefore: case DKInteractionIconLikeAfter: return DKNaloiaIconKindLike;
-        case DKInteractionIconComment: return DKNaloiaIconKindComment;
-        case DKInteractionIconFavoriteBefore: case DKInteractionIconFavoriteAfter: return DKNaloiaIconKindFavorite;
-        case DKInteractionIconShare: return DKNaloiaIconKindShare;
-        default: return DKNaloiaIconKindNone;
-    }
-}
 
 static void DKIconPath(CGContextRef context, const char *data, CGPathDrawingMode mode) {
     CGPathRef path = DKSVGPathCreate(data);
@@ -40,13 +29,6 @@ static const char *const kDKPlaneFold = "M11.40 11.61 L20.50 3.97";
 
 void DKInteractionIconDraw(CGContextRef context, DKInteractionIconSlot slot, NSInteger style, CGRect rect) {
     if (!context || slot < 0 || slot >= DKInteractionIconSlotCount) return;
-    if (style == DKInteractionIconStyleNaloia) {
-        [DKNaloiaIconView drawStaticKind:DKNaloiaKindForSlot(slot)
-                                  active:DKInteractionIconIsActive(slot)
-                               inContext:context
-                                    rect:rect];
-        return;
-    }
     if (style != DKInteractionIconStyleClassic1 && style != DKInteractionIconStyleClassic2) return;
     NSInteger classicVariant = style == DKInteractionIconStyleClassic1 ? 1 : 2;
     CGContextSaveGState(context);

@@ -14,11 +14,10 @@ typedef NS_ENUM(NSInteger, DKInteractionIconSlot) {
 };
 
 typedef NS_ENUM(NSInteger, DKInteractionIconStyle) {
-    DKInteractionIconStyleNaloia = 0,
-    DKInteractionIconStyleNative = 1,
-    DKInteractionIconStyleClassic1 = 2,
-    DKInteractionIconStyleClassic2 = 3,
-    DKInteractionIconStyleCustom = 4,
+    DKInteractionIconStyleNative = 0,
+    DKInteractionIconStyleClassic1 = 1,
+    DKInteractionIconStyleClassic2 = 2,
+    DKInteractionIconStyleCustom = 3,
 };
 
 #ifdef __cplusplus
