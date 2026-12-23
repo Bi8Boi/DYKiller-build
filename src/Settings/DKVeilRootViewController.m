@@ -1054,9 +1054,9 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     UIUserInterfaceStyle style = self.overrideUserInterfaceStyle;
     if (style == UIUserInterfaceStyleUnspecified) style = self.traitCollection.userInterfaceStyle;
     if (@available(iOS 26.0, *)) {
-        UIGlassEffect *glass = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+        UIGlassEffect *glass = [UIGlassEffect effectWithStyle:UIGlassEffectStyleClear];
         glass.interactive = NO;
-        glass.tintColor = DKGlassOpacityTint(nil, NO, style, 0.85);
+        glass.tintColor = DKGlassOpacityTint(DKGlassTintForStyle(style), YES, style, 0.45);
         return glass;
     }
     return [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
@@ -1080,6 +1080,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     barLine.tag = 8899;
     barLine.backgroundColor = DKVeilSeparatorColor();
     barLine.alpha = 0.0;
+    barLine.hidden = YES;
     [self.topBar addSubview:barLine];
 
     self.backButton = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -1106,6 +1107,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     [self.wrenchButton setImage:[wrenchImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
     self.wrenchButton.tintColor = DKVeilTextColor();
     [self.wrenchButton addTarget:self action:@selector(dk_wrenchTapped) forControlEvents:UIControlEventTouchUpInside];
+    self.wrenchButton.hidden = !self.isRoot;
     [self.topBar addSubview:self.wrenchButton];
 
     self.navTitleLabel = [[UILabel alloc] init];
@@ -1494,9 +1496,7 @@ static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
     CGFloat offset = scrollView.contentOffset.y + scrollView.adjustedContentInset.top;
     CGFloat progress = MIN(1.0, MAX(0.0, offset / 28.0));
     progress = progress * progress * (3.0 - 2.0 * progress);
-    self.topBarBlur.alpha = progress;
-    UIView *barLine = [self.topBar viewWithTag:8899];
-    barLine.alpha = progress * 0.55;
+    self.topBarBlur.alpha = progress * 0.85;
 }
 
 - (void)dk_backTapped {

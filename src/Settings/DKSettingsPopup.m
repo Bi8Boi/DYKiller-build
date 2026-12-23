@@ -514,12 +514,12 @@ static NSAttributedString *DKVersionNotesText(DKVersionNotesMode mode, UIColor *
     if (@available(iOS 13.0, *)) tile.layer.cornerCurve = kCACornerCurveContinuous;
     tile.layer.masksToBounds = YES;
     CAGradientLayer *gradient = [CAGradientLayer layer];
-    gradient.colors = @[ (id)DKRGB(0xFF5E8A, 1.0).CGColor, (id)DKRGB(0x7B5CFF, 1.0).CGColor, (id)DKRGB(0x2FA8FF, 1.0).CGColor ];
+    gradient.colors = @[ (id)DKRGB(0x30D158, 1.0).CGColor, (id)DKRGB(0x32ADE6, 1.0).CGColor, (id)DKRGB(0x5E5CE6, 1.0).CGColor ];
     gradient.startPoint = CGPointMake(0.0, 0.0);
     gradient.endPoint = CGPointMake(1.0, 1.0);
     gradient.frame = CGRectMake(0.0, 0.0, 56.0, 56.0);
     [tile.layer addSublayer:gradient];
-    UIImageView *glyph = DKSymbol(@"sparkles", @"star.fill", 24.0, UIColor.whiteColor);
+    UIImageView *glyph = DKSymbol(@"wand.and.stars", @"star.fill", 24.0, UIColor.whiteColor);
     [tile addSubview:glyph];
 
     _titleButton = [UIButton buttonWithType:UIButtonTypeCustom];

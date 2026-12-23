@@ -24,8 +24,7 @@ static inline BOOL DKVersionIsTestingBuild(void) {
 }
 
 static inline NSString *DKVersionDisplayText(void) {
-    return [NSString stringWithFormat:@"%@ %@", DK_VERSION,
-            DKVersionIsTestingBuild() ? @"测试版" : @"正式版"];
+    return @"1.0";
 }
 
 #pragma mark - 功能组：全局深浅色外观跟随
