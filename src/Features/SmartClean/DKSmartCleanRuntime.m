@@ -693,6 +693,8 @@ BOOL DKSmartCleanIsQuickClearActiveForPage(UIViewController *page) {
     return button.cleared && button.page == page;
 }
 
+static DKClearScreenButton *DKClearButtonEnsureInWindow(UIWindow *window);
+
 BOOL DKSmartCleanQuickClearActiveInWindow(UIWindow *window) {
     if (!window || !NSThread.isMainThread) return NO;
     DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
@@ -719,11 +721,10 @@ BOOL DKSmartCleanQuickClearHidesDockInWindow(UIWindow *window) {
 
 void DKSmartCleanQuickClearToggleInWindow(UIWindow *window) {
     if (!window || !NSThread.isMainThread) return;
-    if (!DKPrefBool(DKKeyPlaybackClearButton)) return;
     DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
     if (!button) {
-        DKClearButtonRefreshInWindow(window);
-        button = objc_getAssociatedObject(window, &kDKClearButtonKey);
+        if (!DKClearButtonPage(window)) return;
+        button = DKClearButtonEnsureInWindow(window);
     }
     [button toggleClearScreen];
 }
@@ -736,7 +737,7 @@ void DKSmartCleanQuickClearToggleInWindow(UIWindow *window) {
     NSString *title = self.cleared ? @"显示" : @"隐藏";
     NSString *symbol = style >= 1 && style <= (NSInteger)icons.count ? icons[style - 1][self.cleared] : nil;
     UIImage *image = symbol ? [UIImage systemImageNamed:symbol
-        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightMedium]] : nil;
+        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:24 weight:UIImageSymbolWeightMedium]] : nil;
     [self setImage:image forState:UIControlStateNormal];
     [self setTitle:image ? nil : title forState:UIControlStateNormal];
     self.accessibilityLabel = self.cleared ? @"显示播放控件" : @"隐藏播放控件";
@@ -782,10 +783,19 @@ void DKSmartCleanQuickClearToggleInWindow(UIWindow *window) {
 }
 
 - (void)toggleClearScreen {
-    if (!self.cleared && !DKClearButtonPage(self.window)) return;
+    UIViewController *page = DKClearButtonPage(self.window);
+    if (!self.cleared && !page) return;
     self.cleared = !self.cleared;
-    [self applyToPage:DKClearButtonPage(self.window)];
+    [self applyToPage:page];
     [self refreshLabel];
+    // 清屏期间始终显示按钮作为退出入口；未清屏时由「一键清屏按钮」开关决定是否常驻。
+    BOOL show = self.page != nil && (self.cleared || DKPrefBool(DKKeyPlaybackClearButton));
+    self.hidden = !show;
+    self.userInteractionEnabled = show;
+    if (show) {
+        [self.window bringSubviewToFront:self];
+        [self placeAtSavedPosition];
+    }
     DKSmartCleanScheduleRefresh(@"feed.immersive-chrome");
     DKDebugInspectorUpdateWrench();
 }
@@ -819,38 +829,45 @@ void DKSmartCleanQuickClearToggleInWindow(UIWindow *window) {
 
 @end
 
+static DKClearScreenButton *DKClearButtonEnsureInWindow(UIWindow *window) {
+    if (!window) return nil;
+    DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
+    if (button) return button;
+    button = [DKClearScreenButton buttonWithType:UIButtonTypeCustom];
+    button.bounds = CGRectMake(0.0, 0.0, 44.0, 44.0);
+    button.hiddenControls = [NSHashTable weakObjectsHashTable];
+    button.hidden = YES;
+    button.userInteractionEnabled = NO;
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [button setTitleShadowColor:UIColor.blackColor forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+    button.titleLabel.shadowOffset = CGSizeMake(0.0, 0.5);
+    button.tintColor = UIColor.whiteColor;
+    [button addTarget:button action:@selector(toggleClearScreen) forControlEvents:UIControlEventTouchUpInside];
+    [button addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:button action:@selector(togglePositionLock:)]];
+    button.drag = [[UIPanGestureRecognizer alloc] initWithTarget:button action:@selector(dragButton:)];
+    button.drag.enabled = [NSUserDefaults.standardUserDefaults boolForKey:kDKClearUnlocked];
+    [button addGestureRecognizer:button.drag];
+    [window addSubview:button];
+    objc_setAssociatedObject(window, &kDKClearButtonKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    return button;
+}
+
 static void DKClearButtonRefreshInWindow(UIWindow *window) {
     if (!window) return;
     DKClearScreenButton *button = objc_getAssociatedObject(window, &kDKClearButtonKey);
-    if (!DKPrefBool(DKKeyPlaybackClearButton)) {
+    BOOL floatingEnabled = DKPrefBool(DKKeyPlaybackClearButton);
+    // 关闭常驻按钮且当前没有清屏：隐藏按钮，但保留对象供 INS 更多菜单随时唤醒。
+    if (!floatingEnabled && (!button || !button.cleared)) {
         if (!button) return;
-        [button applyToPage:nil];
-        [button removeFromSuperview];
-        objc_setAssociatedObject(window, &kDKClearButtonKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-        DKSmartCleanScheduleRefresh(@"feed.immersive-chrome");
-        DKDebugInspectorUpdateWrench();
+        button.hidden = YES;
+        button.userInteractionEnabled = NO;
         return;
     }
 
     UIViewController *page = DKClearButtonPage(window);
     if (!page && !button) return;
-    if (!button) {
-        button = [DKClearScreenButton buttonWithType:UIButtonTypeCustom];
-        button.bounds = CGRectMake(0.0, 0.0, 44.0, 44.0);
-        button.hiddenControls = [NSHashTable weakObjectsHashTable];
-        [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-        [button setTitleShadowColor:UIColor.blackColor forState:UIControlStateNormal];
-        button.titleLabel.font = [UIFont systemFontOfSize:10.0 weight:UIFontWeightMedium];
-        button.titleLabel.shadowOffset = CGSizeMake(0.0, 0.5);
-        button.tintColor = UIColor.whiteColor;
-        [button addTarget:button action:@selector(toggleClearScreen) forControlEvents:UIControlEventTouchUpInside];
-        [button addGestureRecognizer:[[UILongPressGestureRecognizer alloc] initWithTarget:button action:@selector(togglePositionLock:)]];
-        button.drag = [[UIPanGestureRecognizer alloc] initWithTarget:button action:@selector(dragButton:)];
-        button.drag.enabled = [NSUserDefaults.standardUserDefaults boolForKey:kDKClearUnlocked];
-        [button addGestureRecognizer:button.drag];
-        [window addSubview:button];
-        objc_setAssociatedObject(window, &kDKClearButtonKey, button, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    if (!button) button = DKClearButtonEnsureInWindow(window);
     // Comments temporarily cover the player. Keep the cleared controls
     // owned until the same feed is uncovered, including a cancelled dismissal.
     DKSmartCleanWindowContext *context = [gSmartCleanWindows objectForKey:window];
@@ -860,6 +877,7 @@ static void DKClearButtonRefreshInWindow(UIWindow *window) {
              || DKFilterBool(button.page, NSSelectorFromString(@"isCommentListShowing")))
             && activeOwner.viewIfLoaded.window == window) {
             button.hidden = YES;
+            button.userInteractionEnabled = NO;
             return;
         }
         // Cell handover (e.g. normal video -> live preview) can clear context.playback
@@ -878,6 +896,7 @@ static void DKClearButtonRefreshInWindow(UIWindow *window) {
     BOOL pageChanged = button.page != page;
     [button applyToPage:page];
     button.hidden = page == nil;
+    button.userInteractionEnabled = page != nil;
     if (page) {
         [window bringSubviewToFront:button];
         if (button.drag.state != UIGestureRecognizerStateChanged) [button placeAtSavedPosition];

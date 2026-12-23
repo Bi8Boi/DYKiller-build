@@ -518,7 +518,7 @@ static NSAttributedString *DKVersionNotesText(DKVersionNotesMode mode, UIColor *
     gradient.endPoint = CGPointMake(1.0, 1.0);
     gradient.frame = CGRectMake(0.0, 0.0, 56.0, 56.0);
     [tile.layer addSublayer:gradient];
-    UIImageView *glyph = DKSymbol(@"wand.and.stars", @"star.fill", 24.0, UIColor.whiteColor);
+    UIImageView *glyph = DKSymbol(@"shippingbox.fill", @"info.circle.fill", 24.0, UIColor.whiteColor);
     [tile addSubview:glyph];
 
     _titleButton = [UIButton buttonWithType:UIButtonTypeCustom];

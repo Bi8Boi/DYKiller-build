@@ -281,6 +281,11 @@ BOOL DKLiveInfoRoomAPIAvailable(Class cls) {
         [self addSubview:_dotView];
         _label = [[UILabel alloc] initWithFrame:CGRectZero];
         _label.textColor = UIColor.whiteColor;
+        _label.layer.shadowColor = UIColor.blackColor.CGColor;
+        _label.layer.shadowOpacity = 0.55;
+        _label.layer.shadowRadius = 2.0;
+        _label.layer.shadowOffset = CGSizeMake(0.0, 0.5);
+        _label.layer.masksToBounds = NO;
         _label.textAlignment = NSTextAlignmentLeft;
         _label.numberOfLines = 1;
         _label.adjustsFontSizeToFitWidth = YES;
@@ -299,23 +304,24 @@ BOOL DKLiveInfoRoomAPIAvailable(Class cls) {
     self.label.font = [UIFont monospacedDigitSystemFontOfSize:fontSize weight:UIFontWeightSemibold];
     self.label.textColor = UIColor.whiteColor;
     self.dotView.backgroundColor = self.dotColor;
+    // 参考 Instagram 底栏的深色烟熏液态玻璃：统一深色外观 + 深色染色，保证白色文字在亮画面也清晰。
+    self.effectView.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
     if (@available(iOS 26.0, *)) {
-        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:style == 0 ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
+        BOOL clear = style == 0;
+        UIGlassEffect *effect = [UIGlassEffect effectWithStyle:clear ? UIGlassEffectStyleClear : UIGlassEffectStyleRegular];
         effect.interactive = NO;
+        effect.tintColor = [UIColor colorWithRed:10.0 / 255.0 green:10.0 / 255.0 blue:14.0 / 255.0
+                                           alpha:(clear ? 0.28 : 0.16) * opacity];
         self.effectView.effect = effect;
-        self.tintView.backgroundColor = style == 0
-            ? [UIColor colorWithWhite:1.0 alpha:0.10 * opacity]
-            : [UIColor colorWithWhite:1.0 alpha:0.05 * opacity];
+        self.tintView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:(clear ? 0.10 : 0.08) * opacity];
     } else {
         UIBlurEffect *effect = [UIBlurEffect effectWithStyle:style == 0
-            ? UIBlurEffectStyleSystemUltraThinMaterialLight : UIBlurEffectStyleSystemMaterialDark];
+            ? UIBlurEffectStyleSystemUltraThinMaterialDark : UIBlurEffectStyleSystemMaterialDark];
         self.effectView.effect = effect;
-        self.tintView.backgroundColor = style == 0
-            ? [UIColor colorWithWhite:1.0 alpha:0.14 * opacity]
-            : [UIColor colorWithWhite:1.0 alpha:0.06 * opacity];
+        self.tintView.backgroundColor = [UIColor colorWithWhite:0.0 alpha:(style == 0 ? 0.18 : 0.12) * opacity];
     }
     self.effectView.alpha = MAX(0.2, opacity);
-    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.22].CGColor;
+    self.layer.borderColor = [UIColor colorWithWhite:1.0 alpha:0.26].CGColor;
     [self invalidateIntrinsicContentSize];
     [self setNeedsLayout];
 }

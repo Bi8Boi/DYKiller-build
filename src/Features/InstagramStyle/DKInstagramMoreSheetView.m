@@ -661,8 +661,7 @@ void DKInsMoreSheetCatalogRecord(void) {
             actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapSaveMedia; }];
     }
     if ([itemID isEqualToString:DKInsSheetItemClearScreen]) {
-        // 清屏模式需要保留悬浮清屏按钮作为退出入口；关闭「一键清屏按钮」时不显示此项。
-        if (!DKPrefBool(DKKeyPlaybackClearButton)) return nil;
+        // 不受「一键清屏按钮」常驻开关限制：从这里进入清屏后会临时显示清屏按钮作为退出入口。
         BOOL active = DKSmartCleanQuickClearActiveInWindow(_hostWindow ?: self.window);
         return [self makeActionRowWithGlyph:DKInsSheetGlyphClearScreen title:(active ? @"退出清屏" : @"一键清屏") destructive:NO
             actionGetter:^DKInsSheetActionBlock(DKInstagramMoreSheetView *s) { return s.onTapClearScreen; }];
