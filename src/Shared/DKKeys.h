@@ -351,6 +351,8 @@ static NSString *const DKKeyAutoPlay = @"DYKillerAutoPlay";
 static NSString *const DKKeyAutoPlayLiveIdle = @"DYKillerAutoPlayLiveIdle";
 static NSString *const DKKeyAutoPlayOwned = @"DYKillerAutoPlayOwned";
 static NSString *const DKKeySkipAdChapters = @"DYKillerSkipAdChapters";
+// 全局禁用 HDR（开关，默认关闭）：从系统 AVPlayer 与抖音视频模型/播放器两层关闭 HDR。
+static NSString *const DKKeyPlaybackDisableHDR = @"DYKillerPlaybackDisableHDR";
 static NSString *const DKKeyLiveInfoViewers = @"DYKillerLiveInfoViewers";
 static NSString *const DKKeyLiveInfoCardDuration = @"DYKillerLiveInfoCardDuration";
 static NSString *const DKKeyLiveInfoDuration = @"DYKillerLiveInfoDuration";

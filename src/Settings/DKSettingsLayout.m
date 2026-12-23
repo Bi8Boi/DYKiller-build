@@ -623,6 +623,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
         DKSection(@"视频", @[
             DKRow(DKKeyVideoFullscreen, @"ic_fullscreen_outlined_16"),
             DKRow(DKKeyVideoDefaultQuality, @"ic_video_outlined_20"),
+            DKRow(DKKeyPlaybackDisableHDR, @"ic_video_outlined_20"),
             DKRow(DKKeyVideoOriginalWifiOnly, @"ic_switch_outlined"),
             DKRow(DKKeyProgressAlwaysVisible, @"ic_playertime_outlined_20"),
             DKRow(DKKeyProgressPlayedOnly, @"ic_playerarrow_outlined"),
