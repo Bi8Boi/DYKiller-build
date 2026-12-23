@@ -21,6 +21,9 @@ UIView *DKFeedMenuFrameMakeView(void);
 /// 按面板深浅色与按下态配置框的底色、圆角与细描边。
 void DKFeedMenuFrameApplyView(UIView *frameView, UIView *referenceView, BOOL highlighted);
 
+/// 把原生长按行里的图标与标题作为一组居中到 targetRect（host 坐标系）；有右侧控件/整行控件时跳过。
+void DKFeedMenuFrameCenterCellContent(UIView *cell, UIView *host, CGRect targetRect);
+
 #ifdef __cplusplus
 }
 #endif

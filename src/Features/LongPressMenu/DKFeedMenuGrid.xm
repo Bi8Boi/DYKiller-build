@@ -25,6 +25,7 @@
 static NSString *const kDKFeedGridCellID = @"DKFeedMenuGridCell";
 // 抖音现代面板横排格子行的行高（cellHeight 对 groupType 11 的取值）。
 static const CGFloat kDKFeedTileHeight = 73.0;
+static const CGFloat kDKFeedTileHeightTwo = 64.0;
 static const CGFloat kDKFeedCardInset = 16.0;
 
 static char kDKFeedNeedsRowKey;
@@ -255,7 +256,7 @@ static UIColor *DKFeedHighlightColor(void) {
     self.content.frame = self.columns == 2 ? CGRectInset(self.bounds, -kDKFeedCardInset, 0.0) : self.bounds;
     BOOL framed = DKFeedMenuFrameEnabled();
     CGRect card = framed
-        ? CGRectInset(self.bounds, self.columns == 2 ? 4.0 : 3.0, 3.0)
+        ? CGRectInset(self.bounds, self.columns == 2 ? 4.0 : 3.0, 2.0)
         : CGRectInset(self.bounds, 4.0, 4.0);
     self.highlight.frame = card;
     self.highlight.layer.cornerRadius = framed ? 18.0 : 8.0;
@@ -263,6 +264,10 @@ static UIColor *DKFeedHighlightColor(void) {
     self.frameView.frame = card;
     if (framed) DKFeedMenuFrameApplyView(self.frameView, self, self.isHighlighted);
     [self dk_adjustContent];
+    if (framed && self.columns == 2 && self.content) {
+        [self.content layoutIfNeeded];
+        DKFeedMenuFrameCenterCellContent(self.content, self, self.frameView.frame);
+    }
 }
 
 - (void)setHighlighted:(BOOL)highlighted {
@@ -367,7 +372,9 @@ static void DKFeedGridTilesWillAppear(AWELongPressPanelTableViewController *cont
     DKFeedGridSection *grid = DKFeedGridSectionFor(self, indexPath.section);
     if (!grid) return %orig;
     if (grid.columns > 2) return kDKFeedTileHeight;
-    return %orig(tableView, [grid dataIndexPath:indexPath]);
+    CGFloat height = %orig(tableView, [grid dataIndexPath:indexPath]);
+    if (grid.columns == 2 && DKFeedMenuFrameEnabled()) return MAX(height, kDKFeedTileHeightTwo);
+    return height;
 }
 
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {

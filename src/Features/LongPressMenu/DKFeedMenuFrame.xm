@@ -4,11 +4,12 @@
 //
 //  实现：
 //   - 原生行（AWELongPressPanelSettingCell）：在 contentView 里叠一层不拦截触摸的框视图，
-//     位置与原生卡片一致（左右 16pt，上下各缩 3pt，圆角 18pt），隐藏原生卡片底与行间分割线；
-//     按下态由框视图的底色变化接管，不改变原生点击与布局。
-//   - 宫格格子（DKFeedGridTile）由 DKFeedMenuGrid.xm 调同一套样式接口，两列/三列/四列统一。
-//   - 只作用于 AWELongPressPanelTableViewController 里的行；宫格内嵌的原生行与其它面板不处理。
-//   - 关闭开关时隐藏框并恢复原生卡片底与分割线；设置在下一次打开长按面板时生效。
+//     位置与原生卡片一致（左右 16pt，上下各缩 2pt，圆角 18pt），隐藏原生卡片底与行间分割线；
+//     单按钮行把图标与标题作为一组居中到框内，带倍速/开关/箭头等右侧控件的行保持左对齐。
+//   - 宫格格子（DKFeedGridTile）由 DKFeedMenuGrid.xm 调同一套样式接口，两列/三列/四列统一；
+//     两列时行高与框高加大，图标和标题居中。
+//   - 原生横向格子（AWEModernLongPressHorizontalSettingItemCell）与其它长按面板行也有兜底框。
+//   - 只作用于长按面板；宫格内嵌行与弹幕设置面板不处理。关闭开关时恢复原生卡片底与分割线。
 //
 
 #import "DouyinHeaders.h"
@@ -21,14 +22,14 @@
 #import <QuartzCore/QuartzCore.h>
 
 static const CGFloat kDKFeedFrameHorizontalInset = 16.0;
-static const CGFloat kDKFeedFrameVerticalInset = 3.0;
+static const CGFloat kDKFeedFrameVerticalInset = 2.0;
 static const CGFloat kDKFeedFrameCornerRadius = 18.0;
 static const CGFloat kDKFeedFrameBorderWidth = 0.75;
-static const CGFloat kDKFeedFrameDarkFillAlpha = 0.028;
-static const CGFloat kDKFeedFrameDarkHighlightAlpha = 0.10;
+static const CGFloat kDKFeedFrameDarkFillAlpha = 0.045;
+static const CGFloat kDKFeedFrameDarkHighlightAlpha = 0.13;
 static const CGFloat kDKFeedFrameDarkBorderAlpha = 0.235;
-static const CGFloat kDKFeedFrameLightFillAlpha = 0.022;
-static const CGFloat kDKFeedFrameLightHighlightAlpha = 0.065;
+static const CGFloat kDKFeedFrameLightFillAlpha = 0.035;
+static const CGFloat kDKFeedFrameLightHighlightAlpha = 0.08;
 static const CGFloat kDKFeedFrameLightBorderAlpha = 0.16;
 
 static char kDKFeedFrameCellStateKey;
@@ -97,22 +98,37 @@ void DKFeedMenuFrameApplyView(UIView *frameView, UIView *referenceView, BOOL hig
     layer.masksToBounds = YES;
 }
 
+static BOOL DKFeedFrameClassNameContains(id object, NSString *needle) {
+    if (!object || !needle.length) return NO;
+    return [NSStringFromClass([object class]) containsString:needle];
+}
+
 static BOOL DKFeedFrameCellAllowed(UIView *cell) {
     // 宫格里的原生行（DKFeedGridTile 内嵌）不单独加框，由外层格子统一处理。
     if ([cell.superview isKindOfClass:UIControl.class]) return NO;
-    Class panelClass = NSClassFromString(@"AWELongPressPanelTableViewController");
-    if (!panelClass) return NO;
+    SEL ancestorSel = NSSelectorFromString(@"_viewControllerForAncestor");
+    // 弹幕设置面板复用同一套长按行 cell，但不是作品长按面板。
+    for (UIView *view = cell; view; view = view.superview) {
+        if (DKFeedFrameClassNameContains(view, @"Danmaku")) return NO;
+        if (![view respondsToSelector:ancestorSel]) continue;
+        id controller = ((id (*)(id, SEL))objc_msgSend)(view, ancestorSel);
+        if (DKFeedFrameClassNameContains(controller, @"Danmaku")) return NO;
+    }
+    for (UIView *view = cell.superview; view; view = view.superview) {
+        if (DKFeedFrameClassNameContains(view, @"LongPressPanel")) return YES;
+        if (![view respondsToSelector:ancestorSel]) continue;
+        id controller = ((id (*)(id, SEL))objc_msgSend)(view, ancestorSel);
+        if (DKFeedFrameClassNameContains(controller, @"LongPressPanel")) return YES;
+    }
     UIView *view = cell.superview;
     while (view && ![view isKindOfClass:UITableView.class]) view = view.superview;
     if ([view isKindOfClass:UITableView.class]) {
         id delegate = ((UITableView *)view).delegate;
-        if ([delegate isKindOfClass:panelClass]) return YES;
+        if (DKFeedFrameClassNameContains(delegate, @"Danmaku")) return NO;
+        if (DKFeedFrameClassNameContains(delegate, @"LongPressPanel")) return YES;
     }
-    SEL ancestorSel = NSSelectorFromString(@"_viewControllerForAncestor");
-    if ([cell respondsToSelector:ancestorSel]) {
-        id controller = ((id (*)(id, SEL))objc_msgSend)(cell, ancestorSel);
-        if ([controller isKindOfClass:panelClass]) return YES;
-    }
+    // 兜底：长按行 cell 本身只在长按面板与弹幕设置里出现；弹幕已在上方排除。
+    if ([cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) return YES;
     return NO;
 }
 
@@ -135,7 +151,44 @@ static void DKFeedFrameRestoreCell(UIView *cell, DKFeedFrameCellState *state) {
     }
 }
 
-static void DKFeedFrameApplyCell(UIView *cell) {
+static void DKFeedFrameCenterViews(NSArray<UIView *> *views, UIView *host, CGRect targetRect) {
+    if (!host || views.count == 0) return;
+    for (UIView *view in views) {
+        if (view) view.transform = CGAffineTransformIdentity;
+    }
+    CGRect group = CGRectNull;
+    for (UIView *view in views) {
+        if (!view || view.hidden || view.alpha <= 0.01) continue;
+        if (CGRectIsEmpty(view.bounds)) continue;
+        CGRect rect = [view convertRect:view.bounds toView:host];
+        if (CGRectIsEmpty(rect)) continue;
+        group = CGRectIsNull(group) ? rect : CGRectUnion(group, rect);
+    }
+    if (CGRectIsNull(group) || CGRectIsEmpty(group) || CGRectIsEmpty(targetRect)) return;
+    CGFloat dx = CGRectGetMidX(targetRect) - CGRectGetMidX(group);
+    CGFloat dy = CGRectGetMidY(targetRect) - CGRectGetMidY(group);
+    CGAffineTransform transform = CGAffineTransformMakeTranslation(dx, dy);
+    for (UIView *view in views) {
+        if (view && !view.hidden) view.transform = transform;
+    }
+}
+
+void DKFeedMenuFrameCenterCellContent(UIView *cell, UIView *host, CGRect targetRect) {
+    if (!cell || !host) return;
+    Class rowClass = NSClassFromString(@"AWELongPressPanelSettingCell");
+    if (!rowClass || ![cell isKindOfClass:rowClass]) return;
+    AWELongPressPanelSettingCell *row = (AWELongPressPanelSettingCell *)cell;
+    UIView *total = [row respondsToSelector:@selector(totalView)] ? row.totalView : nil;
+    UIView *right = [row respondsToSelector:@selector(rightSubView)] ? row.rightSubView : nil;
+    if (total && !total.hidden && !CGRectIsEmpty(total.bounds)) return;
+    if (right && !right.hidden && !CGRectIsEmpty(right.bounds)) return;
+    UIView *icon = [row respondsToSelector:@selector(iconImageView)] ? row.iconImageView : nil;
+    UIView *title = [row respondsToSelector:@selector(titleLable)] ? row.titleLable : nil;
+    if (!icon || !title) return;
+    DKFeedFrameCenterViews(@[ icon, title ], host, targetRect);
+}
+
+static void DKFeedFrameApplySettingCell(UIView *cell) {
     if (!cell || ![cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) return;
     if (!DKFeedFrameCellAllowed(cell)) return;
 
@@ -158,8 +211,7 @@ static void DKFeedFrameApplyCell(UIView *cell) {
         state.captured = NO;
     }
     if (!state.frameView) {
-        UIView *frameView = DKFeedMenuFrameMakeView();
-        state.frameView = frameView;
+        state.frameView = DKFeedMenuFrameMakeView();
     }
     UIView *frameView = state.frameView;
     if (!state.captured) {
@@ -174,7 +226,6 @@ static void DKFeedFrameApplyCell(UIView *cell) {
         if (card && card.superview == host) [host insertSubview:frameView aboveSubview:card];
         else [host insertSubview:frameView atIndex:0];
     } else if (card && card.superview == host) {
-        // 保持框在原生卡片之上、mainView 内容之下。
         NSInteger frameIndex = [host.subviews indexOfObjectIdenticalTo:frameView];
         NSInteger cardIndex = [host.subviews indexOfObjectIdenticalTo:card];
         if (frameIndex < cardIndex) [host insertSubview:frameView aboveSubview:card];
@@ -184,6 +235,75 @@ static void DKFeedFrameApplyCell(UIView *cell) {
     frameView.frame = CGRectMake(kDKFeedFrameHorizontalInset, kDKFeedFrameVerticalInset, width, height);
     frameView.hidden = NO;
     DKFeedMenuFrameApplyView(frameView, cell, tableCell.isHighlighted);
+    DKFeedMenuFrameCenterCellContent(cell, host, frameView.frame);
+}
+
+static BOOL DKFeedFrameContainsHorizontalCell(UIView *view) {
+    Class cls = NSClassFromString(@"AWEModernLongPressHorizontalSettingItemCell");
+    if (cls && [view isKindOfClass:cls]) return YES;
+    for (UIView *subview in view.subviews) {
+        if (DKFeedFrameContainsHorizontalCell(subview)) return YES;
+    }
+    return NO;
+}
+
+// 兜底：1 列模式或新版面板若改用其它 UITableViewCell，仍给每个功能行加框。
+static void DKFeedFrameApplyGenericCell(UIView *cell) {
+    if (![cell isKindOfClass:UITableViewCell.class]) return;
+    if ([cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) return;
+    if (DKFeedFrameClassNameContains(cell, @"DKFeedGrid")) return;
+    if (DKFeedFrameContainsHorizontalCell(cell)) return;
+    if (!DKFeedFrameCellAllowed(cell)) return;
+
+    UITableViewCell *tableCell = (UITableViewCell *)cell;
+    UIView *host = tableCell.contentView;
+    if (!host || CGRectIsEmpty(tableCell.bounds)) return;
+    DKFeedFrameCellState *state = DKFeedFrameStateForCell(cell);
+    if (!DKFeedMenuFrameEnabled()) {
+        if (state.frameView) state.frameView.hidden = YES;
+        return;
+    }
+    if (!state.frameView) state.frameView = DKFeedMenuFrameMakeView();
+    UIView *frameView = state.frameView;
+    if (frameView.superview != tableCell) [tableCell insertSubview:frameView aboveSubview:host];
+    CGFloat width = MAX(0.0, tableCell.bounds.size.width - kDKFeedFrameHorizontalInset * 2.0);
+    CGFloat height = MAX(0.0, tableCell.bounds.size.height - kDKFeedFrameVerticalInset * 2.0);
+    frameView.frame = CGRectMake(kDKFeedFrameHorizontalInset, kDKFeedFrameVerticalInset, width, height);
+    frameView.hidden = NO;
+    DKFeedMenuFrameApplyView(frameView, tableCell, tableCell.isHighlighted);
+}
+
+static void DKFeedFrameApplyHorizontalCell(UIView *cell) {
+    if (!cell || [cell.superview isKindOfClass:UIControl.class]) return;
+    if (!DKFeedFrameCellAllowed(cell)) return;
+    UIView *host = cell.contentView;
+    if (!host || CGRectIsEmpty(cell.bounds)) return;
+    DKFeedFrameCellState *state = DKFeedFrameStateForCell(cell);
+    if (!DKFeedMenuFrameEnabled()) {
+        if (state.frameView) state.frameView.hidden = YES;
+        return;
+    }
+    if (!state.frameView) state.frameView = DKFeedMenuFrameMakeView();
+    UIView *frameView = state.frameView;
+    if (frameView.superview != host) [host insertSubview:frameView atIndex:0];
+    CGRect card = CGRectInset(cell.bounds, 3.0, 2.0);
+    frameView.frame = [host convertRect:card fromView:cell];
+    frameView.hidden = NO;
+    DKFeedMenuFrameApplyView(frameView, cell, cell.isHighlighted);
+    if ([cell respondsToSelector:@selector(setSeparatorHidden:)]) {
+        ((void (*)(id, SEL, BOOL))objc_msgSend)(cell, @selector(setSeparatorHidden:), YES);
+    }
+    UIView *icon = [cell respondsToSelector:@selector(buttonIcon)] ? ((id (*)(id, SEL))objc_msgSend)(cell, @selector(buttonIcon)) : nil;
+    UIView *label = [cell respondsToSelector:@selector(buttonLabel)] ? ((id (*)(id, SEL))objc_msgSend)(cell, @selector(buttonLabel)) : nil;
+    if ([icon isKindOfClass:UIView.class] && [label isKindOfClass:UIView.class]) {
+        DKFeedFrameCenterViews(@[ icon, label ], cell, card);
+    }
+}
+
+static void DKFeedFrameApplyCell(UIView *cell) {
+    if (!cell) return;
+    if ([cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) DKFeedFrameApplySettingCell(cell);
+    else DKFeedFrameApplyGenericCell(cell);
 }
 
 %group DKFeedMenuFrameHooks
@@ -193,7 +313,12 @@ static void DKFeedFrameApplyCell(UIView *cell) {
 // 原生在 willDisplay 里重画卡片底/分割线，画完后再套一次框，避免被原生状态覆盖。
 - (void)setSectionCornreRadiusAndLines:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
     %orig;
-    if ([cell isKindOfClass:NSClassFromString(@"AWELongPressPanelSettingCell")]) DKFeedFrameApplyCell(cell);
+    DKFeedFrameApplyCell(cell);
+}
+
+- (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    %orig;
+    DKFeedFrameApplyCell(cell);
 }
 
 %end
@@ -224,6 +349,19 @@ static void DKFeedFrameApplyCell(UIView *cell) {
 
 %end
 
+%group DKFeedMenuHorizontalFrameHooks
+
+%hook AWEModernLongPressHorizontalSettingItemCell
+
+- (void)layoutSubviews {
+    %orig;
+    DKFeedFrameApplyHorizontalCell(self);
+}
+
+%end
+
+%end
+
 %ctor {
     [NSUserDefaults.standardUserDefaults registerDefaults:@{ DKKeyFeedMenuFrame: @YES }];
     DKInvalidatePreferences();
@@ -235,5 +373,8 @@ static void DKFeedFrameApplyCell(UIView *cell) {
     });
     if (NSClassFromString(@"AWELongPressPanelSettingCell")) {
         %init(DKFeedMenuFrameHooks);
+    }
+    if (NSClassFromString(@"AWEModernLongPressHorizontalSettingItemCell")) {
+        %init(DKFeedMenuHorizontalFrameHooks);
     }
 }
