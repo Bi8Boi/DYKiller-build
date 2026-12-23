@@ -280,7 +280,7 @@ static void DKDisableHDRInstallPreferredDynamicRangeHooks(void) {
                         NSString *standard = DKDisableHDRStandardDynamicRange();
                         if (standard) value = standard;
                     }
-                    ((void (*)(id, SEL, id))original)(self, sel, value);
+                    ((void (*)(id, SEL, id))original)(self, setSel, value);
                 };
                 DKDisableHDRInstallReplacement(layer, setSel, setMethod, imp_implementationWithBlock(block));
                 [DKDisableHDRHookedSet() addObject:token];
