@@ -31,13 +31,22 @@ static UIColor *DKVeilTextColor(void)        { return DKVeilDynamicColor(0x11111
 static UIColor *DKVeilSecondaryColor(void)   { return DKVeilDynamicColor(0x6E6E73, 0x8E8E93, 1.0); }
 static UIColor *DKVeilTertiaryColor(void)    { return DKVeilDynamicColor(0xA1A1A6, 0x5A5A5E, 1.0); }
 static UIColor *DKVeilBorderColor(void)      { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
-static UIColor *DKVeilSeparatorColor(void)   { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
+static UIColor *DKVeilSeparatorColor(void)   { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.04); }
 static UIColor *DKVeilPillColor(void)        { return DKVeilDynamicColor(0x000000, 0xFFFFFF, 0.07); }
 static UIColor *DKVeilButtonColor(void)      { return DKVeilDynamicColor(0xFFFFFF, 0x1C1C1E, 1.0); }
 static UIColor *DKVeilSegmentBgColor(void)   { return DKVeilDynamicColor(0xEEEFF0, 0x222226, 1.0); }
 static UIColor *DKVeilSegmentSelColor(void)  { return DKVeilDynamicColor(0xFFFFFF, 0x3A3A40, 1.0); }
 static UIColor *DKVeilSearchColor(void)      { return DKVeilDynamicColor(0xFFFFFF, 0x1A1A1C, 1.0); }
 static UIColor *DKVeilSwitchOnColor(void)    { return DKVeilDynamicColor(0x111113, 0x48484A, 1.0); }
+static UIColor *DKVeilChevronColor(void)     { return DKVeilDynamicColor(0xA1A1A6, 0x6E6E73, 1.0); }
+
+static UIImageSymbolConfiguration *DKVeilSymbolConfig(CGFloat size, UIFontWeight weight) {
+    UIFont *font = [UIFont systemFontOfSize:size weight:weight];
+    UIFontDescriptor *descriptor = [font.fontDescriptor fontDescriptorWithDesign:UIFontDescriptorSystemDesignRounded];
+    if (descriptor) font = [UIFont fontWithDescriptor:descriptor size:size];
+    return [UIImageSymbolConfiguration configurationWithFont:font];
+}
+
 
 static void DKVeilHapticLight(void) {
     UIImpactFeedbackGenerator *gen = [[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight];
@@ -142,8 +151,7 @@ static NSString *DKVeilMappedSymbol(NSString *title, NSString *iconName) {
 
 static UIImage *DKVeilSymbolImageForTitle(NSString *title, NSString *iconName) {
     NSString *symbol = DKVeilMappedSymbol(title, iconName);
-    UIImageSymbolConfiguration *config =
-        [UIImageSymbolConfiguration configurationWithPointSize:19.0 weight:UIImageSymbolWeightRegular];
+    UIImageSymbolConfiguration *config = DKVeilSymbolConfig(19.0, UIFontWeightMedium);
     UIImage *image = symbol.length ? [UIImage systemImageNamed:symbol withConfiguration:config] : nil;
     if (!image) image = [UIImage systemImageNamed:@"circle" withConfiguration:config];
     return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
@@ -152,8 +160,7 @@ static UIImage *DKVeilSymbolImageForTitle(NSString *title, NSString *iconName) {
 static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     NSString *symbol = DKVeilMappedSymbol(item.title, item.svgIconImageName);
     if (symbol.length) {
-        UIImage *image = [UIImage systemImageNamed:symbol
-                               withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:19.0 weight:UIImageSymbolWeightRegular]];
+        UIImage *image = [UIImage systemImageNamed:symbol withConfiguration:DKVeilSymbolConfig(19.0, UIFontWeightMedium)];
         if (image) return [image imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
     }
     if (item.svgIconImageName.length) {
@@ -181,7 +188,7 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     [self setNeedsDisplay];
 }
 - (void)drawRect:(CGRect)rect {
-    UIColor *ink = [DKVeilTextColor() resolvedColorWithTraitCollection:self.traitCollection];
+    UIColor *ink = [DKVeilChevronColor() resolvedColorWithTraitCollection:self.traitCollection];
     UIBezierPath *path = [UIBezierPath bezierPath];
     [path moveToPoint:CGPointMake(1.8, 2.1)];
     [path addLineToPoint:CGPointMake(7.0, 7.5)];
@@ -227,7 +234,10 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
         UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
         button.tag = (NSInteger)idx;
         [button setTitle:title forState:UIControlStateNormal];
-        button.titleLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+        button.titleLabel.font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium];
+        button.titleLabel.adjustsFontSizeToFitWidth = YES;
+        button.titleLabel.minimumScaleFactor = 0.78;
+        button.titleLabel.lineBreakMode = NSLineBreakByClipping;
         [button addTarget:self action:@selector(dk_tapped:) forControlEvents:UIControlEventTouchUpInside];
         [self addSubview:button];
         [self->_buttons addObject:button];
@@ -264,13 +274,13 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
 }
 
 - (CGSize)sizeThatFits:(CGSize)size {
-    UIFont *font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+    UIFont *font = [UIFont systemFontOfSize:11.5 weight:UIFontWeightMedium];
     CGFloat width = 8.0;
     for (NSString *option in _options) {
         CGSize fit = [option sizeWithAttributes:@{ NSFontAttributeName: font }];
-        width += MAX(42.0, ceil(fit.width) + 16.0);
+        width += MAX(34.0, ceil(fit.width) + 12.0);
     }
-    return CGSizeMake(MIN(210.0, width), 30.0);
+    return CGSizeMake(MIN(190.0, width), 30.0);
 }
 
 - (void)layoutSubviews {
@@ -290,8 +300,100 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
 
 #pragma mark - Hero
 
+static id DKVeilSafeValue(id object, NSArray<NSString *> *keys) {
+    if (!object) return nil;
+    for (NSString *key in keys) {
+        @try {
+            id value = [object valueForKey:key];
+            if (value && value != NSNull.null) return value;
+        } @catch (__unused NSException *exception) {}
+    }
+    return nil;
+}
+
+static NSString *DKVeilStringValue(id object, NSArray<NSString *> *keys) {
+    id value = DKVeilSafeValue(object, keys);
+    if ([value isKindOfClass:NSString.class]) return value;
+    if ([value isKindOfClass:NSNumber.class]) return [value stringValue];
+    return nil;
+}
+
+static NSString *DKVeilAvatarURLFromValue(id value) {
+    if ([value isKindOfClass:NSString.class]) {
+        return [(NSString *)value hasPrefix:@"http"] ? value : nil;
+    }
+    if ([value isKindOfClass:NSArray.class]) {
+        for (id item in (NSArray *)value) {
+            NSString *url = DKVeilAvatarURLFromValue(item);
+            if (url.length) return url;
+        }
+        return nil;
+    }
+    if ([value isKindOfClass:NSDictionary.class]) {
+        for (NSString *key in @[ @"urlList", @"originURLList", @"URLList", @"url", @"uri" ]) {
+            NSString *url = DKVeilAvatarURLFromValue(((NSDictionary *)value)[key]);
+            if (url.length) return url;
+        }
+        return nil;
+    }
+    if (value) {
+        for (NSString *key in @[ @"originURLList", @"URLList", @"urlList", @"url", @"uri" ]) {
+            @try {
+                id inner = [value valueForKey:key];
+                NSString *url = DKVeilAvatarURLFromValue(inner);
+                if (url.length) return url;
+            } @catch (__unused NSException *exception) {}
+        }
+    }
+    return nil;
+}
+
+static NSString *DKVeilTrimmedString(NSString *text) {
+    return [text isKindOfClass:NSString.class]
+        ? [text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet] : @"";
+}
+
+static NSDictionary<NSString *, NSString *> *DKVeilCurrentUserInfo(void) {
+    NSMutableDictionary<NSString *, NSString *> *info = [NSMutableDictionary dictionary];
+    NSUserDefaults *defaults = NSUserDefaults.standardUserDefaults;
+    id user = nil;
+    NSArray<NSString *> *classNames = @[ @"AWEUserService", @"DYUserServiceImp", @"AWEAccountManager", @"IESLiveUserServiceImpl" ];
+    NSArray<NSString *> *singletons = @[ @"sharedService", @"sharedInstance", @"sharedManager", @"defaultManager" ];
+    for (NSString *className in classNames) {
+        Class cls = NSClassFromString(className);
+        if (!cls) continue;
+        for (NSString *singleton in singletons) {
+            SEL sel = NSSelectorFromString(singleton);
+            if (![cls respondsToSelector:sel]) continue;
+            id service = ((id (*)(id, SEL))objc_msgSend)(cls, sel);
+            if (!service) continue;
+            user = DKVeilSafeValue(service, @[ @"currentLoginUser", @"currentUser", @"user" ]);
+            if (user) break;
+        }
+        if (user) break;
+    }
+    NSString *nickname = user ? DKVeilStringValue(user, @[ @"nickname", @"nickName" ]) : nil;
+    NSString *avatar = nil;
+    if (user) {
+        id avatarValue = DKVeilSafeValue(user, @[ @"avatarLarger", @"avatar300", @"avatarMedium", @"avatarThumb", @"avatar" ]);
+        avatar = DKVeilAvatarURLFromValue(avatarValue);
+    }
+    NSString *overrideNickname = DKVeilTrimmedString([defaults stringForKey:@"DYveilHeroNickname"]);
+    NSString *overrideAvatar = DKVeilTrimmedString([defaults stringForKey:@"DYveilHeroAvatar"]);
+    if (overrideNickname.length) nickname = overrideNickname;
+    if (overrideAvatar.length) avatar = overrideAvatar;
+    info[@"nickname"] = nickname.length ? nickname : @"DYveil";
+    info[@"avatar"] = avatar.length ? avatar : @"";
+    return info;
+}
+
 @interface DKVeilHeroView : UIView
+@property (nonatomic, strong) UIView *avatarContainer;
+@property (nonatomic, strong) UIImageView *avatarView;
+@property (nonatomic, strong) UIImageView *placeholderView;
+@property (nonatomic, strong) UILabel *nameLabel;
 @property (nonatomic, strong) UILabel *bioLabel;
+@property (nonatomic, copy) NSString *avatarURLString;
 @end
 
 @implementation DKVeilHeroView
@@ -299,24 +401,102 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
 - (instancetype)initWithFrame:(CGRect)frame {
     if (!(self = [super initWithFrame:frame])) return nil;
     self.backgroundColor = UIColor.clearColor;
+
+    _avatarContainer = [[UIView alloc] init];
+    _avatarContainer.layer.cornerRadius = 40.0;
+    _avatarContainer.clipsToBounds = YES;
+    _avatarContainer.backgroundColor = DKVeilDynamicColor(0xE5E5EA, 0x1C1C1E, 1.0);
+    _avatarContainer.layer.borderWidth = 0.5;
+    _avatarContainer.layer.borderColor = DKVeilBorderColor().CGColor;
+    [self addSubview:_avatarContainer];
+
+    CAGradientLayer *gradient = [CAGradientLayer layer];
+    gradient.colors = @[ (id)[UIColor colorWithRed:0.56 green:0.38 blue:1.0 alpha:1.0].CGColor,
+                         (id)[UIColor colorWithRed:0.18 green:0.66 blue:1.0 alpha:1.0].CGColor ];
+    gradient.startPoint = CGPointMake(0.0, 0.0);
+    gradient.endPoint = CGPointMake(1.0, 1.0);
+    gradient.frame = CGRectMake(0.0, 0.0, 80.0, 80.0);
+    [_avatarContainer.layer addSublayer:gradient];
+
+    _placeholderView = [[UIImageView alloc] initWithImage:DKVeilSymbolImageForTitle(@"DYveil", @"sparkles")];
+    _placeholderView.tintColor = UIColor.whiteColor;
+    _placeholderView.contentMode = UIViewContentModeCenter;
+    [_avatarContainer addSubview:_placeholderView];
+
+    _avatarView = [[UIImageView alloc] init];
+    _avatarView.contentMode = UIViewContentModeScaleAspectFill;
+    _avatarView.clipsToBounds = YES;
+    _avatarView.hidden = YES;
+    [_avatarContainer addSubview:_avatarView];
+
+    _nameLabel = [[UILabel alloc] init];
+    _nameLabel.font = [UIFont systemFontOfSize:20.0 weight:UIFontWeightBold];
+    _nameLabel.textColor = DKVeilTextColor();
+    _nameLabel.textAlignment = NSTextAlignmentCenter;
+    _nameLabel.lineBreakMode = NSLineBreakByTruncatingTail;
+    [self addSubview:_nameLabel];
+
     _bioLabel = [[UILabel alloc] init];
     _bioLabel.text = @"让抖音变得更简单";
     _bioLabel.font = [UIFont systemFontOfSize:13.0 weight:UIFontWeightRegular];
     _bioLabel.textColor = DKVeilSecondaryColor();
-    _bioLabel.textAlignment = NSTextAlignmentLeft;
+    _bioLabel.textAlignment = NSTextAlignmentCenter;
     _bioLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [self addSubview:_bioLabel];
     return self;
 }
 
+- (void)traitCollectionDidChange:(UITraitCollection *)previous {
+    [super traitCollectionDidChange:previous];
+    _avatarContainer.layer.borderColor = DKVeilBorderColor().CGColor;
+}
+
+- (void)configureWithInfo:(NSDictionary<NSString *, NSString *> *)info {
+    self.nameLabel.text = info[@"nickname"] ?: @"DYveil";
+    NSString *url = info[@"avatar"] ?: @"";
+    if (![url isEqualToString:self.avatarURLString ?: @""]) {
+        self.avatarURLString = url;
+        self.avatarView.hidden = YES;
+        self.placeholderView.hidden = NO;
+        if (url.length) [self dk_loadAvatarURL:url];
+    }
+}
+
+- (void)dk_loadAvatarURL:(NSString *)urlString {
+    NSURL *url = [NSURL URLWithString:urlString];
+    if (!url) return;
+    __weak DKVeilHeroView *weakSelf = self;
+    NSURLSessionDataTask *task = [NSURLSession.sharedSession dataTaskWithURL:url
+        completionHandler:^(NSData *data, __unused NSURLResponse *response, __unused NSError *error) {
+        if (!data.length) return;
+        UIImage *image = [UIImage imageWithData:data];
+        if (!image) return;
+        dispatch_async(dispatch_get_main_queue(), ^{
+            DKVeilHeroView *strongSelf = weakSelf;
+            if (!strongSelf || ![strongSelf.avatarURLString isEqualToString:urlString]) return;
+            strongSelf.avatarView.image = image;
+            strongSelf.avatarView.hidden = NO;
+            strongSelf.placeholderView.hidden = YES;
+        });
+    }];
+    [task resume];
+}
+
 - (CGFloat)heightForWidth:(CGFloat)width {
-    return 30.0;
+    return 6.0 + 80.0 + 10.0 + 26.0 + 4.0 + 18.0 + 6.0;
 }
 
 - (void)layoutSubviews {
     [super layoutSubviews];
     CGFloat w = CGRectGetWidth(self.bounds);
-    _bioLabel.frame = CGRectMake(16.0, 6.0, MAX(0.0, w - 32.0), 18.0);
+    CGFloat y = 6.0;
+    _avatarContainer.frame = CGRectMake((w - 80.0) * 0.5, y, 80.0, 80.0);
+    _placeholderView.frame = _avatarContainer.bounds;
+    _avatarView.frame = _avatarContainer.bounds;
+    y += 80.0 + 10.0;
+    _nameLabel.frame = CGRectMake(16.0, y, w - 32.0, 26.0);
+    y += 26.0 + 4.0;
+    _bioLabel.frame = CGRectMake(24.0, y, w - 48.0, 18.0);
 }
 @end
 
@@ -359,14 +539,14 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     [_cardView addSubview:_iconView];
 
     _titleLabel = [[UILabel alloc] init];
-    _titleLabel.font = [UIFont systemFontOfSize:16.0 weight:UIFontWeightMedium];
+    _titleLabel.font = [UIFont systemFontOfSize:15.5 weight:UIFontWeightMedium];
     _titleLabel.textColor = DKVeilTextColor();
+    _titleLabel.numberOfLines = 2;
     _titleLabel.lineBreakMode = NSLineBreakByTruncatingTail;
     [_cardView addSubview:_titleLabel];
 
     _infoButton = [UIButton buttonWithType:UIButtonTypeCustom];
-    UIImageSymbolConfiguration *infoConfig =
-        [UIImageSymbolConfiguration configurationWithPointSize:13.0 weight:UIImageSymbolWeightRegular];
+    UIImageSymbolConfiguration *infoConfig = DKVeilSymbolConfig(13.0, UIFontWeightMedium);
     [_infoButton setImage:[UIImage systemImageNamed:@"info.circle" withConfiguration:infoConfig]
                  forState:UIControlStateNormal];
     _infoButton.tintColor = [DKVeilSecondaryColor() colorWithAlphaComponent:0.65];
@@ -375,7 +555,7 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     [_cardView addSubview:_infoButton];
 
     _detailLabel = [[UILabel alloc] init];
-    _detailLabel.font = [UIFont systemFontOfSize:12.5 weight:UIFontWeightMedium];
+    _detailLabel.font = [UIFont systemFontOfSize:12.0 weight:UIFontWeightMedium];
     _detailLabel.textColor = DKVeilSecondaryColor();
     _detailLabel.textAlignment = NSTextAlignmentCenter;
     _detailLabel.backgroundColor = DKVeilPillColor();
@@ -501,7 +681,8 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     }
     if (self.segmentedControl) {
         CGSize fit = [self.segmentedControl sizeThatFits:CGSizeZero];
-        CGFloat segW = MIN(210.0, fit.width);
+        CGFloat maxSegW = MAX(112.0, cardW - titleX - 14.0 - 104.0);
+        CGFloat segW = MIN(MIN(190.0, maxSegW), fit.width);
         self.segmentedControl.frame = CGRectMake(cardW - 14.0 - segW, (h - 30.0) * 0.5, segW, 30.0);
         rightLimit = CGRectGetMinX(self.segmentedControl.frame);
     } else if (!self.chevronView.hidden) {
@@ -509,23 +690,25 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
         rightLimit = CGRectGetMinX(self.chevronView.frame);
     }
 
+    CGFloat infoReserve = self.infoButton.hidden ? 0.0 : 24.0;
     if (!self.detailLabel.hidden) {
-        CGFloat maxDetailW = MAX(40.0, rightLimit - 8.0 - titleX - 70.0);
+        CGFloat maxDetailW = MAX(40.0, rightLimit - 8.0 - titleX - infoReserve - 100.0);
         CGSize fit = [self.detailLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, 22.0)];
-        CGFloat pillW = MIN(maxDetailW, MAX(30.0, ceil(fit.width) + 18.0));
+        CGFloat pillW = MIN(maxDetailW, MAX(30.0, ceil(fit.width) + 16.0));
         CGFloat pillX = rightLimit - 8.0 - pillW;
         self.detailLabel.frame = CGRectMake(pillX, (h - 22.0) * 0.5, pillW, 22.0);
         rightLimit = pillX;
     }
 
-    CGFloat titleMaxX = rightLimit - 8.0;
+    CGFloat titleMaxX = rightLimit - 8.0 - infoReserve;
     CGFloat titleW = MAX(0.0, titleMaxX - titleX);
     self.titleLabel.frame = CGRectMake(titleX, 0.0, titleW, h);
 
     if (!self.infoButton.hidden) {
         CGSize fit = [self.titleLabel sizeThatFits:CGSizeMake(CGFLOAT_MAX, h)];
         CGFloat textW = MIN(ceil(fit.width), titleW);
-        self.infoButton.frame = CGRectMake(titleX + textW + 1.0, (h - 22.0) * 0.5, 22.0, 22.0);
+        CGFloat infoX = MIN(titleX + textW + 2.0, rightLimit - 22.0);
+        self.infoButton.frame = CGRectMake(infoX, (h - 22.0) * 0.5, 22.0, 22.0);
     } else {
         self.infoButton.frame = CGRectZero;
     }
@@ -642,6 +825,8 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
 @property (nonatomic, assign) BOOL searching;
 @property (nonatomic, assign) CGFloat heroHeight;
 @property (nonatomic, assign) CGFloat lastHeaderWidth;
+@property (nonatomic, assign) CGFloat tableTopInset;
+@property (nonatomic, assign) BOOL didSetInitialOffset;
 @property (nonatomic, assign) BOOL previousNavBarHidden;
 @property (nonatomic, assign) BOOL savedNavBarHidden;
 @property (nonatomic, strong) id appearanceObserver;
@@ -680,21 +865,33 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     self.navigationItem.hidesBackButton = YES;
     self.view.backgroundColor = DKVeilCanvasColor();
 
-    self.topBarBlur = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial]];
+    UIVisualEffect *barEffect = nil;
+    if (@available(iOS 26.0, *)) {
+        UIGlassEffect *glass = [UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular];
+        glass.interactive = NO;
+        barEffect = glass;
+    } else {
+        barEffect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemUltraThinMaterial];
+    }
+    self.topBarBlur = [[UIVisualEffectView alloc] initWithEffect:barEffect];
     self.topBarBlur.userInteractionEnabled = NO;
+    self.topBarBlur.clipsToBounds = YES;
     [self.view addSubview:self.topBarBlur];
 
     self.topBar = [[UIView alloc] init];
     self.topBar.backgroundColor = UIColor.clearColor;
     [self.view addSubview:self.topBar];
+    UIView *barLine = [[UIView alloc] init];
+    barLine.tag = 8899;
+    barLine.backgroundColor = DKVeilSeparatorColor();
+    [self.topBar addSubview:barLine];
 
     self.backButton = [UIButton buttonWithType:UIButtonTypeCustom];
     self.backButton.backgroundColor = DKVeilButtonColor();
     self.backButton.layer.cornerRadius = 18.0;
     self.backButton.layer.borderWidth = 0.5;
     self.backButton.layer.borderColor = DKVeilBorderColor().CGColor;
-    UIImageSymbolConfiguration *backConfig =
-        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightSemibold];
+    UIImageSymbolConfiguration *backConfig = DKVeilSymbolConfig(15.0, UIFontWeightSemibold);
     UIImage *backImage = [UIImage systemImageNamed:@"arrow.uturn.backward" withConfiguration:backConfig]
         ?: [UIImage systemImageNamed:@"arrow.left" withConfiguration:backConfig];
     [self.backButton setImage:[backImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
@@ -707,8 +904,7 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     self.wrenchButton.layer.cornerRadius = 18.0;
     self.wrenchButton.layer.borderWidth = 0.5;
     self.wrenchButton.layer.borderColor = DKVeilBorderColor().CGColor;
-    UIImageSymbolConfiguration *wrenchConfig =
-        [UIImageSymbolConfiguration configurationWithPointSize:15.0 weight:UIImageSymbolWeightMedium];
+    UIImageSymbolConfiguration *wrenchConfig = DKVeilSymbolConfig(15.0, UIFontWeightMedium);
     UIImage *wrenchImage = [UIImage systemImageNamed:@"wrench.adjustable" withConfiguration:wrenchConfig]
         ?: [UIImage systemImageNamed:@"wrench" withConfiguration:wrenchConfig];
     [self.wrenchButton setImage:[wrenchImage imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate] forState:UIControlStateNormal];
@@ -738,11 +934,14 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     if (@available(iOS 13.0, *)) self.table.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     if (@available(iOS 15.0, *)) self.table.sectionHeaderTopPadding = 0.0;
     [self.view addSubview:self.table];
+    [self.view bringSubviewToFront:self.topBarBlur];
+    [self.view bringSubviewToFront:self.topBar];
 
     self.headerView = [[UIView alloc] initWithFrame:CGRectZero];
     self.headerView.backgroundColor = UIColor.clearColor;
     if (self.isRoot) {
         self.heroView = [[DKVeilHeroView alloc] init];
+        [self.heroView configureWithInfo:DKVeilCurrentUserInfo()];
         [self.headerView addSubview:self.heroView];
         self.searchField = [self dk_makeSearchField];
         [self.headerView addSubview:self.searchField];
@@ -804,8 +1003,7 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
 
     UIView *left = [[UIView alloc] initWithFrame:CGRectMake(0.0, 0.0, 42.0, 42.0)];
     UIImageView *magnifier = [[UIImageView alloc] initWithImage:
-        [UIImage systemImageNamed:@"magnifyingglass"
-                withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:16.0 weight:UIImageSymbolWeightMedium]]];
+        [UIImage systemImageNamed:@"magnifyingglass" withConfiguration:DKVeilSymbolConfig(16.0, UIFontWeightMedium)]];
     magnifier.tintColor = DKVeilSecondaryColor();
     magnifier.contentMode = UIViewContentModeCenter;
     magnifier.frame = CGRectMake(14.0, 11.0, 22.0, 20.0);
@@ -826,6 +1024,7 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     if (self.isRoot) DKSearchSetPagePath(self, @[]);
     DKSettingsSetCurrentPage(self);
     [self dk_applyAppearance];
+    if (self.isRoot && self.heroView) [self.heroView configureWithInfo:DKVeilCurrentUserInfo()];
     DKSettingsReloadCurrentPage();
     [self.view setNeedsLayout];
 }
@@ -873,7 +1072,18 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     self.backButton.frame = CGRectMake(16.0, (barH - 36.0) * 0.5, 36.0, 36.0);
     self.wrenchButton.frame = CGRectMake(w - 16.0 - 36.0, (barH - 36.0) * 0.5, 36.0, 36.0);
     self.navTitleLabel.frame = CGRectMake(70.0, 0.0, MAX(0.0, w - 140.0), barH);
-    self.table.frame = CGRectMake(0.0, safeTop + barH, w, MAX(0.0, h - safeTop - barH));
+    UIView *barLine = [self.topBar viewWithTag:8899];
+    CGFloat lineH = 1.0 / UIScreen.mainScreen.scale;
+    barLine.frame = CGRectMake(0.0, barH - lineH, w, lineH);
+    self.table.frame = self.view.bounds;
+    self.tableTopInset = safeTop + barH;
+    CGFloat bottomInset = MAX(0.0, self.table.contentInset.bottom);
+    self.table.contentInset = UIEdgeInsetsMake(self.tableTopInset, 0.0, bottomInset, 0.0);
+    self.table.scrollIndicatorInsets = UIEdgeInsetsMake(self.tableTopInset, 0.0, bottomInset, 0.0);
+    if (!self.didSetInitialOffset) {
+        self.didSetInitialOffset = YES;
+        self.table.contentOffset = CGPointMake(0.0, -self.tableTopInset);
+    }
     [self dk_layoutHeaderForWidth:w];
 }
 
@@ -1072,7 +1282,7 @@ static UIImage *DKVeilIconImageForItem(AWESettingItemModel *item) {
     CGRect frame = [note.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue];
     CGRect local = [self.view convertRect:frame fromView:nil];
     CGFloat overlap = MAX(0.0, CGRectGetMaxY(self.table.frame) - CGRectGetMinY(local));
-    self.table.contentInset = UIEdgeInsetsMake(0.0, 0.0, overlap, 0.0);
+    self.table.contentInset = UIEdgeInsetsMake(self.tableTopInset, 0.0, overlap, 0.0);
     self.table.scrollIndicatorInsets = self.table.contentInset;
 }
 
