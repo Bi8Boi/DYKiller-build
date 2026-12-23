@@ -2,6 +2,7 @@
 #import "DKInteractionIconPicker.h"
 #import "DKInteractionIcons.h"
 #import "DKSettings.h"
+#import "DKKeys.h"
 #import "DKUtils.h"
 
 static void DKIconSettingsRefreshDetails(UIViewController *presenter) {
