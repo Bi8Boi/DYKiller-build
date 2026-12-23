@@ -587,6 +587,7 @@ static NSArray<DKSettingsSection *> *DKBuildMain(void) {
             DKRow(DKKeyListenFeedGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),
         DKSection(@"长按菜单", @[
+            DKRow(DKKeyFeedMenuFrame, @"ic_zoomoutrectangle_outlined"),
             DKRow(DKKeyFeedMenuGlass, @"ic_squaresplit_outlined_20"),
             DKRow(DKKeyFeedMenuGlassOpacity, @"ic_eyeslash_outlined_20"),
         ]),

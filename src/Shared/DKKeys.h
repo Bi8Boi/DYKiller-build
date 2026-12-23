@@ -592,6 +592,8 @@ static NSString *const DKKeyCommentMenu           = @"DYKillerCommentMenu";
 // 作品长按菜单的材质单选（DKMakeGlassChoice）：总开关 + 清透档两个 BOOL，清透档关即系统 Regular。
 static NSString *const DKKeyFeedMenuGlass         = @"DYKillerFeedMenuGlass";
 static NSString *const DKKeyFeedMenuGlassClear    = @"DYKillerFeedMenuGlassClear";
+// 作品长按菜单功能项加框（细线描边，BOOL，默认开启）。
+static NSString *const DKKeyFeedMenuFrame         = @"DYKillerFeedMenuFrame";
 // 复制评论时去掉开头的「@用户名: 」，只复制评论内容。
 static NSString *const DKKeyCommentCopyWithoutName = @"DYKillerCommentCopyWithoutName";
 

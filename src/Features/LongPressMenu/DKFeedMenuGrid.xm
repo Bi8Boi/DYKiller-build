@@ -17,6 +17,7 @@
 #import "DouyinHeaders.h"
 #import "DKKeys.h"
 #import "DKLongPressMenu.h"
+#import "DKFeedMenuFrame.h"
 #import "DKUtils.h"
 #import <objc/message.h>
 #import <objc/runtime.h>
@@ -165,6 +166,7 @@ static UIColor *DKFeedHighlightColor(void) {
 @interface DKFeedGridTile : UIControl
 @property (nonatomic, strong) UIView *content;
 @property (nonatomic, strong) UIView *highlight;
+@property (nonatomic, strong) UIView *frameView;
 @property (nonatomic, strong) id viewModel;
 @property (nonatomic, assign) NSInteger columns;
 @property (nonatomic, weak) AWELongPressPanelTableViewController *controller;
@@ -174,6 +176,8 @@ static UIColor *DKFeedHighlightColor(void) {
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
+        _frameView = DKFeedMenuFrameMakeView();
+        [self addSubview:_frameView];
         _highlight = [[UIView alloc] initWithFrame:CGRectZero];
         _highlight.userInteractionEnabled = NO;
         _highlight.layer.cornerRadius = 8.0;
@@ -212,6 +216,9 @@ static UIColor *DKFeedHighlightColor(void) {
         AWELongPressPanelSettingCell *cell = (AWELongPressPanelSettingCell *)content;
         if ([cell respondsToSelector:@selector(sectionBackgroundView)]) cell.sectionBackgroundView.hidden = YES;
         if ([cell respondsToSelector:@selector(sectionSeparatorView)]) cell.sectionSeparatorView.hidden = YES;
+        for (UIView *subview in cell.subviews) {
+            if ([NSStringFromClass(subview.class) containsString:@"Separator"]) subview.hidden = YES;
+        }
         UIView *right = [cell respondsToSelector:@selector(rightSubView)] ? cell.rightSubView : nil;
         if ([right isKindOfClass:UIView.class]) right.hidden = YES;
         return;
@@ -246,7 +253,15 @@ static UIColor *DKFeedHighlightColor(void) {
     [super layoutSubviews];
     // 原生行的内容区在行内左右各缩 16pt，宿主行向外各扩 16pt，内容区正好落在格子上。
     self.content.frame = self.columns == 2 ? CGRectInset(self.bounds, -kDKFeedCardInset, 0.0) : self.bounds;
-    self.highlight.frame = CGRectInset(self.bounds, 4.0, 4.0);
+    BOOL framed = DKFeedMenuFrameEnabled();
+    CGRect card = framed
+        ? CGRectInset(self.bounds, self.columns == 2 ? 4.0 : 3.0, 3.0)
+        : CGRectInset(self.bounds, 4.0, 4.0);
+    self.highlight.frame = card;
+    self.highlight.layer.cornerRadius = framed ? 18.0 : 8.0;
+    self.frameView.hidden = !framed;
+    self.frameView.frame = card;
+    if (framed) DKFeedMenuFrameApplyView(self.frameView, self, self.isHighlighted);
     [self dk_adjustContent];
 }
 
@@ -254,6 +269,7 @@ static UIColor *DKFeedHighlightColor(void) {
     [super setHighlighted:highlighted];
     if (highlighted) self.highlight.backgroundColor = DKFeedHighlightColor();
     self.highlight.hidden = !highlighted;
+    if (DKFeedMenuFrameEnabled()) DKFeedMenuFrameApplyView(self.frameView, self, highlighted);
 }
 
 - (void)dk_tapped {
