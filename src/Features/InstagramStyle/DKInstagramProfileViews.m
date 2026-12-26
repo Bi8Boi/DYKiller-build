@@ -13,6 +13,7 @@
 #import "DKFeedHorizontalWake.h"
 #import "DKInstagramLikeAnimation.h"
 #import "DKInstagramNoteComposer.h"
+#import "DKInstagramAuthorView.h"
 
 #import <QuartzCore/QuartzCore.h>
 #import <math.h>
@@ -937,41 +938,63 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
 
     if (snapshot.avatarImage) {
         _inflightAvatarURL = nil;
-        _avatarIV.image = snapshot.avatarImage;
+        DKInsCancelAvatarLoadOnView(_avatarIV);
+        if (snapshot.avatarURL.length) DKInsStoreAvatarImage(snapshot.avatarImage, snapshot.avatarURL);
+        if (_avatarIV.image != snapshot.avatarImage) _avatarIV.image = snapshot.avatarImage;
     } else if (snapshot.avatarURL.length) {
-        UIImage *cached = [DKInsProfileAvatarCache() objectForKey:snapshot.avatarURL];
+        UIImage *cached = DKInsCachedAvatarImage(snapshot.avatarURL)
+            ?: [DKInsProfileAvatarCache() objectForKey:snapshot.avatarURL];
         if (cached) {
             _inflightAvatarURL = nil;
-            _avatarIV.image = cached;
+            DKInsCancelAvatarLoadOnView(_avatarIV);
+            if (_avatarIV.image != cached) _avatarIV.image = cached;
         } else if (![_inflightAvatarURL isEqualToString:snapshot.avatarURL]) {
-            NSURL *u = [NSURL URLWithString:snapshot.avatarURL];
             NSString *urlKey = [snapshot.avatarURL copy];
+            NSURL *u = [NSURL URLWithString:urlKey];
             if (u) {
                 _inflightAvatarURL = urlKey;
                 __weak typeof(self) weakSelf = self;
-                [[NSURLSession.sharedSession dataTaskWithURL:u completionHandler:^(NSData *d, __unused NSURLResponse *r, NSError *e) {
-                    UIImage *im = nil;
-                    if (!e && d.length > 0) {
-                        im = [UIImage imageWithData:d];
-                        if (im) {
-                            if (@available(iOS 15.0, *)) {
-                                UIImage *prepared = [im imageByPreparingForDisplay];
-                                if (prepared) im = prepared;
-                            }
-                            [DKInsProfileAvatarCache() setObject:im forKey:urlKey];
-                        }
-                    }
+                void (^finish)(UIImage *im) = ^(UIImage *im) {
+                    if (!im) return;
+                    [DKInsProfileAvatarCache() setObject:im forKey:urlKey];
+                    DKInsStoreAvatarImage(im, urlKey);
                     dispatch_async(dispatch_get_main_queue(), ^{
                         DKInstagramProfileHeaderView *s = weakSelf;
                         if (!s) return;
-                        if ([s->_inflightAvatarURL isEqualToString:urlKey]) {
-                            s->_inflightAvatarURL = nil;
-                        }
-                        if (im && [s->_snap.avatarURL isEqualToString:urlKey]) {
+                        if ([s->_inflightAvatarURL isEqualToString:urlKey]) s->_inflightAvatarURL = nil;
+                        if ([s->_snap.avatarURL isEqualToString:urlKey] && s->_avatarIV.image != im) {
                             s->_avatarIV.image = im;
                         }
                     });
-                }] resume];
+                };
+                DKInsCancelAvatarLoadOnView(_avatarIV);
+                // 优先走抖音原生 BDWebImage（支持 webp/avis/awebp/heic 与内存/磁盘缓存同步命中）
+                BOOL handled = DKInsLoadAvatarImageForView(_avatarIV, @[ urlKey ], ^(UIImage *img) {
+                    if (img) {
+                        finish(img);
+                    } else {
+                        // 失败时释放 in-flight 标记，下次布局/刷新可重试，避免头像永久空白
+                        dispatch_async(dispatch_get_main_queue(), ^{
+                            DKInstagramProfileHeaderView *s = weakSelf;
+                            if (s && [s->_inflightAvatarURL isEqualToString:urlKey]) s->_inflightAvatarURL = nil;
+                        });
+                    }
+                });
+                if (!handled) {
+                    [[NSURLSession.sharedSession dataTaskWithURL:u completionHandler:^(NSData *d, __unused NSURLResponse *r, NSError *e) {
+                        UIImage *im = nil;
+                        if (!e && d.length > 0) {
+                            im = [UIImage imageWithData:d];
+                            if (im) {
+                                if (@available(iOS 15.0, *)) {
+                                    UIImage *prepared = [im imageByPreparingForDisplay];
+                                    if (prepared) im = prepared;
+                                }
+                            }
+                        }
+                        finish(im);
+                    }] resume];
+                }
             }
         }
     }

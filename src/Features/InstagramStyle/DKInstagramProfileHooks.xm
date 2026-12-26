@@ -14,6 +14,7 @@
 #import "DKInstagramPalette.h"
 #import "DKInstagramSystemThemeSync.h"
 #import "DKInstagramProfileViews.h"
+#import "DKInstagramAuthorView.h"
 #import "DKProfileClean.h"
 #import "DKProfilePublishInfo.h"
 #import <arpa/inet.h>
@@ -128,6 +129,42 @@ static NSString *DKInsProfBestAvatarURLFromUser(id user) {
         if (u.length) return u;
     }
     return nil;
+}
+
+static NSArray<NSString *> *DKInsProfAllAvatarURLsFromUser(id user) {
+    if (!user) return @[];
+    NSMutableArray<NSString *> *out = [NSMutableArray array];
+    for (NSString *key in @[ @"avatarLarger", @"avatarMedium", @"avatarThumb",
+                             @"avatar168FromThumbnail", @"avatar300FromThumbnail" ]) {
+        id urlModel = DKInsProfSafeVal(user, key);
+        if (!urlModel) continue;
+        if ([urlModel isKindOfClass:NSString.class]) {
+            if ([(NSString *)urlModel hasPrefix:@"http"] && ![out containsObject:urlModel]) [out addObject:urlModel];
+            continue;
+        }
+        for (NSString *listKey in @[ @"originURLList", @"URLList", @"urlList" ]) {
+            id arr = DKInsProfSafeVal(urlModel, listKey);
+            if (![arr isKindOfClass:NSArray.class]) continue;
+            for (id item in (NSArray *)arr) {
+                if ([item isKindOfClass:NSString.class] && [(NSString *)item hasPrefix:@"http"]
+                    && ![out containsObject:item]) {
+                    [out addObject:item];
+                }
+            }
+        }
+    }
+    return [out copy];
+}
+
+static void DKInsProfStoreNativeAvatarImage(UIImage *image, id user) {
+    if (!image || !user) return;
+    NSArray<NSString *> *urls = DKInsProfAllAvatarURLsFromUser(user);
+    NSString *uid = DKInsProfSafeVal(user, @"userID");
+    if (![uid isKindOfClass:NSString.class] || ![(NSString *)uid length]) {
+        id v = DKInsProfSafeVal(user, @"uid");
+        uid = [v isKindOfClass:NSString.class] ? v : nil;
+    }
+    DKInsStoreAvatarImageForCandidates(image, urls, uid);
 }
 
 static NSInteger DKInsProfScoreUserCandidate(id user) {
@@ -316,6 +353,7 @@ static DKInsProfileSnapshot *DKInsProfBuildSnapshotWithHeader(UIViewController *
 
     snap.avatarURL = DKInsProfBestAvatarURLFromUser(user);
     snap.avatarImage = DKInsProfExtractNativeAvatarImage(headerRoot);
+    if (snap.avatarImage) DKInsProfStoreNativeAvatarImage(snap.avatarImage, user);
 
     snap.postCount = [DKInsProfSafeVal(user, @"awemeCount") longLongValue];
     snap.followerCount = [DKInsProfSafeVal(user, @"followerCount") longLongValue];
@@ -1869,13 +1907,14 @@ static void DKInsSyncProfileHeaderVC(AWEProfileHeaderContainerViewController *he
     if (styleChanged) insHeader.overrideUserInterfaceStyle = style;
 
     NSString *noteSig = snap.isSelfProfile ? (DKInstagramReadSelfNote() ?: @"") : @"";
-    NSString *renderSig = [NSString stringWithFormat:@"%d|%@|%@|%@|%@|%d|%lld|%lld|%lld|%ld|%ld|%d|%d|%d|%d|%d|%ld|%@",
+    NSString *avatarImageSig = snap.avatarImage ? [NSString stringWithFormat:@"%p", snap.avatarImage] : @"";
+    NSString *renderSig = [NSString stringWithFormat:@"%d|%@|%@|%@|%@|%@|%lld|%lld|%lld|%ld|%ld|%d|%d|%d|%d|%d|%ld|%@",
         snap.isSelfProfile ? 1 : 0,
         snap.displayName ?: @"",
         snap.handleText ?: @"",
         snap.bioText ?: @"",
         snap.avatarURL ?: @"",
-        snap.avatarImage != nil ? 1 : 0,
+        avatarImageSig,
         snap.postCount,
         snap.followerCount,
         snap.followingCount,

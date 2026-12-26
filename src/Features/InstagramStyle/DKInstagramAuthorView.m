@@ -94,6 +94,14 @@ static NSString *DKInsAvatarUIDCacheKey(NSString *authorUID) {
     return authorUID.length > 0 ? [@"uid:" stringByAppendingString:authorUID] : nil;
 }
 
+// 记录 UID 缓存对应的主 URL：模型给出新 URL 时不能继续命中旧 UID 缓存，否则头像永远不刷新。
+static NSMutableDictionary<NSString *, NSString *> *DKInsAvatarUIDURLMap(void) {
+    static NSMutableDictionary<NSString *, NSString *> *map;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{ map = [NSMutableDictionary dictionary]; });
+    return map;
+}
+
 static UIImage *DKInsPrepareDecodedAvatarImage(UIImage *raw) {
     if (!raw) return nil;
     if (@available(iOS 15.0, *)) {
@@ -110,8 +118,10 @@ UIImage *DKInsCachedAvatarImage(NSString *urlString) {
 
 UIImage *DKInsCachedAvatarImageForCandidates(NSArray<NSString *> *urlStrings, NSString *authorUID) {
     NSCache<NSString *, UIImage *> *cache = DKInsAvatarImageCache();
+    NSMutableArray<NSString *> *validURLs = [NSMutableArray array];
     for (NSString *u in urlStrings) {
         if ([u isKindOfClass:NSString.class] && u.length > 0) {
+            [validURLs addObject:u];
             UIImage *hit = [cache objectForKey:u];
             if (hit) return hit;
         }
@@ -119,7 +129,13 @@ UIImage *DKInsCachedAvatarImageForCandidates(NSArray<NSString *> *urlStrings, NS
     NSString *uidKey = DKInsAvatarUIDCacheKey(authorUID);
     if (uidKey) {
         UIImage *hit = [cache objectForKey:uidKey];
-        if (hit) return hit;
+        if (hit) {
+            if (validURLs.count == 0) return hit;
+            // 只有 UID 缓存记录的 URL 与当前候选一致时才复用；新 URL 必须重新拉取，避免旧头像锁死。
+            NSString *mapped = nil;
+            @synchronized (DKInsAvatarUIDURLMap()) { mapped = DKInsAvatarUIDURLMap()[authorUID]; }
+            if (mapped.length && [validURLs containsObject:mapped]) return hit;
+        }
     }
     return nil;
 }
@@ -138,7 +154,16 @@ void DKInsStoreAvatarImageForCandidates(UIImage *image, NSArray<NSString *> *url
         }
     }
     NSString *uidKey = DKInsAvatarUIDCacheKey(authorUID);
-    if (uidKey) [cache setObject:image forKey:uidKey];
+    if (uidKey) {
+        [cache setObject:image forKey:uidKey];
+        NSString *primary = nil;
+        for (NSString *u in urlStrings) {
+            if ([u isKindOfClass:NSString.class] && u.length > 0) { primary = u; break; }
+        }
+        if (primary.length) {
+            @synchronized (DKInsAvatarUIDURLMap()) { DKInsAvatarUIDURLMap()[authorUID] = [primary copy]; }
+        }
+    }
 }
 
 static void DKInsCancelHostImageRequestOnView(UIImageView *iv) {
@@ -168,9 +193,11 @@ static BOOL DKInsLoadAvatarViaHostWebImage(UIImageView *targetView,
 
     SEL tsArrayCompSel = NSSelectorFromString(@"ts_setImageWithURLArray:placeholder:completion:");
     if ([targetView respondsToSelector:tsArrayCompSel]) {
+        UIImage *beforeImage = targetView.image;
         void (^comp)(UIImage *, NSURL *, NSError *) = ^(UIImage *img, __unused NSURL *fromURL, __unused NSError *err) {
-            UIImage *resolved = img ?: targetView.image;
-            if (resolved && onImage) onImage(resolved);
+            // 不能拿 targetView.image 兜底：复用视图上可能还留着上一位作者/旧头像，会把旧图错写进新 URL 缓存。
+            if (img) { if (onImage) onImage(img); }
+            else if (onImage) onImage(nil);
         };
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
@@ -179,16 +206,17 @@ static BOOL DKInsLoadAvatarViaHostWebImage(UIImageView *targetView,
         }];
         [targetView.layer removeAnimationForKey:@"contents"];
         [CATransaction commit];
-        if (targetView.image && onImage) onImage(targetView.image);
+        if (targetView.image && targetView.image != beforeImage && onImage) onImage(targetView.image);
         return YES;
     }
 
     SEL bdCompSel = NSSelectorFromString(@"bd_setImageWithURL:placeholder:options:completion:");
     if ([targetView respondsToSelector:bdCompSel]) {
+        UIImage *beforeImage = targetView.image;
         void (^comp)(UIImage *, NSURL *, long long, long long, NSError *) =
             ^(UIImage *img, __unused NSURL *u, __unused long long from, __unused long long stage, __unused NSError *e) {
-            UIImage *resolved = img ?: targetView.image;
-            if (resolved && onImage) onImage(resolved);
+            if (img) { if (onImage) onImage(img); }
+            else if (onImage) onImage(nil);
         };
         [CATransaction begin];
         [CATransaction setDisableActions:YES];
@@ -197,7 +225,7 @@ static BOOL DKInsLoadAvatarViaHostWebImage(UIImageView *targetView,
         }];
         [targetView.layer removeAnimationForKey:@"contents"];
         [CATransaction commit];
-        if (targetView.image && onImage) onImage(targetView.image);
+        if (targetView.image && targetView.image != beforeImage && onImage) onImage(targetView.image);
         return YES;
     }
 
@@ -288,6 +316,14 @@ void DKInsPrewarmAvatarURLs(NSArray<NSString *> *urlStrings, NSString *authorUID
 void DKInsPrewarmAvatarURL(NSString *urlString) {
     if (urlString.length == 0) return;
     DKInsPrewarmAvatarURLs(@[ urlString ], nil);
+}
+
+BOOL DKInsLoadAvatarImageForView(UIImageView *targetView, NSArray<NSString *> *urlStrings, void (^onImage)(UIImage *img)) {
+    return DKInsLoadAvatarViaHostWebImage(targetView, urlStrings, onImage);
+}
+
+void DKInsCancelAvatarLoadOnView(UIImageView *targetView) {
+    DKInsCancelHostImageRequestOnView(targetView);
 }
 
 static void DKInsApplyTextShadow(CALayer *layer, float opacity) {
@@ -697,9 +733,49 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
         NSArray<NSString *> *urlsCopy = [candidates copy];
         __weak typeof(self) weakSelf = self;
 
+        void (^startRawFallback)(void) = ^{
+            if (primaryURL.length == 0) return;
+            NSString *urlCopy = [primaryURL copy];
+            NSURL *url = [NSURL URLWithString:urlCopy];
+            if (!url) return;
+            DKInstagramAuthorView *strongSelf = weakSelf;
+            if (!strongSelf) return;
+            [strongSelf->_avatarTask cancel];
+            strongSelf->_avatarTask = [NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *data, __unused NSURLResponse *resp, NSError *err) {
+                if (err || data.length == 0) return;
+                UIImage *decoded = DKInsPrepareDecodedAvatarImage([UIImage imageWithData:data]);
+                if (!decoded) return;
+                DKInsStoreAvatarImageForCandidates(decoded, urlsCopy, expectedUID);
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    DKInstagramAuthorView *s2 = weakSelf;
+                    if (!s2 || (expectedAweme.length && ![s2->_awemeID isEqualToString:expectedAweme])
+                        || ![s2->_avatarURL isEqualToString:urlCopy]) return;
+                    s2->_avatarTask = nil;
+                    if (!s2->_avatarImageView.image) {
+                        [CATransaction begin];
+                        [CATransaction setDisableActions:YES];
+                        [s2->_avatarImageView.layer removeAnimationForKey:@"contents"];
+                        s2->_avatarImageView.image = decoded;
+                        [CATransaction commit];
+                    }
+                });
+            }];
+            [strongSelf->_avatarTask resume];
+        };
+
         // 优先走抖音原生 BDWebImage（同步命中内存/磁盘缓存并原生解码 .avis/.awebp/.webp，零延迟无闪烁）
         BOOL handledByHost = DKInsLoadAvatarViaHostWebImage(_avatarImageView, urlsCopy, ^(UIImage *img) {
-            if (!img) return;
+            if (!img) {
+                dispatch_async(dispatch_get_main_queue(), ^{
+                    DKInstagramAuthorView *s = weakSelf;
+                    if (!s || s->_avatarImageView.image) return;
+                    if ((expectedAweme.length && ![s->_awemeID isEqualToString:expectedAweme])
+                        || (expectedUID.length && s->_authorUID.length && ![s->_authorUID isEqualToString:expectedUID])
+                        || ![s->_avatarURL isEqualToString:primaryURL]) return;
+                    startRawFallback();
+                });
+                return;
+            }
             DKInsStoreAvatarImageForCandidates(img, urlsCopy, expectedUID);
             DKInstagramAuthorView *strongSelf = weakSelf;
             if (!strongSelf) return;
@@ -716,32 +792,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
             }
         });
 
-        if (!handledByHost && primaryURL.length > 0) {
-            NSString *urlCopy = [primaryURL copy];
-            NSURL *url = [NSURL URLWithString:urlCopy];
-            if (url) {
-                _avatarTask = [NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *data, __unused NSURLResponse *resp, NSError *err) {
-                    if (err || data.length == 0) return;
-                    UIImage *decoded = DKInsPrepareDecodedAvatarImage([UIImage imageWithData:data]);
-                    if (!decoded) return;
-                    DKInsStoreAvatarImageForCandidates(decoded, urlsCopy, expectedUID);
-                    dispatch_async(dispatch_get_main_queue(), ^{
-                        DKInstagramAuthorView *strongSelf = weakSelf;
-                        if (!strongSelf || (expectedAweme.length && ![strongSelf->_awemeID isEqualToString:expectedAweme])
-                            || ![strongSelf->_avatarURL isEqualToString:urlCopy]) return;
-                        strongSelf->_avatarTask = nil;
-                        if (!strongSelf->_avatarImageView.image) {
-                            [CATransaction begin];
-                            [CATransaction setDisableActions:YES];
-                            [strongSelf->_avatarImageView.layer removeAnimationForKey:@"contents"];
-                            strongSelf->_avatarImageView.image = decoded;
-                            [CATransaction commit];
-                        }
-                    });
-                }];
-                [_avatarTask resume];
-            }
-        }
+        if (!handledByHost) startRawFallback();
     }
 
     [self setNeedsLayout];

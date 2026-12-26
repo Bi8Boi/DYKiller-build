@@ -84,6 +84,11 @@ void DKInsStoreAvatarImage(UIImage *image, NSString *urlString);
 void DKInsStoreAvatarImageForCandidates(UIImage *image, NSArray<NSString *> *urlStrings, NSString *authorUID);
 void DKInsPrewarmAvatarURL(NSString *urlString);
 void DKInsPrewarmAvatarURLs(NSArray<NSString *> *urlStrings, NSString *authorUID);
+/// 通过抖音原生 BDWebImage 管线给任意 UIImageView 加载头像（支持 webp/avis/awebp/heic），
+/// 加载成功后回调 onImage；返回 YES 表示已交给原生管线。
+BOOL DKInsLoadAvatarImageForView(UIImageView *targetView, NSArray<NSString *> *urlStrings, void (^onImage)(UIImage *img));
+/// 取消某 UIImageView 上正在进行的原生头像请求。
+void DKInsCancelAvatarLoadOnView(UIImageView *targetView);
 
 #ifdef __cplusplus
 }

@@ -2445,6 +2445,10 @@ static UIImage *DKInsExtractLiveAvatarImageForUID(UIViewController *interactionV
     return nil;
 }
 
+UIImage *DKInsLiveAvatarImageForInteraction(UIViewController *interactionVC, NSString *expectedUID) {
+    return DKInsExtractLiveAvatarImageForUID(interactionVC, expectedUID);
+}
+
 DKInsAuthorSnapshot *DKInsReadAuthorSnapshot(UIViewController *interactionVC) {
     return DKInsReadAuthorSnapshotFast(interactionVC, YES);
 }

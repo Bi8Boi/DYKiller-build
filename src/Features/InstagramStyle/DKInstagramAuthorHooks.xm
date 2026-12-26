@@ -1928,10 +1928,12 @@ static void DKInsSyncAvatarFromProfilePictureView(UIView *picView, id user) {
     if (!r) return;
     AWEPlayInteractionViewController *vc = (AWEPlayInteractionViewController *)r;
     DKInstagramAuthorView *card = objc_getAssociatedObject(vc, &kDKInsAuthorViewKey);
-    if (!card || card.hasAvatarImage) return;
-    DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshotFast(vc, NO);
-    if (snap.liveAvatarImage && [snap.authorUID isEqualToString:uid]) {
-        [card updateAvatarImage:snap.liveAvatarImage];
+    if (!card) return;
+    // 不再因为 card 已有图就跳过：换头像/原生头像晚到时必须用原生最新图片覆盖旧缓存图，
+    // 否则播放页会一直停留在旧头像，和主页新头像不一致。
+    UIImage *liveImage = DKInsLiveAvatarImageForInteraction(vc, uid);
+    if (liveImage) {
+        [card updateAvatarImage:liveImage];
     }
 }
 
