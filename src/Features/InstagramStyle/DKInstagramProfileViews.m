@@ -927,7 +927,8 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
 
 - (void)applySnapshot:(DKInsProfileSnapshot *)snapshot {
     NSString *previousAvatarURL = _snap.avatarURL;
-    BOOL avatarURLChanged = snapshot.avatarURL.length > 0 && ![snapshot.avatarURL isEqualToString:previousAvatarURL];
+    BOOL avatarURLChanged = previousAvatarURL.length > 0 && snapshot.avatarURL.length > 0
+        && ![snapshot.avatarURL isEqualToString:previousAvatarURL];
     _snap = snapshot;
     if (avatarURLChanged) {
         // 头像 URL 变化才清空旧头像；同一 URL 不重复替换，避免打开主页时先显示缓存图再被原生图覆盖闪一下。

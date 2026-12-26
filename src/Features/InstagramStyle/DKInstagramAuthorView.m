@@ -777,19 +777,21 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
                 return;
             }
             DKInsStoreAvatarImageForCandidates(img, urlsCopy, expectedUID);
-            DKInstagramAuthorView *strongSelf = weakSelf;
-            if (!strongSelf) return;
-            if ((expectedAweme.length && ![strongSelf->_awemeID isEqualToString:expectedAweme])
-                || (expectedUID.length && strongSelf->_authorUID.length && ![strongSelf->_authorUID isEqualToString:expectedUID])) {
-                return;
-            }
-            if (strongSelf->_avatarImageView.image != img) {
-                [CATransaction begin];
-                [CATransaction setDisableActions:YES];
-                [strongSelf->_avatarImageView.layer removeAnimationForKey:@"contents"];
-                strongSelf->_avatarImageView.image = img;
-                [CATransaction commit];
-            }
+            dispatch_async(dispatch_get_main_queue(), ^{
+                DKInstagramAuthorView *strongSelf = weakSelf;
+                if (!strongSelf) return;
+                if ((expectedAweme.length && ![strongSelf->_awemeID isEqualToString:expectedAweme])
+                    || (expectedUID.length && strongSelf->_authorUID.length && ![strongSelf->_authorUID isEqualToString:expectedUID])) {
+                    return;
+                }
+                if (strongSelf->_avatarImageView.image != img) {
+                    [CATransaction begin];
+                    [CATransaction setDisableActions:YES];
+                    [strongSelf->_avatarImageView.layer removeAnimationForKey:@"contents"];
+                    strongSelf->_avatarImageView.image = img;
+                    [CATransaction commit];
+                }
+            });
         });
 
         if (!handledByHost) {

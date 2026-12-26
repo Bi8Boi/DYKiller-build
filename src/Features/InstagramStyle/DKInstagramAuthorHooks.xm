@@ -1388,6 +1388,7 @@ static void DKInsPopulateAuthorView(AWEPlayInteractionViewController *vc, DKInst
 }
 
 static char kDKInsAuthorAvatarRetryScheduledKey;
+static char kDKInsAuthorAvatarRetryItemKey;
 static const double kDKInsAvatarRetryDelays[] = { 0.12, 0.25, 0.45, 0.8, 1.3, 2.0 };
 
 static void DKInsRetryAuthorAvatar(AWEPlayInteractionViewController *vc,
@@ -1432,6 +1433,11 @@ static void DKInsRetryAuthorAvatar(AWEPlayInteractionViewController *vc,
 static void DKInsScheduleAuthorAvatarRetry(AWEPlayInteractionViewController *vc, DKInstagramAuthorView *card) {
     if (!vc || !card || card.hasAvatarImage) return;
     if (objc_getAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey)) return;
+    // 同一作品只定位一次原生头像视图，避免布局/同步钩子反复扫描视图树拖慢滑动。
+    NSString *itemID = card.awemeID ?: @"";
+    NSString *attempted = objc_getAssociatedObject(card, &kDKInsAuthorAvatarRetryItemKey);
+    if (attempted.length && [attempted isEqualToString:itemID]) return;
+    objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryItemKey, itemID, OBJC_ASSOCIATION_COPY_NONATOMIC);
     UIView *picView = DKInsProfilePictureViewForInteraction(vc);
     if (!picView) return;
     NSString *uid = DKInsAuthorUIDForInteraction(vc);
@@ -1565,8 +1571,8 @@ static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL re
             DKInsPopulateAuthorView(vc, card, DKInsReadAuthorSnapshotFast(vc, NO));
         }];
         objc_setAssociatedObject(card, &kDKInsAuthorLastSyncedItemKey, curItemID, OBJC_ASSOCIATION_COPY_NONATOMIC);
-    } else if ((card.showAvatar && !card.hasAvatarImage) || !fastScrolling) {
-        // 即使滚动中若头像尚空也立即同步已就绪的缓存/原生头像，彻底杜绝滑入屏幕后才突变切换头像
+    } else if (!fastScrolling) {
+        // 滚动热路径不做全量快照扫描；头像由创建时的轻量重试与宿主回调补齐。
         DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshotFast(vc, NO);
         if (reloadData && sameItem && snap.authorName.length && !fastScrolling) {
             [UIView performWithoutAnimation:^{
@@ -1717,7 +1723,8 @@ static void DKInsPreMaskStacksBeforeHostUpdate(AWEPlayInteractionViewController 
         NSValue *prevSizeVal = objc_getAssociatedObject(self, &kDKInsLastLaidOutRootSizeKey);
         NSString *curID = DKInsAuthorItemID(self);
         NSString *syncedID = card ? objc_getAssociatedObject(card, &kDKInsAuthorLastSyncedItemKey) : nil;
-        if (card && card.superview == root && (card.hasAvatarImage || !card.showAvatar)
+        // 头像是否就绪不再阻止布局快路径：缺失头像由轻量重试补齐，避免每个布局帧都全量同步/扫树。
+        if (card && card.superview == root
             && prevSizeVal && CGSizeEqualToSize(prevSizeVal.CGSizeValue, root.bounds.size)
             && curID.length > 0 && [curID isEqualToString:syncedID]) {
             if (root.subviews.lastObject != card) [root bringSubviewToFront:card];
