@@ -926,7 +926,15 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
 }
 
 - (void)applySnapshot:(DKInsProfileSnapshot *)snapshot {
+    NSString *previousAvatarURL = _snap.avatarURL;
+    BOOL avatarURLChanged = snapshot.avatarURL.length > 0 && ![snapshot.avatarURL isEqualToString:previousAvatarURL];
     _snap = snapshot;
+    if (avatarURLChanged) {
+        // 头像 URL 变化才清空旧头像；同一 URL 不重复替换，避免打开主页时先显示缓存图再被原生图覆盖闪一下。
+        _inflightAvatarURL = nil;
+        DKInsCancelAvatarLoadOnView(_avatarIV);
+        _avatarIV.image = nil;
+    }
     _nameLabel.text = snapshot.displayName.length ? snapshot.displayName : @"用户";
     _bioLabel.text = snapshot.bioText;
     _bioLabel.hidden = (snapshot.bioText.length == 0);
@@ -936,11 +944,15 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
     _avatarPlusBadge.hidden = !snapshot.isSelfProfile
         || [NSUserDefaults.standardUserDefaults boolForKey:@"DYKillerInsProfileHideAvatarPlus"];
 
-    if (snapshot.avatarImage) {
+    BOOL keepExistingAvatar = (_avatarIV.image != nil && !avatarURLChanged);
+    if (keepExistingAvatar) {
+        // 同 URL 已有头像：只补充缓存，不替换正在显示的图片，避免打开主页时闪一下。
+        if (snapshot.avatarImage && snapshot.avatarURL.length) DKInsStoreAvatarImage(snapshot.avatarImage, snapshot.avatarURL);
+    } else if (snapshot.avatarImage) {
         _inflightAvatarURL = nil;
         DKInsCancelAvatarLoadOnView(_avatarIV);
         if (snapshot.avatarURL.length) DKInsStoreAvatarImage(snapshot.avatarImage, snapshot.avatarURL);
-        if (_avatarIV.image != snapshot.avatarImage) _avatarIV.image = snapshot.avatarImage;
+        _avatarIV.image = snapshot.avatarImage;
     } else if (snapshot.avatarURL.length) {
         UIImage *cached = DKInsCachedAvatarImage(snapshot.avatarURL)
             ?: [DKInsProfileAvatarCache() objectForKey:snapshot.avatarURL];
@@ -962,7 +974,7 @@ void DKInstagramPresentProfileInfo(UIView *anchor, UIViewController *presenter,
                         DKInstagramProfileHeaderView *s = weakSelf;
                         if (!s) return;
                         if ([s->_inflightAvatarURL isEqualToString:urlKey]) s->_inflightAvatarURL = nil;
-                        if ([s->_snap.avatarURL isEqualToString:urlKey] && s->_avatarIV.image != im) {
+                        if ([s->_snap.avatarURL isEqualToString:urlKey] && s->_avatarIV.image == nil) {
                             s->_avatarIV.image = im;
                         }
                     });

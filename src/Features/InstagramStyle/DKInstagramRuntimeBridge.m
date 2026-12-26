@@ -2402,17 +2402,23 @@ NSString *DKInsExtractModelAuthorUID(id model) {
     return DKInsSafeString(author, @"userID") ?: DKInsSafeString(author, @"uid");
 }
 
+NSString *DKInsAuthorUIDForInteraction(UIViewController *interactionVC) {
+    return DKInsExtractModelAuthorUID(DKInsModelForInteraction(interactionVC));
+}
+
 NSString *DKInsExtractModelAvatarURL(id model) {
     return DKInsExtractModelAvatarURLs(model).firstObject;
 }
 
-static UIImage *DKInsExtractLiveAvatarImageForUID(UIViewController *interactionVC, NSString *expectedUID) {
+UIView *DKInsProfilePictureViewForInteraction(UIViewController *interactionVC) {
     UIView *root = interactionVC.viewIfLoaded;
     if (!root) return nil;
     Class picCls = NSClassFromString(@"AWEPlayInteractionUserProfilePictureView");
-    UIView *picView = picCls ? DKInsFindViewOfClass(root, picCls, 10) : nil;
-    if (!picView) return nil;
+    return picCls ? DKInsFindViewOfClass(root, picCls, 10) : nil;
+}
 
+UIImage *DKInsLiveAvatarImageFromPicView(UIView *picView, NSString *expectedUID) {
+    if (!picView) return nil;
     if (expectedUID.length > 0) {
         NSString *boundUID = objc_getAssociatedObject(picView, &kDKInsPicViewBoundUIDKey);
         if (boundUID.length > 0) {
@@ -2443,6 +2449,10 @@ static UIImage *DKInsExtractLiveAvatarImageForUID(UIViewController *interactionV
         }
     }
     return nil;
+}
+
+static UIImage *DKInsExtractLiveAvatarImageForUID(UIViewController *interactionVC, NSString *expectedUID) {
+    return DKInsLiveAvatarImageFromPicView(DKInsProfilePictureViewForInteraction(interactionVC), expectedUID);
 }
 
 UIImage *DKInsLiveAvatarImageForInteraction(UIViewController *interactionVC, NSString *expectedUID) {

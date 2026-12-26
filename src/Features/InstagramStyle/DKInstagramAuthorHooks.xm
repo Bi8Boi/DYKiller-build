@@ -1388,36 +1388,56 @@ static void DKInsPopulateAuthorView(AWEPlayInteractionViewController *vc, DKInst
 }
 
 static char kDKInsAuthorAvatarRetryScheduledKey;
+static const double kDKInsAvatarRetryDelays[] = { 0.12, 0.25, 0.45, 0.8, 1.3, 2.0 };
 
-static void DKInsRetryAuthorAvatar(AWEPlayInteractionViewController *vc, DKInstagramAuthorView *card, NSInteger remaining) {
-    if (!vc || !card || card.hasAvatarImage || remaining <= 0) {
-        if (card) objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+static void DKInsRetryAuthorAvatar(AWEPlayInteractionViewController *vc,
+                                   DKInstagramAuthorView *card,
+                                   UIView *picView,
+                                   NSString *uid,
+                                   NSUInteger attempt,
+                                   NSObject *token) {
+    if (!vc || !card || card.hasAvatarImage || attempt >= (sizeof(kDKInsAvatarRetryDelays) / sizeof(kDKInsAvatarRetryDelays[0]))) {
+        if (card && objc_getAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey) == token) {
+            objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
         return;
     }
     __weak AWEPlayInteractionViewController *weakVC = vc;
     __weak DKInstagramAuthorView *weakCard = card;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    __weak UIView *weakPic = picView;
+    NSString *uidCopy = [uid copy];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kDKInsAvatarRetryDelays[attempt] * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         AWEPlayInteractionViewController *sVC = weakVC;
         DKInstagramAuthorView *sCard = weakCard;
+        UIView *sPic = weakPic;
         if (!sVC || !sCard || sCard.hasAvatarImage) {
-            if (sCard) objc_setAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            if (sCard && objc_getAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey) == token) {
+                objc_setAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
             return;
         }
-        DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshotFast(sVC, NO);
-        if (snap.liveAvatarImage) [sCard updateAvatarImage:snap.liveAvatarImage];
-        if (!sCard.hasAvatarImage) {
-            DKInsRetryAuthorAvatar(sVC, sCard, remaining - 1);
-        } else {
-            objc_setAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        // 轻量读取已定位的原生头像视图：不扫描整棵视图树、不重建快照，避免冷启动卡顿影响滑动。
+        UIImage *img = DKInsLiveAvatarImageFromPicView(sPic, uidCopy);
+        if (img) {
+            [sCard updateAvatarImage:img];
+            if (objc_getAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey) == token) {
+                objc_setAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            }
+            return;
         }
+        DKInsRetryAuthorAvatar(sVC, sCard, sPic, uidCopy, attempt + 1, token);
     });
 }
 
 static void DKInsScheduleAuthorAvatarRetry(AWEPlayInteractionViewController *vc, DKInstagramAuthorView *card) {
     if (!vc || !card || card.hasAvatarImage) return;
     if (objc_getAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey)) return;
-    objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    DKInsRetryAuthorAvatar(vc, card, 15);
+    UIView *picView = DKInsProfilePictureViewForInteraction(vc);
+    if (!picView) return;
+    NSString *uid = DKInsAuthorUIDForInteraction(vc);
+    NSObject *token = [NSObject new];
+    objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey, token, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    DKInsRetryAuthorAvatar(vc, card, picView, uid, 0, token);
 }
 
 static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL reloadData) {
@@ -1910,8 +1930,9 @@ static void DKInsPrewarmUpcomingFeedAvatars(UIViewController *feedTableVC, NSInt
     NSString *itemID = [item isKindOfClass:%c(AWEAwemeModel)] ? [(AWEAwemeModel *)item itemID] : nil;
     if (itemID.length && [itemID isEqualToString:objc_getAssociatedObject(feedTableVC, &kDKInsLastPrewarmedItemKey)]) return;
     objc_setAssociatedObject(feedTableVC, &kDKInsLastPrewarmedItemKey, itemID, OBJC_ASSOCIATION_COPY_NONATOMIC);
-    NSInteger start = MAX(0, anchorIndex - 2);
-    NSInteger end = MIN((NSInteger)list.count - 1, anchorIndex + 10);
+    // 只预热后面 3 条：冷启动时避免十几条头像同时抢管线，反而拖慢首屏可见头像。
+    NSInteger start = MAX(0, anchorIndex + 1);
+    NSInteger end = MIN((NSInteger)list.count - 1, anchorIndex + 3);
     for (NSInteger idx = start; idx <= end; idx++) {
         id item = list[(NSUInteger)idx];
         NSArray<NSString *> *urls = DKInsExtractModelAvatarURLs(item);

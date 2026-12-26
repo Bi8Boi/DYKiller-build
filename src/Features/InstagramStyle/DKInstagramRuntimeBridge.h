@@ -107,8 +107,13 @@ void DKInsRecordProfilePictureViewUserID(UIView *picView, NSString *userID);
 NSString *DKInsExtractModelAvatarURL(id model);
 NSArray<NSString *> *DKInsExtractModelAvatarURLs(id model);
 NSString *DKInsExtractModelAuthorUID(id model);
+NSString *DKInsAuthorUIDForInteraction(UIViewController *interactionVC);
 /// 直接读取播放页原生头像按钮当前显示的图片（带 UID 绑定校验，避免取到复用残留）。
 UIImage *DKInsLiveAvatarImageForInteraction(UIViewController *interactionVC, NSString *expectedUID);
+/// 轻量查找当前播放页的原生头像视图（避免重试时反复扫描整棵视图树）。
+UIView *DKInsProfilePictureViewForInteraction(UIViewController *interactionVC);
+/// 直接从已知原生头像视图读取头像图片（O(1)，不扫描视图树）。
+UIImage *DKInsLiveAvatarImageFromPicView(UIView *picView, NSString *expectedUID);
 
 /// 打开当前视频的真实原生评论面板（与点击右侧评论图标一致，顶部自动缩小视频，底部弹出评论流）。
 BOOL DKInsOpenCommentPanelForInteractionVC(UIViewController *interactionVC);
