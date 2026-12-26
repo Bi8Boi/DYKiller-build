@@ -2417,8 +2417,17 @@ UIView *DKInsProfilePictureViewForInteraction(UIViewController *interactionVC) {
     return picCls ? DKInsFindViewOfClass(root, picCls, 10) : nil;
 }
 
+static UIViewController *DKInsInteractionVCForPicView(UIView *picView) {
+    if (!picView) return nil;
+    Class interCls = NSClassFromString(@"AWEPlayInteractionViewController");
+    UIResponder *r = picView.nextResponder;
+    while (r && (!interCls || ![r isKindOfClass:interCls])) r = r.nextResponder;
+    return [r isKindOfClass:UIViewController.class] ? (UIViewController *)r : nil;
+}
+
 UIImage *DKInsLiveAvatarImageFromPicView(UIView *picView, NSString *expectedUID) {
     if (!picView) return nil;
+    UIViewController *interactionVC = DKInsInteractionVCForPicView(picView);
     if (expectedUID.length > 0) {
         NSString *boundUID = objc_getAssociatedObject(picView, &kDKInsPicViewBoundUIDKey);
         if (boundUID.length > 0) {
