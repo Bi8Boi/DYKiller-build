@@ -1419,13 +1419,13 @@ static void DKTabBarCollapseEnsureFeedPan(AWEFeedTableView *table, BOOL forceRea
     // Once this table has actually scrolled, respect the host's subsequent locks.
     if (!hit || self.scrollEnabled || event.type != UIEventTypeTouches
         || objc_getAssociatedObject(self, &kDKFeedHasDragged)
-        || !DKInstagramStyleEnabled() || !DKFilterCurrentConfig().removeAds) return hit;
+        || !DKInstagramStyleEnabled()) return hit;
     AWEFeedTableViewController *owner = (id)self.delegate;
     BOOL waiting = NO;
     if ([owner isKindOfClass:%c(AWEFeedTableViewController)] && owner.tableView == self
         && [owner respondsToSelector:@selector(isColdStartPlay)] && [owner isColdStartPlay]
         && [owner respondsToSelector:@selector(setScrollEnabled:)]
-        && self.contentSize.height > CGRectGetHeight(self.bounds) && !self.dragging && !self.decelerating
+        && !self.dragging && !self.decelerating
         && !DKVideoSwitchSpeedIsAnimatingTable(self)
         && DKVideoFeedTableIsSelectedRoot(self, &waiting)
         && !DKFeedHorizontalTouchIsExcluded(hit, self.window)) {

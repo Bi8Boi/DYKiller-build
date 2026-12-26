@@ -1389,7 +1389,7 @@ static void DKInsPopulateAuthorView(AWEPlayInteractionViewController *vc, DKInst
 
 static char kDKInsAuthorAvatarRetryScheduledKey;
 static char kDKInsAuthorAvatarRetryItemKey;
-static const double kDKInsAvatarRetryDelays[] = { 0.12, 0.25, 0.45, 0.8, 1.3, 2.0 };
+static const double kDKInsAvatarRetryDelays[] = { 0.12, 0.25, 0.45, 0.8, 1.3, 2.0, 3.0, 4.5 };
 
 static void DKInsRetryAuthorAvatar(AWEPlayInteractionViewController *vc,
                                    DKInstagramAuthorView *card,
@@ -1417,7 +1417,8 @@ static void DKInsRetryAuthorAvatar(AWEPlayInteractionViewController *vc,
             }
             return;
         }
-        // 轻量读取已定位的原生头像视图：不扫描整棵视图树、不重建快照，避免冷启动卡顿影响滑动。
+        // 卡片离屏预绑定时原生头像视图可能还没挂进视图树：每轮只补找一次，找到后后续复用，避免反复扫树。
+        if (!sPic) sPic = DKInsProfilePictureViewForInteraction(sVC);
         UIImage *img = DKInsLiveAvatarImageFromPicView(sPic, uidCopy);
         if (img) {
             [sCard updateAvatarImage:img];
@@ -1439,7 +1440,6 @@ static void DKInsScheduleAuthorAvatarRetry(AWEPlayInteractionViewController *vc,
     if (attempted.length && [attempted isEqualToString:itemID]) return;
     objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryItemKey, itemID, OBJC_ASSOCIATION_COPY_NONATOMIC);
     UIView *picView = DKInsProfilePictureViewForInteraction(vc);
-    if (!picView) return;
     NSString *uid = DKInsAuthorUIDForInteraction(vc);
     NSObject *token = [NSObject new];
     objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey, token, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -1592,6 +1592,26 @@ static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL re
     }
 }
 
+static char kDKInsAuthorAsyncSyncKey;
+static void DKInsScheduleAuthorOverlaySync(AWEPlayInteractionViewController *vc, BOOL reloadData) {
+    if (!vc) return;
+    if (objc_getAssociatedObject(vc, &kDKInsAuthorAsyncSyncKey)) return;
+    objc_setAssociatedObject(vc, &kDKInsAuthorAsyncSyncKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    __weak AWEPlayInteractionViewController *weakVC = vc;
+    dispatch_async(dispatch_get_main_queue(), ^{
+        AWEPlayInteractionViewController *s = weakVC;
+        if (!s) return;
+        objc_setAssociatedObject(s, &kDKInsAuthorAsyncSyncKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        DKInsSyncAuthorOverlay(s, reloadData);
+    });
+}
+
+static BOOL DKInsInteractionScrolling(AWEPlayInteractionViewController *vc) {
+    if (!vc || !vc.isViewLoaded) return NO;
+    UITableView *table = (UITableView *)DKFeedTableForView(vc.view);
+    return table && (table.dragging || table.decelerating || DKVideoSwitchSpeedIsAnimatingTable(table));
+}
+
 void DKInstagramAuthorOverlayRefresh(void) {
     if (!NSThread.isMainThread) {
         dispatch_async(dispatch_get_main_queue(), ^{ DKInstagramAuthorOverlayRefresh(); });
@@ -1686,14 +1706,21 @@ static void DKInsPreMaskStacksBeforeHostUpdate(AWEPlayInteractionViewController 
         DKInsBindPendingInteractionModel(self, model);
         if (!self.isViewLoaded && DKInstagramAuthorOverlayActive() && DKInstagramShowsAuthorAvatar()) {
             NSArray<NSString *> *avatarURLs = DKInsExtractModelAvatarURLs(model);
-            if (avatarURLs.count) DKInsPrewarmAvatarURLs(avatarURLs, DKInsExtractModelAuthorUID(model));
+            NSString *uid = DKInsExtractModelAuthorUID(model);
+            if (avatarURLs.count) {
+                // 冷启动预取放到下一轮 runloop，避免占住首帧/滑动配置主线程。
+                dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.06 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                    if (DKInstagramAuthorOverlayActive() && DKInstagramShowsAuthorAvatar())
+                        DKInsPrewarmAvatarURLs(avatarURLs, uid);
+                });
+            }
         }
     }
     DKInsPreMaskStacksBeforeHostUpdate(self);
     %orig;
     if (model) {
         DKInsBindPendingInteractionModel(self, nil);
-        DKInsSyncAuthorOverlay(self, YES);
+        DKInsScheduleAuthorOverlaySync(self, YES);
     }
 }
 
@@ -1701,7 +1728,8 @@ static void DKInsPreMaskStacksBeforeHostUpdate(AWEPlayInteractionViewController 
     objc_setAssociatedObject(self, &kDKInsHostTempHiddenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
     DKInsPreMaskStacksBeforeHostUpdate(self);
     %orig;
-    DKInsSyncAuthorOverlay(self, YES);
+    if (DKInsInteractionScrolling(self)) DKInsScheduleAuthorOverlaySync(self, YES);
+    else DKInsSyncAuthorOverlay(self, YES);
 }
 
 - (void)viewWillAppear:(BOOL)animated {
@@ -1739,7 +1767,8 @@ static void DKInsPreMaskStacksBeforeHostUpdate(AWEPlayInteractionViewController 
 
 - (void)didDisplay {
     %orig;
-    DKInsSyncAuthorOverlay(self, YES);
+    if (DKInsInteractionScrolling(self)) DKInsScheduleAuthorOverlaySync(self, YES);
+    else DKInsSyncAuthorOverlay(self, YES);
 }
 
 - (void)updateFollowStatus {
@@ -1897,17 +1926,19 @@ static void DKInsOffscreenPrebindCellModel(id owner, id model) {
     AWEPlayInteractionViewController *ic = DKInsFindInteractionVCFromOwner(owner);
     if (model && (!ic || !ic.isViewLoaded) && DKInstagramShowsAuthorAvatar()) {
         NSArray<NSString *> *avatarURLs = DKInsExtractModelAvatarURLs(model);
-        if (avatarURLs.count) DKInsPrewarmAvatarURLs(avatarURLs, DKInsExtractModelAuthorUID(model));
+        NSString *uid = DKInsExtractModelAuthorUID(model);
+        if (avatarURLs.count) {
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.06 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                if (DKInstagramAuthorOverlayActive() && DKInstagramShowsAuthorAvatar())
+                    DKInsPrewarmAvatarURLs(avatarURLs, uid);
+            });
+        }
     }
     if (!ic) return;
     DKInsBindPendingInteractionModel(ic, model);
     if (model && ic.isViewLoaded) {
-        [CATransaction begin];
-        [CATransaction setDisableActions:YES];
-        [UIView performWithoutAnimation:^{
-            DKInsSyncAuthorOverlay(ic, YES);
-        }];
-        [CATransaction commit];
+        // 离屏预绑定发生在滑动/翻页关键路径上，异步建卡，先保证手势跟手。
+        DKInsScheduleAuthorOverlaySync(ic, YES);
     }
 }
 
@@ -2072,6 +2103,7 @@ static void DKInsSyncAvatarFromProfilePictureView(UIView *picView, id user) {
     }
 }
 - (void)tableView:(UITableView *)tableView willDisplayCell:(UITableViewCell *)cell forRowAtIndexPath:(NSIndexPath *)indexPath {
+    %orig;
     if (DKInstagramAuthorOverlayActive()) {
         if (DKInstagramShowsAuthorAvatar()) {
             objc_setAssociatedObject(self, &kDKInsPendingAvatarPrewarmRowKey, @(indexPath.row), OBJC_ASSOCIATION_RETAIN_NONATOMIC);
@@ -2080,32 +2112,56 @@ static void DKInsSyncAvatarFromProfilePictureView(UIView *picView, id user) {
         }
         AWEPlayInteractionViewController *ic = DKInsFindInteractionVCFromOwner(cell);
         if (ic && ic.isViewLoaded) {
-            [CATransaction begin];
-            [CATransaction setDisableActions:YES];
-            [UIView performWithoutAnimation:^{
-                DKInsSyncAuthorOverlay(ic, YES);
-            }];
-            [CATransaction commit];
+            if (tableView.dragging || tableView.decelerating || DKVideoSwitchSpeedIsAnimatingTable(tableView)) {
+                DKInsScheduleAuthorOverlaySync(ic, YES);
+            } else {
+                [CATransaction begin];
+                [CATransaction setDisableActions:YES];
+                [UIView performWithoutAnimation:^{
+                    DKInsSyncAuthorOverlay(ic, YES);
+                }];
+                [CATransaction commit];
+            }
         }
     }
-    %orig;
 }
 %end
 %end
+
+static void DKInsRefreshVisibleAuthorOverlayForTable(AWEFeedTableViewController *vc) {
+    if (!vc || !DKInstagramAuthorOverlayActive()) return;
+    UITableView *table = vc.tableView;
+    if (!table.window) return;
+    NSIndexPath *ip = [table indexPathForRowAtPoint:CGPointMake(CGRectGetMidX(table.bounds), CGRectGetMidY(table.bounds))];
+    UITableViewCell *cell = ip ? [table cellForRowAtIndexPath:ip] : nil;
+    AWEPlayInteractionViewController *ic = cell ? DKInsFindInteractionVCFromOwner(cell) : nil;
+    if (ic && ic.isViewLoaded) DKInsScheduleAuthorOverlaySync(ic, YES);
+}
 
 %group DKInsFeedAvatarPrewarmSettleHooks
 %hook AWEFeedTableViewController
 - (void)scrollViewDidEndDragging:(UIScrollView *)scrollView willDecelerate:(BOOL)decelerate {
     %orig;
-    if (!decelerate && scrollView == self.tableView) DKInsScheduleAvatarPrewarm(self);
+    if (scrollView == self.tableView) {
+        if (!decelerate) {
+            DKInsScheduleAvatarPrewarm(self);
+            DKInsRefreshVisibleAuthorOverlayForTable(self);
+        }
+    }
 }
 - (void)scrollViewDidEndDecelerating:(UIScrollView *)scrollView {
     %orig;
-    if (scrollView == self.tableView) DKInsScheduleAvatarPrewarm(self);
+    if (scrollView == self.tableView) {
+        DKInsScheduleAvatarPrewarm(self);
+        DKInsRefreshVisibleAuthorOverlayForTable(self);
+    }
 }
 - (void)scrollViewDidEndScrollingAnimation:(UIScrollView *)scrollView {
     %orig;
-    if (scrollView == self.tableView) DKInsScheduleAvatarPrewarm(self);
+    if (scrollView == self.tableView) {
+        DKInsScheduleAvatarPrewarm(self);
+        DKInsRefreshVisibleAuthorOverlayForTable(self);
+    }
 }
 %end
 %end

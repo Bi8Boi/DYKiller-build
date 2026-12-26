@@ -73,6 +73,8 @@ static NSAttributedString *DKInsCaptionAttributedString(NSString *text, UIFont *
     return attr;
 }
 
+static char kDKInsAvatarLoadTokenKey;
+
 static const CGFloat kDKInsAvatarSize = 34.0;
 static const CGFloat kDKInsRowGap = 7.0;
 
@@ -711,6 +713,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
     if (cachedHit) {
         [_avatarTask cancel];
         _avatarTask = nil;
+        objc_setAssociatedObject(self, &kDKInsAvatarLoadTokenKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         DKInsCancelHostImageRequestOnView(_avatarImageView);
         _avatarURL = [primaryURL copy];
         _avatarURLs = [candidates copy];
@@ -739,7 +742,7 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
             NSURL *url = [NSURL URLWithString:urlCopy];
             if (!url) return;
             DKInstagramAuthorView *strongSelf = weakSelf;
-            if (!strongSelf) return;
+            if (!strongSelf || strongSelf->_avatarTask) return;
             [strongSelf->_avatarTask cancel];
             strongSelf->_avatarTask = [NSURLSession.sharedSession dataTaskWithURL:url completionHandler:^(NSData *data, __unused NSURLResponse *resp, NSError *err) {
                 if (err || data.length == 0) return;
@@ -764,6 +767,8 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
         };
 
         // 优先走抖音原生 BDWebImage（同步命中内存/磁盘缓存并原生解码 .avis/.awebp/.webp，零延迟无闪烁）
+        NSObject *loadToken = [NSObject new];
+        objc_setAssociatedObject(self, &kDKInsAvatarLoadTokenKey, loadToken, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         BOOL handledByHost = DKInsLoadAvatarViaHostWebImage(_avatarImageView, urlsCopy, ^(UIImage *img) {
             if (!img) {
                 dispatch_async(dispatch_get_main_queue(), ^{
@@ -796,6 +801,18 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
 
         if (!handledByHost) {
             startRawFallback();
+        } else {
+            // 原生 BDWebImage 偶发不回调（尤其离屏/预绑定阶段创建的作者卡），短暂等待后并行走直连兜底，
+            // 谁先到用谁；令牌确保切换作品后旧定时器不会误写。
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.45 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                DKInstagramAuthorView *s = weakSelf;
+                if (!s || objc_getAssociatedObject(s, &kDKInsAvatarLoadTokenKey) != loadToken) return;
+                if (s->_avatarImageView.image || s->_avatarTask) return;
+                if ((expectedAweme.length && ![s->_awemeID isEqualToString:expectedAweme])
+                    || (expectedUID.length && s->_authorUID.length && ![s->_authorUID isEqualToString:expectedUID])
+                    || ![s->_avatarURL isEqualToString:primaryURL]) return;
+                startRawFallback();
+            });
         }
     }
 
