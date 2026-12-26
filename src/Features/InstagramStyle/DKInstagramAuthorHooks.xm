@@ -1387,6 +1387,39 @@ static void DKInsPopulateAuthorView(AWEPlayInteractionViewController *vc, DKInst
     DKInsBindPublishRow(card, snap.model);
 }
 
+static char kDKInsAuthorAvatarRetryScheduledKey;
+
+static void DKInsRetryAuthorAvatar(AWEPlayInteractionViewController *vc, DKInstagramAuthorView *card, NSInteger remaining) {
+    if (!vc || !card || card.hasAvatarImage || remaining <= 0) {
+        if (card) objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        return;
+    }
+    __weak AWEPlayInteractionViewController *weakVC = vc;
+    __weak DKInstagramAuthorView *weakCard = card;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        AWEPlayInteractionViewController *sVC = weakVC;
+        DKInstagramAuthorView *sCard = weakCard;
+        if (!sVC || !sCard || sCard.hasAvatarImage) {
+            if (sCard) objc_setAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+            return;
+        }
+        DKInsAuthorSnapshot *snap = DKInsReadAuthorSnapshotFast(sVC, NO);
+        if (snap.liveAvatarImage) [sCard updateAvatarImage:snap.liveAvatarImage];
+        if (!sCard.hasAvatarImage) {
+            DKInsRetryAuthorAvatar(sVC, sCard, remaining - 1);
+        } else {
+            objc_setAssociatedObject(sCard, &kDKInsAuthorAvatarRetryScheduledKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+        }
+    });
+}
+
+static void DKInsScheduleAuthorAvatarRetry(AWEPlayInteractionViewController *vc, DKInstagramAuthorView *card) {
+    if (!vc || !card || card.hasAvatarImage) return;
+    if (objc_getAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey)) return;
+    objc_setAssociatedObject(card, &kDKInsAuthorAvatarRetryScheduledKey, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    DKInsRetryAuthorAvatar(vc, card, 15);
+}
+
 static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL reloadData) {
     if (!vc || !vc.isViewLoaded) return;
     UIView *root = vc.view;
@@ -1527,6 +1560,10 @@ static void DKInsSyncAuthorOverlay(AWEPlayInteractionViewController *vc, BOOL re
         }
     }
     DKInsLayoutAuthorView(vc, card);
+    if (card.showAvatar && !card.hasAvatarImage) {
+        // 冷启动前几条：原生头像/BDWebImage 往往晚于作者卡创建完成，短轮询把就绪的头像补上，避免空白停留。
+        DKInsScheduleAuthorAvatarRetry(vc, card);
+    }
 }
 
 void DKInstagramAuthorOverlayRefresh(void) {

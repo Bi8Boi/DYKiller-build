@@ -792,7 +792,19 @@ static NSRange DKInsCaptionRawRange(NSString *raw, NSRange displayedRange) {
             }
         });
 
-        if (!handledByHost) startRawFallback();
+        if (!handledByHost) {
+            startRawFallback();
+        } else {
+            // 原生管线冷启动首次解码/网络较慢时，0.6s 后仍无图则并行走一次直连下载兜底（谁先到用谁）。
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(0.6 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+                DKInstagramAuthorView *s = weakSelf;
+                if (!s || s->_avatarImageView.image) return;
+                if ((expectedAweme.length && ![s->_awemeID isEqualToString:expectedAweme])
+                    || (expectedUID.length && s->_authorUID.length && ![s->_authorUID isEqualToString:expectedUID])
+                    || ![s->_avatarURL isEqualToString:primaryURL]) return;
+                startRawFallback();
+            });
+        }
     }
 
     [self setNeedsLayout];
